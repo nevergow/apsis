@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fast BLF Converter · 工作区原型评审</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f6f7;color:#1b2630;font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1960px;margin:auto;padding:18px clamp(12px,2.7vw,48px)}
+header,section,footer,nav,div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,section,footer{justify-content:space-between}
+header{border-bottom:1px solid #d4dce0;padding-bottom:13px}
+h1{margin:0;font-size:19px;font-weight:620;letter-spacing:.01em}
+small,footer,span{color:#546571;font-size:13px}
+nav{margin:12px 0;gap:2px} nav button{padding:5px 9px} #states{border-left:1px solid #bccbd4;margin-left:4px;padding-left:12px} #states:empty{display:none} button:disabled{color:#909da5;cursor:default;background:#f5f6f7}
+button,a{font:inherit;cursor:pointer;color:#214865;text-decoration:none;padding:6px 12px;border:1px solid transparent;border-radius:5px;background:transparent}
+button:hover,a:hover{background:#dfe8ee}
+button:focus-visible,a:focus-visible{outline:2px solid #13668e;outline-offset:2px}
+button[aria-pressed="true"]{background:#174e6c;color:white}
+section button,section a{background:white;border:1px solid #cbd6dc}
+nav b{font-size:11px;margin-right:7px;font-weight:500;opacity:.75;font-variant-numeric:tabular-nums}
+section{font-size:13px}
+#meta{font-variant-numeric:tabular-nums}
+figure{margin:13px 0 8px}
+#shot{display:block;width:100%;padding:0;background:white;border:1px solid #d0d8de;border-radius:0;cursor:zoom-in}
+img{display:block;width:100%;max-height:calc(100vh - 250px);min-height:210px;object-fit:scale-down}
+figcaption{display:flex;gap:14px;align-items:baseline;flex-wrap:wrap;margin-top:12px}
+strong{font-weight:600;color:#174e6c;font-variant-numeric:tabular-nums}
+footer{border-top:1px solid #d4dce0;margin-top:15px;padding-top:10px}
+@media(max-width:860px){main{padding:12px}nav button,section button,section a{padding:5px 7px}img{min-height:0;max-height:none}figcaption{gap:4px}}
+</style>
+<main>
+  <header><h1>波形工作区 · 阶段 1 评审</h1><small>Fast BLF Converter　2.0.7　 /　macOS · Cocoa　 /　待 Neil 确认</small></header>
+  <nav aria-label="评审场景"></nav>
+  <section>
+    <div><button id="before">原版</button><button id="after">首版原型</button><button id="revised">第二版</button><button id="third">第三版</button><div id="states"></div></div>
+    <div><span id="meta"></span><a id="open" target="_blank" rel="noopener">查看原图 ↗</a></div>
+  </section>
+  <figure>
+    <a id="shot" target="_blank" rel="noopener"><img alt=""></a>
+    <figcaption aria-live="polite"><strong></strong><div id="note"></div></figcaption>
+  </figure>
+  <footer><span>← → 切换场景　/　按 V 切换版本　/　点击截图看原图</span><span>波形样本为 240 万帧 BLF，1 份 DBC，24 条信号中选取 4 条。</span></footer>
+  <noscript>请启用 JavaScript，或直接在同目录的 before、after、revised、third 文件夹中查看截图。</noscript>
+</main>
+<script>
+// 每项依次为标签、原版与首版文件名、第二版文件名、指标、说明、第三版文件名（默认沿用第二版文件名）。
+const scenes = [
+  ["数据管理",
+    ["启动", "01-empty", "01-empty", "可见按钮 39 → 23 → 14 → 17", "启动后从中央进入数据源与信号管理，也可从「文件」打开。"],
+    ["文件菜单", "", "file", "文件 → 数据源与信号管理", "也可直接添加日志或绑定 DBC。"],
+    ["独立窗口", "", "manager-empty", "管理窗口 · 940×600", "左侧添加日志和外部数据，右侧管理 DBC 与信号。主窗口可继续操作。"],
+    ["待绑定", "01b-need-dbc", "01b-need-dbc", "1 份 BLF · 未绑定 DBC", "管理窗口底部提示待绑定状态。"]],
+  ["信号选择",
+    ["搜索", "02-library", "02-library", "可选 24 个信号", "搜索 Voltage。第二版起将信号库移入独立窗口，输入框打开时自动获得焦点。"],
+    ["勾选", "", "02b-checked", "勾选 4 条 · 1 个报文", "选中为对号，上层部分选中为横线。点「完成」收起窗口。"]],
+  ["已选信号",
+    ["三泳道", "03-signals", "03-signals", "净绘图区 33.01% → 47.78% → 47.78% → 55.96%", "采用 20 px 独立泳道标题行，保留色标、名称、单位与共轴关系且不遮挡曲线。每条泳道实际可绘高度 210 px。"],
+    ["左上峰值与游标", "", "", "游标抓手位于时间尺 · 标题行 20 px", "游标移至最左侧或首个波峰时，抓手、20 px 标题行与波峰交点互不遮挡。", "topleft-peak"],
+    ["拖动列宽", "", "resize", "表头与同列读数联动对齐", "拖动表头竖线时出现参考线；拖宽 Y 列后长负数、枚举与长单位完整展开且同列右对齐，不死贴最右边框。"],
+    ["窄列 52 px", "", "", "窄 Y 列自适应压缩", "窄列自动将单位集中至信号名旁并按像素预算压缩长数。", "width-52"],
+    ["宽列 146 px", "", "", "拖宽 Y 列同列对齐", "读数与列头锚定在分隔线侧同列右对齐，不再孤立贴在最右侧。", "width-146"],
+    ["局部筛选", "", "", "搜索 Aux · 匹配 2 条", "筛选只改变列表显示。四条曲线仍在画布中，通道和数据源的勾选保持不变。", "filter"],
+    ["旧版折叠", "", "05a-fold", "第二版的内层折叠", "第三版移除了这一层。用 Ctrl+B 或 ⌘B 收放整个信号栏。", ""]],
+  ["A/B 读数",
+    ["窄栏", "04-ab", "04-ab", "信号栏宽 252 px", "第二版和第三版都保留 Y。第三版将窄栏行高从 52 px 减至 40 px，A、B、ΔY 同行显示。"],
+    ["常规宽度", "", "04a-ab", "信号栏宽 316 px", "开启 C 游标时优先读取 C 值。无 C 且无指针位置时，用 A 点作为参考。"],
+    ["移动指针", "", "04b-hover", "取值位置 6.500 s", "在没有 C 游标时，第一行跟随指针，第二行仍保留两个固定游标的比较值。"],
+    ["C 与 A/B", "", "04c-c", "同时启用三个游标", "Y (C) 始终取自 C 点，移动 A、B 可同时比较两点和差值。"],
+    ["宽栏", "", "", "信号栏宽 520 px · 每行 28 px", "共用一行列头，信号、Y、A、B、ΔY 同行排列。", "04-wide"],
+    ["详细读数", "06a-wide", "06a-wide", "A 10.500 s · B 31.500 s", "点「读数」打开宽表。缩放与视窗宽度会影响现有分桶均值。"]],
+  ["收放数据源",
+    ["展开", "05a-open", "02b-checked", "第二版起使用独立管理窗口", "原版和首版在左侧展开。第二版起从文件菜单或信号栏的加号打开，此处截取管理窗口。", "05a-open"],
+    ["收起", "05b-closed", "03-signals", "关闭管理窗口，左侧只留已选信号", "第二版起左侧勾选框控制曲线可见性。取消勾选保留信号，移除需另行操作。", "05b-closed"]],
+  ["纯净模式",
+    ["常规", "04-ab", "04a-ab", "常规模式 · 第二版 47.78% → 第三版 55.96%", "原版与首版使用 252 px 窄栏，第二、三版保留 316 px 左栏。菜单栏与视图栏各自提供向上折叠箭头。"],
+    ["折叠菜单栏", "", "hidden", "F10 / 向上箭头 · 51.29% → 59.52%", "保留视图标签栏并在右上提供「▾ 菜单」展开入口。"],
+    ["折叠视图栏", "", "", "独立折叠视图栏 · 净绘图区 60.05%", "菜单栏右上角保留「▾ 视图」展开按钮与菜单栏折叠箭头。", "tabs-hidden"],
+    ["两栏均折叠", "", "", "顶部合并展开条 · 净绘图区 61.47%", "菜单栏和视图栏都收起时合并为 24 px 顶条，保留「▾ 菜单」与「▾ 视图」展开入口。", "both-hidden"],
+    ["纯净退出入口", "", "", "进入提示与顶部悬停 · Esc / F11", "进入纯净模式提示 3 秒，鼠标移到窗口顶部即时浮现「退出纯净模式 · Esc / F11」，点击恢复原顶部布局。", "exit"],
+    ["纯净模式", "", "clean", "F11 · 62.34% → 68.93%", "提示消隐后保持无干扰画面；鼠标移至顶部、按 Esc 或 F11 均可退出并恢复先前布局。"],
+    ["仅看波形", "", "no-sidebar", "F11 后再收起左栏 · 75.54% → 83.35%", "按 Ctrl+B 或 ⌘B 单独收放左栏。这是额外的全幅效果，不能用于判定常规模式达标。"],
+    ["浮动工具栏", "", "toolbar", "底部工具栏独立拖出", "按住最左侧手柄拖出。单击浮动手柄或选「视图 → 工具栏归位」停靠。"]],
+  ["绘图设置",
+    ["曲线", "", "batch", "分析 → 绘图设置…", "第二版只改线宽和线型。第三版双击单元格编辑，支持筛选、多选和固定首列，只应用本视图中改过的字段。", "curves"],
+    ["坐标轴", "", "", "4 条曲线 · 3 条轴", "两条电压曲线共用一条轴。设置范围前可核对成员。", "axes"],
+    ["参考线", "", "", "新增 47.5 V 参考线", "示例为待应用的草稿。支持改标签、颜色、线型、线宽和显示状态，应用后删除可撤销。", "refs"],
+    ["深色", "", "", "深色主题 · 曲线表", "在窗口内检查选区、不同值与属性列。", "settings-dark"],
+    ["应用示例", "", "batch-result", "两条电压曲线改为 2.5 px 虚线", "只修改两条电压曲线。两条电流曲线仍为 1.5 px 实线。"]],
+  ["菜单",
+    ["视图", "", "view", "工作区显示", "显示菜单栏、纯净模式、工具栏归位均可从视图菜单进入。"],
+    ["分析", "", "analysis", "计算信号和事件检索", "移除这两项的常驻按钮，保留菜单和画布右键入口。"],
+    ["画布右键", "", "context", "波形分析", "可直接操作游标、坐标轴、曲线外观、事件和显示模式。"],
+    ["信号右键", "", "row-context", "当前信号", "隐藏曲线与移除信号分开。批量样式可在应用前确认范围。"],
+    ["深色", "", "dark-menu", "深色菜单", "可切换选项和互斥选项选中后均显示对号。"]],
+  ["浮窗",
+    ["信号", "", "", "浮出信号栏", "保留搜索、勾选与详细读数入口，关闭后回到左侧。", "float"],
+    ["泳道", "", "", "独立泳道 · 适配", "可分别适配横轴、纵轴或全部，操作只作用于该窗口。", "lane"],
+    ["坐标轴", "", "", "坐标轴与视图", "保留原有的视图、坐标轴和参考线入口。", "axis-float"],
+    ["读数", "", "", "实时读数", "独立窗口沿用主图会话。", "readout-float"],
+    ["事件", "", "", "事件检索", "支持重新停靠到底部。", "event-float"],
+    ["深色", "", "", "深色主题 · 信号浮窗", "四类面板浮窗移除置顶按钮，侧栏仍可固定。", "float-dark"]],
+  ["关于",
+    ["浅色", "", "", "应用图标与项目链接", "可复制项目地址，也可打开项目主页。", "about"],
+    ["深色", "", "", "深色主题 · 关于", "使用应用图标。", "about-dark"]],
+  ["底部工具",
+    ["事件与读数", "06-details", "06-details", "共检出 566 个事件", "Voltage > 40 V 持续至少 0.1 秒。调小事件面板后可同时查看读数和波形。"]],
+  ["深色主题",
+    ["深色", "07-dark", "07-dark", "共轴与 A/B", "检查高亮、读数和曲线的对比度。"]],
+  ["小屏",
+    ["展开", "08-small", "08-small", "净绘图区 21.19% → 37.83% → 37.83% → 46.57%", "第二版起侧栏只列已选信号，保留双行读数与 20 px 独立泳道标题行。"],
+    ["折叠", "08-fold", "08-fold", "收起左栏内容", "第二版还剩一行标题，第三版整体收放，净绘图区达 61.81%。"]],
+  ["英文",
+    ["英文", "09-english-ab", "09-english-ab", "英文 · 窄栏 A/B", "部分既有文案仍为中文。"]]
+];
+const $ = selector => document.querySelector(selector);
+const versions = ["before","after","revised","third"];
+let page = 2, state = 1, version = "third";
+function option(parent, label, onClick) {
+  const button = document.createElement("button");
+  button.textContent = label;
+  button.onclick = onClick;
+  parent.appendChild(button);
+  return button;
+}
+function select(index) {
+  page = (index + scenes.length) % scenes.length;
+  state = 1;
+  $("#states").replaceChildren();
+  if (scenes[page].length > 2) {
+    scenes[page].slice(1).forEach(([name], i) =>
+      option($("#states"),name,() => {state = i + 1; render()}));
+  }
+  render();
+}
+function render() {
+  const [label, previous, revised, metric, note, third = revised] = scenes[page][state];
+  const files = {before: previous === "09-english-ab" ? "" : previous, after:previous, revised, third};
+  if (!files[version]) version = third ? "third" : "revised";
+  const file = files[version];
+  const url = version + "/" + file + ".png";
+  Array.from($("nav").children).forEach((el,i) => el.setAttribute("aria-pressed", i === page));
+  Array.from($("#states").children).forEach((el,i) => el.setAttribute("aria-pressed", i + 1 === state));
+  for (const id of versions) {
+    $("#" + id).disabled = !files[id];
+    $("#" + id).setAttribute("aria-pressed", version === id);
+  }
+  const img = $("img");
+  img.alt = [$("#" + version).textContent,scenes[page][0],label].join(" · ");
+  const meta = $("#meta");
+  meta.textContent = "";
+  img.onload = () => {
+    const theme = file.includes("dark") ? "深色" : "浅色";
+    meta.textContent = [img.naturalWidth + "×" + img.naturalHeight, "100%", theme].join("　");
+  };
+  img.src = $("#shot").href = $("#open").href = url;
+  $("strong").textContent = metric;
+  $("#note").textContent = note;
+}
+scenes.forEach(([name],i) => {
+  const button = option($("nav"),name,() => select(i));
+  const number = document.createElement("b");
+  number.textContent = String(i+1).padStart(2,"0");
+  button.prepend(number);
+});
+for (const id of versions) $("#" + id).onclick = () => {version = id; render()};
+document.addEventListener("keydown",event => {
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    event.preventDefault();
+    select(page + (event.key === "ArrowLeft" ? -1 : 1));
+  }
+  if (event.key.toLowerCase() === "v") {
+    const enabled = versions.filter(id => !$("#" + id).disabled);
+    $("#" + enabled[(enabled.indexOf(version) + 1) % enabled.length]).click();
+  };
+});
+select(page);
+</script>
+</html>

@@ -165,6 +165,7 @@ class EventSearchController(QObject):
         self._panel: EventSearchPanel | None = None
         self._container: _DockContainer | None = None
         self._window: EventSearchWindow | None = None
+        self._pin_allowed: bool = True
         self._prefs: dict[str, Any] = self._load_prefs()
         self._save_timer = QTimer(self)
         self._save_timer.setSingleShot(True)
@@ -184,6 +185,11 @@ class EventSearchController(QObject):
 
     def is_visible(self) -> bool:
         return self._mode != MODE_HIDDEN
+
+    def set_pin_allowed(self, allowed: bool) -> None:
+        self._pin_allowed = bool(allowed)
+        if self._window is not None:
+            self._window.set_pin_visible(self._pin_allowed)
 
     # ------------------------------------------------------------ 构建 --
     @staticmethod
@@ -218,11 +224,12 @@ class EventSearchController(QObject):
     def _ensure_window(self) -> EventSearchWindow:
         if self._window is None:
             win = EventSearchWindow(self._window_parent)
+            win.set_pin_visible(self._pin_allowed)
             win.btn_close.clicked.connect(self.hide_panel)
             win.stay_on_top_changed.connect(lambda _on: self._save_timer.start())
             win.installEventFilter(self)
             stay = bool(self._prefs.get("stay_on_top", False))
-            if stay:
+            if stay and self._pin_allowed:
                 win.set_stay_on_top(True)
             self._window = win
         return self._window

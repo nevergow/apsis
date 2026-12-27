@@ -15,8 +15,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QColor, QIcon, QPixmap
+from PySide6.QtCore import QSize, Qt, QUrl
+from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -43,11 +43,13 @@ from PySide6.QtWidgets import (
 try:
     import i18n  # type: ignore
     import presets as preset_store  # type: ignore
+    import theme_loader  # type: ignore
     import theme_tokens  # type: ignore
     from blf_widgets import human_size  # type: ignore
 except ImportError:
     from gui import i18n  # type: ignore
     from gui import presets as preset_store  # type: ignore
+    from gui import theme_loader  # type: ignore
     from gui import theme_tokens  # type: ignore
     from gui.blf_widgets import human_size  # type: ignore
 
@@ -633,6 +635,8 @@ class SignalStatsDialog(QDialog):
 class AboutDialog(QDialog):
     """商业化关于软件弹窗：版本、内核与运行环境信息及快捷操作。"""
 
+    DEFAULT_REPO_URL = "https://github.com/nevergow/fast-blf-converter"
+
     def __init__(
         self,
         info: dict,
@@ -646,9 +650,12 @@ class AboutDialog(QDialog):
         self.setObjectName("aboutDialog")
         self.setWindowTitle("关于 Fast BLF Converter")
         self.setModal(True)
-        self.setMinimumSize(440, 300)
-        self.resize(480, 360)
+        review = hasattr(parent, "workspace_prototype")
+        self.setMinimumSize(*((500, 310) if review else (440, 300)))
+        self.resize(*((560, 370) if review else (480, 360)))
         self.setSizeGripEnabled(True)
+        self._repo_url = str(info.get("github_url") or self.DEFAULT_REPO_URL).strip() or self.DEFAULT_REPO_URL
+        self._on_open_github = on_open_github
 
         root = QVBoxLayout(self)
         root.setContentsMargins(20, 18, 20, 16)
@@ -656,12 +663,23 @@ class AboutDialog(QDialog):
 
         hero = QHBoxLayout()
         hero.setSpacing(12)
-        badge = QLabel("FBC", self)
-        badge.setObjectName("brandMark")
-        badge.setProperty("i18nSkip", True)
-        badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        badge.setFixedSize(44, 44)
-        hero.addWidget(badge, 0, Qt.AlignmentFlag.AlignTop)
+        if review:
+            self.icon_label = QLabel(self)
+            self.icon_label.setObjectName("aboutAppIcon")
+            self.icon_label.setProperty("i18nSkip", True)
+            self.icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            self.icon_label.setFixedSize(48, 48)
+            self.icon_label.setStyleSheet("background: transparent; border: none;")
+            self._refresh_app_icon()
+            hero.addWidget(self.icon_label, 0, Qt.AlignmentFlag.AlignTop)
+
+        else:
+            badge = QLabel("FBC", self)
+            badge.setObjectName("brandMark")
+            badge.setProperty("i18nSkip", True)
+            badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            badge.setFixedSize(44, 44)
+            hero.addWidget(badge, 0, Qt.AlignmentFlag.AlignTop)
 
         title_col = QVBoxLayout()
         title_col.setSpacing(3)
@@ -702,6 +720,45 @@ class AboutDialog(QDialog):
             vl.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             grid.addWidget(kl, idx, 0)
             grid.addWidget(vl, idx, 1)
+
+        if review:
+            repo_row_idx = len(meta_rows)
+            lbl_repo_key = QLabel("项目地址", card)
+            lbl_repo_key.setObjectName("fieldLabel")
+            grid.addWidget(lbl_repo_key, repo_row_idx, 0)
+
+            repo_box = QHBoxLayout()
+            repo_box.setContentsMargins(0, 0, 0, 0)
+            repo_box.setSpacing(8)
+            disp_url = self._repo_url.removeprefix("https://").removeprefix("http://").rstrip("/")
+            pal = theme_tokens.current()
+            self.lbl_repo_link = QLabel(
+                f'<a href="{self._repo_url}" style="color:{pal.accent};text-decoration:none;">{disp_url}</a>',
+                card,
+            )
+            self.lbl_repo_link.setObjectName("aboutRepoLink")
+            self.lbl_repo_link.setProperty("i18nSkip", True)
+            self.lbl_repo_link.setTextFormat(Qt.TextFormat.RichText)
+            self.lbl_repo_link.setTextInteractionFlags(
+                Qt.TextInteractionFlag.LinksAccessibleByMouse
+                | Qt.TextInteractionFlag.LinksAccessibleByKeyboard
+                | Qt.TextInteractionFlag.TextSelectableByMouse
+            )
+            self.lbl_repo_link.setCursor(Qt.CursorShape.PointingHandCursor)
+            self.lbl_repo_link.setToolTip(self._repo_url)
+            self.lbl_repo_link.linkActivated.connect(self._open_repo_url)
+            self.lbl_repo_link.setMinimumWidth(self.lbl_repo_link.sizeHint().width())
+            repo_box.addWidget(self.lbl_repo_link, 1)
+
+            self.btn_copy_repo = QPushButton("复制", card)
+            self.btn_copy_repo.setObjectName("ghostButton")
+            self.btn_copy_repo.setFixedHeight(22)
+            self.btn_copy_repo.setCursor(Qt.CursorShape.PointingHandCursor)
+            self.btn_copy_repo.setToolTip(self._repo_url)
+            self.btn_copy_repo.clicked.connect(self._copy_repo_url)
+            repo_box.addWidget(self.btn_copy_repo, 0)
+            grid.addLayout(repo_box, repo_row_idx, 1)
+
         grid.setColumnStretch(1, 1)
         root.addWidget(card)
 
@@ -735,3 +792,37 @@ class AboutDialog(QDialog):
         footer.addWidget(btn_close)
         root.addLayout(footer)
         i18n.translate_widget_tree(self)
+
+    def _refresh_app_icon(self) -> None:
+        app = QApplication.instance()
+        icon = app.windowIcon() if app is not None else QIcon()
+        if icon.isNull() and app is not None:
+            theme_loader.apply_app_icon(app, theme_mode=theme_tokens.get_mode())
+            icon = app.windowIcon()
+        if icon.isNull():
+            return
+        dpr = max(1.0, float(self.devicePixelRatioF()))
+        px = int(round(48 * dpr))
+        pm = icon.pixmap(QSize(px, px))
+        if not pm.isNull():
+            if pm.width() != px or pm.height() != px:
+                pm = pm.scaled(
+                    px,
+                    px,
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation,
+                )
+            pm.setDevicePixelRatio(dpr)
+            self.icon_label.setPixmap(pm)
+
+    def _open_repo_url(self, url: str = "") -> None:
+        if callable(self._on_open_github):
+            self._on_open_github()
+        else:
+            QDesktopServices.openUrl(QUrl(url or self._repo_url))
+
+    def _copy_repo_url(self) -> None:
+        cb = QApplication.clipboard()
+        if cb is not None:
+            cb.setText(self._repo_url)
+        self.btn_copy_repo.setText(i18n.tr("已复制"))

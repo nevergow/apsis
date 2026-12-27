@@ -1,7 +1,8 @@
 """Draggable, stay-on-top floating window hosting the merged View & Reference Lines panel (Roadmap 3.3)."""
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint, QRect, QSize, Qt, Signal
+from PySide6.QtCore import QPoint, QRect, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
@@ -50,6 +51,8 @@ class ViewRefFloatingWindow(QFrame):
         self._title_key: str = str(title_key or "视图与参考线")
         self._hosted: QWidget | None = None
         self._stay_on_top: bool = False
+        self._pin_allowed: bool = True
+        self._corner_radius: float = 9.0
         self._drag_offset: QPoint | None = None
         self._user_moved: bool = False
         self._user_resized: bool = False
@@ -57,7 +60,7 @@ class ViewRefFloatingWindow(QFrame):
         self._expanded_height: int = max(self.MIN_HEIGHT, min(self.MAX_HEIGHT, int(default_height)))
 
         self._lay = QVBoxLayout(self)
-        self._lay.setContentsMargins(0, 0, 0, 0)
+        self._lay.setContentsMargins(*((0, 0, 0, 0) if self._pin_allowed else (1, 1, 1, 5)))
         self._lay.setSpacing(0)
 
         # Draggable custom title bar
@@ -138,13 +141,16 @@ class ViewRefFloatingWindow(QFrame):
         collapsed = bool(getattr(w, "is_collapsed", lambda: False)())
         target_w = max(self.MIN_WIDTH, min(self.MAX_WIDTH, self._expanded_width))
         if collapsed:
+            if not self._pin_allowed:
+                self._lay.setContentsMargins(1, 1, 1, 2)
             w.setMinimumHeight(self.COLLAPSED_HOST_H)
             w.setMaximumHeight(self.COLLAPSED_HOST_H)
-            target_h = self.TITLE_BAR_H + self.COLLAPSED_HOST_H + 2
+            target_h = self.TITLE_BAR_H + self.COLLAPSED_HOST_H + (2 if self._pin_allowed else 3)
             self.setMinimumHeight(target_h)
             self.setMaximumHeight(target_h)
             self.resize(target_w, target_h)
         else:
+            self._lay.setContentsMargins(*((0, 0, 0, 0) if self._pin_allowed else (1, 1, 1, 5)))
             w.setMinimumHeight(140)
             w.setMaximumHeight(16777215)
             self.setMinimumHeight(self.MIN_HEIGHT)
@@ -156,11 +162,24 @@ class ViewRefFloatingWindow(QFrame):
             )
             self.resize(target_w, hint_h)
 
+    def set_pin_visible(self, visible: bool) -> None:
+        """显示或隐藏浮窗置顶按钮；隐藏时自动清除已有或持久化的置顶窗口标志。"""
+        if self._pin_allowed != bool(visible):
+            self._pin_allowed = bool(visible)
+            self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, not self._pin_allowed)
+            self._lay.setContentsMargins(*((0, 0, 0, 0) if visible else (1, 1, 1, 5)))
+            self.apply_theme()
+        self.btn_pin.setVisible(self._pin_allowed)
+        if not self._pin_allowed and (
+            self._stay_on_top or bool(self.windowFlags() & Qt.WindowType.WindowStaysOnTopHint)
+        ):
+            self.set_stay_on_top(False)
+
     def is_stay_on_top(self) -> bool:
         return bool(self._stay_on_top)
 
     def set_stay_on_top(self, enabled: bool) -> None:
-        flag = bool(enabled)
+        flag = bool(enabled) and self._pin_allowed
         if flag == self._stay_on_top and bool(self.windowFlags() & Qt.WindowType.WindowStaysOnTopHint) == flag:
             return
         self._stay_on_top = flag
@@ -237,6 +256,20 @@ class ViewRefFloatingWindow(QFrame):
         super().hideEvent(event)
         self.closed.emit()
 
+    def paintEvent(self, _event) -> None:  # noqa: N802
+        if self._pin_allowed:
+            return super().paintEvent(_event)
+        pal = theme_tokens.current()
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        path = QPainterPath()
+        path.addRoundedRect(r, self._corner_radius, self._corner_radius)
+        painter.fillPath(path, QColor(pal.surface))
+        painter.setPen(QPen(QColor(pal.border_hover), 1.0))
+        painter.drawPath(path)
+        painter.end()
+
     def apply_theme(self) -> None:
         pal = theme_tokens.current()
         self._lbl_title.setText(i18n.tr(self._title_key))
@@ -244,11 +277,12 @@ class ViewRefFloatingWindow(QFrame):
         self.btn_pin.setToolTip(i18n.tr("窗口置顶显示"))
         self.btn_close.setToolTip(i18n.tr("关闭"))
         self.btn_close.setIcon(ui_icons.icon("x", size=12, color=pal.text_secondary))
+        frame_style = ("background: transparent; border: none;" if not self._pin_allowed
+                       else f"background: {pal.surface}; border: 1px solid {pal.border_hover}; border-radius: 8px;")
         self.setStyleSheet(
-            f"QFrame#viewStylePopover {{ background: {pal.surface}; "
-            f"border: 1px solid {pal.border_hover}; border-radius: 8px; }}"
+            f"QFrame#viewStylePopover {{ {frame_style} }}"
             f"QFrame#floatingPanelHeader {{ background: {pal.surface_header}; "
-            f"border-bottom: 1px solid {pal.border}; border-top-left-radius: 7px; border-top-right-radius: 7px; }}"
+            f"border-bottom: 1px solid {pal.border}; border-top-left-radius: 8px; border-top-right-radius: 8px; }}"
             f"QLabel#floatingPanelTitle {{ color: {pal.text_primary}; font-size: 12px; font-weight: 600; }}"
             f"QToolButton#floatingPanelPinBtn {{ background: {pal.control}; color: {pal.text_secondary}; "
             f"border: 1px solid {pal.border}; border-radius: 4px; font-size: 11px; padding: 0px 8px; }}"
@@ -258,3 +292,4 @@ class ViewRefFloatingWindow(QFrame):
             f"QToolButton#floatingPanelCloseBtn {{ background: transparent; border: none; border-radius: 4px; }}"
             f"QToolButton#floatingPanelCloseBtn:hover {{ background: {pal.hover}; }}"
         )
+        self.update()

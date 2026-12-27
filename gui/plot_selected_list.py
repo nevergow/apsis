@@ -9,6 +9,8 @@
 from __future__ import annotations
 
 import json
+import math
+import re
 
 from PySide6.QtCore import QEvent, QMimeData, QPoint, QPointF, QRect, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen
@@ -24,6 +26,7 @@ from PySide6.QtWidgets import (
 )
 
 try:
+    import i18n  # type: ignore
     import icons as ui_icons  # type: ignore
     import theme_loader  # type: ignore
     import theme_tokens  # type: ignore
@@ -32,6 +35,7 @@ try:
         _scaled_font,
     )
 except ImportError:
+    from gui import i18n  # type: ignore
     from gui import icons as ui_icons  # type: ignore
     from gui import theme_loader  # type: ignore
     from gui import theme_tokens  # type: ignore
@@ -59,18 +63,78 @@ _SEL_MISSING_REASON_ROLE = Qt.ItemDataRole.UserRole + 15
 _SEL_GROUP_HEADER_ROLE = Qt.ItemDataRole.UserRole + 16
 _SEL_GROUP_COUNT_ROLE = Qt.ItemDataRole.UserRole + 17
 _SEL_GROUP_COLLAPSED_ROLE = Qt.ItemDataRole.UserRole + 18
+_SEL_COMPARE_ROLE = Qt.ItemDataRole.UserRole + 19
+_SEL_DISAMBIG_ROLE = Qt.ItemDataRole.UserRole + 20
+_SEL_RAW_NUMS_ROLE = Qt.ItemDataRole.UserRole + 21
+_SEL_EXPR_ROLE = Qt.ItemDataRole.UserRole + 22
+
+_COMPACT_EXP_RE = re.compile(r"e([+-])0*(\d+)$", re.IGNORECASE)
+
+
+def format_adaptive_value(
+    text_val: str,
+    raw_val: float | None,
+    fm: QFontMetrics,
+    max_px: int,
+    *,
+    signed: bool = False,
+) -> str:
+    """按实际像素列宽自适应压缩数值显示（保留符号、数量级和关键有效位，不回写精度设置）。"""
+    txt = str(text_val or "").strip()
+    if not txt or txt == "—" or max_px <= 0:
+        return txt or "—"
+    if fm.horizontalAdvance(txt) <= max_px:
+        return txt
+    if raw_val is not None and isinstance(raw_val, (int, float)) and math.isfinite(float(raw_val)):
+        val = float(raw_val)
+        sign_fmt = "+" if signed else ""
+        candidates: list[str] = []
+        if val == 0.0:
+            candidates.append("+0" if signed else "0")
+        else:
+            abs_v = abs(val)
+            for sig in (4, 3, 2):
+                if 1e-3 <= abs_v < 1e4:
+                    c = f"{val:{sign_fmt}.{sig}g}"
+                else:
+                    c = f"{val:{sign_fmt}.{max(1, sig - 1)}e}"
+                c = _COMPACT_EXP_RE.sub(
+                    lambda m: f"e{'-' if m.group(1) == '-' else ''}{m.group(2)}", c
+                )
+                if c not in candidates:
+                    candidates.append(c)
+            c_min = _COMPACT_EXP_RE.sub(
+                lambda m: f"e{'-' if m.group(1) == '-' else ''}{m.group(2)}",
+                f"{val:{sign_fmt}.0e}",
+            )
+            if c_min not in candidates:
+                candidates.append(c_min)
+        for cand in candidates:
+            if fm.horizontalAdvance(cand) <= max_px:
+                return cand
+        fallback = candidates[-1] if candidates else txt
+        if fallback[:1] in ("-", "+") and max_px > fm.horizontalAdvance(fallback[:1]) + 8:
+            prefix = fallback[:1]
+            rest = fm.elidedText(
+                fallback[1:], Qt.TextElideMode.ElideRight, max_px - fm.horizontalAdvance(prefix)
+            )
+            return prefix + rest
+        return fm.elidedText(fallback, Qt.TextElideMode.ElideRight, max_px)
+    return fm.elidedText(txt, Qt.TextElideMode.ElideRight, max_px)
 
 
 class _SelectedSignalDelegate(QStyledItemDelegate):
     """高性能自绘委托：颜色+线型徽标 + 紧凑信号名 + 右侧等宽 Y 值（含可选单位） + ⚙/× 热区。"""
 
     ROW_H = 31
-    HEADER_H = 28
+    WORKSPACE_ROW_H = 28
+    WORKSPACE_COMPARE_2LINE_H = 40
+    HEADER_H = 26
     CHK_X = 6
     CHK_SIZE = 14
-    DOT_X = 25
-    DOT_W = 20
-    DOT_H = 14
+    DOT_X = 24
+    DOT_W = 18
+    DOT_H = 13
     GEAR_SIZE = 22
     RM_SIZE = 22
     RM_RIGHT_PAD = 4
@@ -101,7 +165,69 @@ class _SelectedSignalDelegate(QStyledItemDelegate):
         if str(index.data(_SEL_GROUP_HEADER_ROLE) or "").strip():
             return QSize(180, self.HEADER_H)
         sz = super().sizeHint(option, index)
-        return QSize(sz.width(), self.ROW_H)
+        w = option.widget
+        workspace = bool(w and w.property("workspaceColumns"))
+        if workspace:
+            compare = bool(w.property("compareRows"))
+            wide_compare = bool(w.property("wideCompare"))
+            if compare and not wide_compare:
+                return QSize(sz.width(), self.WORKSPACE_COMPARE_2LINE_H)
+            return QSize(sz.width(), self.WORKSPACE_ROW_H)
+        compare = bool(w and w.property("compareRows"))
+        return QSize(sz.width(), self.ROW_H + (21 if compare else 0))
+
+    @staticmethod
+    def _paint_comparison_subrow(
+        painter: QPainter,
+        rect: QRect,
+        values: list[str] | tuple[str, ...],
+        raw_nums: tuple[float | None, ...] | None,
+        font: QFont,
+        pal,
+    ) -> None:
+        """窄栏第二行：A、B、ΔY 同行紧凑三等分列，低对比竖线分隔，数值右对齐。"""
+        val_font = _scaled_font(font, -2.0, weight=QFont.Weight.Medium)
+        val_font.setFamily(theme_loader.mono_font_family())
+        val_font.setStyleHint(QFont.StyleHint.Monospace)
+        tag_font = _scaled_font(font, -2.4, weight=QFont.Weight.DemiBold)
+        val_fm = QFontMetrics(val_font)
+        tag_fm = QFontMetrics(tag_font)
+
+        left = rect.left() + 24
+        right = rect.right() - 4
+        span = max(36, right - left)
+        col_w = span // 3
+        row_top = rect.bottom() - 18
+        row_h = 17
+        grid_pen = QPen(QColor(pal.border), 1.0)
+
+        for i, (label, number) in enumerate(zip(("A", "B", "ΔY"), values)):
+            c_left = left + col_w * i
+            c_right = right if i == 2 else (c_left + col_w)
+            if i > 0:
+                painter.setPen(grid_pen)
+                painter.drawLine(c_left, row_top + 2, c_left, row_top + row_h - 2)
+            pad_l = 4 if i > 0 else 0
+            tag_w = tag_fm.horizontalAdvance(label) + 3
+            tag_box = QRect(c_left + pad_l, row_top, tag_w, row_h)
+            painter.setFont(tag_font)
+            painter.setPen(QColor(pal.accent_soft_text if i != 1 else pal.text_muted))
+            painter.drawText(tag_box, int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), label)
+
+            num_left = tag_box.right() + 2
+            num_w = max(12, c_right - 3 - num_left)
+            raw_v = raw_nums[i + 1] if (raw_nums and len(raw_nums) > i + 1) else None
+            compact = format_adaptive_value(
+                str(number), raw_v, val_fm, num_w, signed=(i == 2)
+            )
+            num_box = QRect(num_left, row_top, num_w, row_h)
+            painter.setFont(val_font)
+            painter.setPen(QColor(pal.text_secondary))
+            painter.drawText(
+                num_box,
+                int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
+                compact,
+            )
 
     def _paint_group_header(
         self, painter: QPainter, opt: QStyleOptionViewItem, index, r: QRect, hovered: bool
@@ -206,6 +332,20 @@ class _SelectedSignalDelegate(QStyledItemDelegate):
             painter.setBrush(bar_col)
             painter.drawRoundedRect(QRectF(r.left() + 1.5, r.top() + 3.0, 2.5, r.height() - 6.0), 1.2, 1.2)
 
+        workspace = bool(view and view.property("workspaceColumns"))
+        compare = bool(workspace and view.property("compareRows"))
+        wide_compare = bool(compare and view.property("wideCompare"))
+        raw_nums = index.data(_SEL_RAW_NUMS_ROLE)
+        full_r = QRect(r)
+        if compare and not wide_compare:
+            values = index.data(_SEL_COMPARE_ROLE)
+            if not visible or pending or loading:
+                values = ("—", "—", "—")
+                raw_nums = None
+            if values:
+                self._paint_comparison_subrow(painter, full_r, values, raw_nums, opt.font, pal)
+            r = QRect(r.left(), r.top() + 1, r.width(), 21)
+
         # 1) 左侧可见性复选框
         cr = self.check_rect(r)
         if visible:
@@ -278,48 +418,52 @@ class _SelectedSignalDelegate(QStyledItemDelegate):
             painter.drawPath(lp)
         painter.restore()
 
-        # 3) 右侧 ⚙ 样式按钮 & × 移除按钮（放大至 14px，清晰可点）
-        rr = self.remove_rect(r)
-        gr = self.gear_rect(r)
-        hover_part = getattr(view, "_hover_part", "") if view is not None else ""
-        hover_row = getattr(view, "_hover_row", -1) if view is not None else -1
-        hover_gear = (hovered and hover_part == "gear" and hover_row == index.row())
-        hover_rm = (hovered and hover_part == "remove" and hover_row == index.row())
+        # 3) 右侧 ⚙ 样式按钮 & × 移除按钮（原型工作区移除行尾按钮，空间归还名称与读数）
+        text_left = dr.right() + (5 if workspace else 7)
+        if not workspace:
+            rr = self.remove_rect(r)
+            gr = self.gear_rect(r)
+            hover_part = getattr(view, "_hover_part", "") if view is not None else ""
+            hover_row = getattr(view, "_hover_row", -1) if view is not None else -1
+            hover_gear = (hovered and hover_part == "gear" and hover_row == index.row())
+            hover_rm = (hovered and hover_part == "remove" and hover_row == index.row())
 
-        if hover_gear:
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(pal.accent_soft_bg))
-            painter.drawRoundedRect(QRectF(gr), 4.0, 4.0)
-        gear_col = pal.accent if hover_gear else (pal.text_primary if (hovered or selected) else pal.text_secondary)
-        gear_pm = ui_icons.pixmap("gear", size=14, color=gear_col)
-        painter.save()
-        painter.setOpacity(1.0 if (hovered or selected) else 0.62)
-        painter.drawPixmap(
-            QPointF(gr.left() + (gr.width() - 14) * 0.5, gr.top() + (gr.height() - 14) * 0.5),
-            gear_pm,
-        )
-        painter.restore()
+            if hover_gear:
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(QColor(pal.accent_soft_bg))
+                painter.drawRoundedRect(QRectF(gr), 4.0, 4.0)
+            gear_col = pal.accent if hover_gear else (pal.text_primary if (hovered or selected) else pal.text_secondary)
+            gear_pm = ui_icons.pixmap("gear", size=14, color=gear_col)
+            painter.save()
+            painter.setOpacity(1.0 if (hovered or selected) else 0.62)
+            painter.drawPixmap(
+                QPointF(gr.left() + (gr.width() - 14) * 0.5, gr.top() + (gr.height() - 14) * 0.5),
+                gear_pm,
+            )
+            painter.restore()
 
-        if hover_rm:
-            painter.setPen(Qt.PenStyle.NoPen)
-            err_bg = QColor(pal.error)
-            err_bg.setAlpha(36)
-            painter.setBrush(err_bg)
-            painter.drawRoundedRect(QRectF(rr), 4.0, 4.0)
-        rm_color = pal.error if hover_rm else (pal.text_primary if hovered else pal.text_secondary)
-        pm = ui_icons.pixmap("x", size=14, color=rm_color)
-        painter.save()
-        painter.setOpacity(1.0 if hovered else 0.62)
-        painter.drawPixmap(
-            QPointF(rr.left() + (rr.width() - 14) * 0.5, rr.top() + (rr.height() - 14) * 0.5),
-            pm,
-        )
-        painter.restore()
+            if hover_rm:
+                painter.setPen(Qt.PenStyle.NoPen)
+                err_bg = QColor(pal.error)
+                err_bg.setAlpha(36)
+                painter.setBrush(err_bg)
+                painter.drawRoundedRect(QRectF(rr), 4.0, 4.0)
+            rm_color = pal.error if hover_rm else (pal.text_primary if hovered else pal.text_secondary)
+            pm = ui_icons.pixmap("x", size=14, color=rm_color)
+            painter.save()
+            painter.setOpacity(1.0 if hovered else 0.62)
+            painter.drawPixmap(
+                QPointF(rr.left() + (rr.width() - 14) * 0.5, rr.top() + (rr.height() - 14) * 0.5),
+                pm,
+            )
+            painter.restore()
+            text_right = gr.left() - 4
+        else:
+            text_right = r.right() - 5
 
-        # 4) 紧凑两列布局：左列信号名（可选共轴组标），右列等宽 Y 值 + 单位（或加载中/待加载标签）
-        text_left = dr.right() + 7
-        text_right = gr.left() - 4
+        # 4) 紧凑列布局：原版双列；工作区原型支持「信号 │ Y」与宽栏单行「信号 │ Y │ A │ B │ ΔY」
         avail_w = max(0, text_right - text_left)
+        concentrated_unit = False
         if avail_w > 12:
             if loading or pending:
                 tag_font = _scaled_font(opt.font, -2.5, weight=QFont.Weight.DemiBold)
@@ -339,6 +483,129 @@ class _SelectedSignalDelegate(QStyledItemDelegate):
                     painter.drawText(tag_rect, int(Qt.AlignmentFlag.AlignCenter), tag_text)
                     text_right -= int(tag_w) + 6
                     avail_w = max(0, text_right - text_left)
+            elif workspace and wide_compare:
+                # 宽栏单行五列：信号 (含集中单位) │ Y │ A │ B │ ΔY
+                val_font = QFont(opt.font)
+                val_font.setFamily(theme_loader.mono_font_family())
+                val_font.setStyleHint(QFont.StyleHint.Monospace)
+                val_font = _scaled_font(val_font, -1.7, weight=QFont.Weight.Medium)
+                val_fm = QFontMetrics(val_font)
+
+                num_total_w = int(view.property("workspaceNumWidth") or 208)
+                num_total_w = max(148, min(num_total_w, max(148, full_r.width() - text_left - 64)))
+                col_x0 = full_r.right() - num_total_w
+                base_cw = num_total_w // 4
+                rem = num_total_w - base_cw * 4
+                bounds = [col_x0]
+                for ci in range(4):
+                    bounds.append(bounds[-1] + base_cw + (1 if ci < rem else 0))
+
+                cmp_vals = index.data(_SEL_COMPARE_ROLE) or ("—", "—", "—")
+                y_disp = val_text if (visible and val_text) else "—"
+                cells = (
+                    (y_disp, raw_nums[0] if raw_nums else None, False, True),
+                    (str(cmp_vals[0]) if visible else "—", raw_nums[1] if (raw_nums and len(raw_nums) > 1) else None, False, False),
+                    (str(cmp_vals[1]) if visible else "—", raw_nums[2] if (raw_nums and len(raw_nums) > 2) else None, False, False),
+                    (str(cmp_vals[2]) if visible else "—", raw_nums[3] if (raw_nums and len(raw_nums) > 3) else None, True, False),
+                )
+                grid_pen = QPen(QColor(pal.border), 1.0)
+                for ci, (c_txt, c_raw, is_signed, is_primary) in enumerate(cells):
+                    cx_l, cx_r = bounds[ci], bounds[ci + 1]
+                    painter.setPen(grid_pen)
+                    painter.drawLine(cx_l, full_r.top() + 2, cx_l, full_r.bottom() - 2)
+                    pad_r = 5 if ci == 3 else 4
+                    c_box = QRect(cx_l + 3, r.top(), max(10, cx_r - cx_l - 3 - pad_r), r.height())
+                    has_v = bool(visible and c_txt and c_txt != "—")
+                    shown = format_adaptive_value(
+                        c_txt if has_v else "—",
+                        c_raw if has_v else None,
+                        val_fm,
+                        c_box.width(),
+                        signed=is_signed,
+                    )
+                    painter.setFont(val_font)
+                    if not has_v:
+                        painter.setPen(QColor(pal.text_muted))
+                    elif is_primary:
+                        painter.setPen(QColor(pal.text_primary))
+                    else:
+                        painter.setPen(QColor(pal.text_secondary))
+                    painter.drawText(
+                        c_box,
+                        int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
+                        shown,
+                    )
+                concentrated_unit = True
+                text_right = col_x0 - 5
+                avail_w = max(0, text_right - text_left)
+            elif workspace:
+                val_display = val_text if (visible and val_text) else "—"
+                has_num = bool(visible and val_display != "—")
+                val_font = QFont(opt.font)
+                val_font.setFamily(theme_loader.mono_font_family())
+                val_font.setStyleHint(QFont.StyleHint.Monospace)
+                val_font = _scaled_font(val_font, -1.5, weight=QFont.Weight.Medium)
+                val_fm = QFontMetrics(val_font)
+                unit_font = _scaled_font(opt.font, -2.2, weight=QFont.Weight.Normal)
+                unit_fm = QFontMetrics(unit_font)
+
+                col_w = int(getattr(view, "_val_col_w", None) or 86)
+                col_w = max(44, min(col_w, max(44, full_r.width() - text_left - 56)))
+                div_x = full_r.right() - col_w
+                painter.setPen(QPen(QColor(pal.border), 1.0))
+                line_bot = r.bottom() - 1 if compare else full_r.bottom() - 2
+                painter.drawLine(div_x, full_r.top() + 2, div_x, line_bot)
+
+                compact_unit_mode = bool(view.property("compactUnit"))
+                concentrated_unit = compact_unit_mode
+                unit_suffix = f" {unit}" if (show_units and unit and has_num and not compact_unit_mode) else ""
+                cell_right = full_r.right() - 5
+                cell_left = div_x + 4
+                cell_w = max(16, cell_right - cell_left)
+                val_w = val_fm.horizontalAdvance(val_display)
+                unit_w = unit_fm.horizontalAdvance(unit_suffix) if unit_suffix else 0
+                if unit_w > 0 and val_w + unit_w > cell_w:
+                    if cell_w - val_w >= 28:
+                        # 数值已能按完整精度展开，用剩余列宽展示长单位前缀
+                        unit_w = cell_w - val_w
+                    else:
+                        # 数值空间紧张时自动将单位集中到信号名旁，保证关键有效位
+                        unit_w = 0
+                        unit_suffix = ""
+                        concentrated_unit = True
+
+                # 同列共享统一右对齐锚点：表头与全部行数值严格垂直对齐，随分隔线联动且不死贴最右边框
+                col_content_w = int(view.property("workspaceValContentWidth") or 0)
+                if col_content_w <= 0:
+                    col_content_w = min(cell_w, max(73, val_w + unit_w))
+                right_cursor = min(cell_right, cell_left + min(cell_w, max(73, col_content_w)))
+                if unit_suffix and unit_w > 0:
+                    elided_unit = unit_fm.elidedText(unit_suffix, Qt.TextElideMode.ElideRight, unit_w)
+                    actual_uw = unit_fm.horizontalAdvance(elided_unit)
+                    u_rect = QRect(right_cursor - actual_uw, r.top(), actual_uw, r.height())
+                    painter.setFont(unit_font)
+                    painter.setPen(QColor(pal.text_muted))
+                    painter.drawText(
+                        u_rect,
+                        int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
+                        elided_unit,
+                    )
+                    right_cursor -= actual_uw
+                num_budget = max(14, right_cursor - cell_left)
+                y_raw = raw_nums[0] if (raw_nums and len(raw_nums) > 0) else None
+                shown_num = format_adaptive_value(
+                    val_display, y_raw if has_num else None, val_fm, num_budget
+                )
+                num_rect = QRect(cell_left, r.top(), num_budget, r.height())
+                painter.setFont(val_font)
+                painter.setPen(QColor(pal.text_primary if has_num else pal.text_muted))
+                painter.drawText(
+                    num_rect,
+                    int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
+                    shown_num,
+                )
+                text_right = div_x - 5
+                avail_w = max(0, text_right - text_left)
             elif avail_w >= 84 or (view is not None and getattr(view, "_val_col_w", None) is not None and avail_w >= 72):
                 val_display = val_text if (visible and val_text) else "—"
                 has_num = bool(visible and val_display != "—")
@@ -391,23 +658,46 @@ class _SelectedSignalDelegate(QStyledItemDelegate):
                 weight=QFont.Weight.DemiBold if visible else QFont.Weight.Normal,
             )
             name_fm = QFontMetrics(name_font)
+            sub_font = _scaled_font(opt.font, -2.1, weight=QFont.Weight.Normal)
+            sub_fm = QFontMetrics(sub_font)
             is_computed = bool(index.data(_SEL_COMPUTED_ROLE))
             missing_reason = str(index.data(_SEL_MISSING_REASON_ROLE) or "")
+            disambig = str(index.data(_SEL_DISAMBIG_ROLE) or "").strip() if workspace else ""
             disp_name = f"ƒ {name}" if is_computed else name
-            # 组名由分组栏（父节点）展示，成员行只保留信号名，避免层级信息重复。
-            label = disp_name
+
+            # 构建右侧轻量后缀（优先保留同名信号区分来源，窄宽时集中展示单位）
+            meta_parts: list[str] = []
+            if disambig:
+                meta_parts.append(disambig)
+            if workspace and concentrated_unit and show_units and unit:
+                meta_parts.append(f"[{unit}]")
+            suffix_txt = f" {' · '.join(meta_parts)}" if meta_parts else ""
+            suffix_w = min(max(0, avail_w // 2), sub_fm.horizontalAdvance(suffix_txt)) if suffix_txt else 0
+            name_budget = max(16, avail_w - suffix_w) if suffix_w > 0 else avail_w
+
             painter.setFont(name_font)
-            if missing_reason:
+            if missing_reason or not visible:
                 painter.setPen(QColor(pal.text_muted))
-            elif visible:
-                painter.setPen(QColor(pal.text_primary))
             else:
-                painter.setPen(QColor(pal.text_muted))
+                painter.setPen(QColor(pal.text_primary))
+            elided_label = name_fm.elidedText(disp_name, Qt.TextElideMode.ElideRight, name_budget)
             painter.drawText(
-                QRect(text_left, r.top(), avail_w, r.height()),
+                QRect(text_left, r.top(), name_budget, r.height()),
                 int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
-                name_fm.elidedText(label, Qt.TextElideMode.ElideRight, avail_w),
+                elided_label,
             )
+            if suffix_w > 0:
+                drawn_nw = min(name_budget, name_fm.horizontalAdvance(elided_label))
+                sx = text_left + drawn_nw + 2
+                sw = max(0, text_right - sx)
+                if sw >= 14:
+                    painter.setFont(sub_font)
+                    painter.setPen(QColor(pal.text_muted))
+                    painter.drawText(
+                        QRect(sx, r.top(), sw, r.height()),
+                        int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+                        sub_fm.elidedText(suffix_txt.strip(), Qt.TextElideMode.ElideRight, sw),
+                    )
 
         painter.restore()
 
@@ -520,14 +810,21 @@ class _SelectedSignalList(QListWidget):
         if self.is_group_header(item):
             return "header"
         rect = self.visualItemRect(item)
+        workspace = bool(self.property("workspaceColumns"))
+        if workspace:
+            if self.property("compareRows") and not self.property("wideCompare"):
+                rect = QRect(rect.left(), rect.top() + 1, rect.width(), 21)
+        elif self.property("compareRows"):
+            rect.setHeight(_SelectedSignalDelegate.ROW_H)
         if _SelectedSignalDelegate.check_rect(rect).adjusted(-3, -4, 3, 4).contains(pos):
             return "check"
         if _SelectedSignalDelegate.dot_rect(rect).adjusted(-2, -4, 2, 4).contains(pos):
             return "dot"
-        if _SelectedSignalDelegate.gear_rect(rect).adjusted(-2, -3, 2, 3).contains(pos):
-            return "gear"
-        if _SelectedSignalDelegate.remove_rect(rect).adjusted(-2, -3, 2, 3).contains(pos):
-            return "remove"
+        if not workspace:
+            if _SelectedSignalDelegate.gear_rect(rect).adjusted(-2, -3, 2, 3).contains(pos):
+                return "gear"
+            if _SelectedSignalDelegate.remove_rect(rect).adjusted(-2, -3, 2, 3).contains(pos):
+                return "remove"
         return "body"
 
     def _on_internal_rows_moved(self, *_args) -> None:
@@ -596,11 +893,11 @@ class _SelectedSignalList(QListWidget):
                     return
         super().mouseDoubleClickEvent(event)
 
-    _PART_TOOLTIPS: dict[str, str] = {
-        "check": "显示 / 隐藏曲线",
-        "dot": "点击快速修改曲线颜色",
-        "gear": "曲线样式 / Y 轴 / 异常值设置",
-        "remove": "移出已选信号",
+    _PART_TOOLTIPS: dict[str, tuple[str, str]] = {
+        "check": ("显示 / 隐藏曲线", "Show / hide curve"),
+        "dot": ("修改曲线颜色", "Change curve color"),
+        "gear": ("曲线样式 / Y 轴 / 异常值设置", "Curve style / Y axis / outlier filter"),
+        "remove": ("移出已选信号", "Remove signal"),
     }
 
     def viewportEvent(self, event) -> bool:  # noqa: N802
@@ -608,16 +905,21 @@ class _SelectedSignalList(QListWidget):
             pos = event.pos()
             item = self.itemAt(pos)
             if item is not None:
+                is_en = i18n.current_language() == "en"
                 if self.is_group_header(item):
                     name = str(item.data(_SEL_GROUP_HEADER_ROLE) or "")
                     count = int(item.data(_SEL_GROUP_COUNT_ROLE) or 0)
-                    tip = f"{name} · {count} 条信号（点击折叠 / 展开）"
+                    tip = (
+                        f"{name} · {count} signals (click to collapse / expand)"
+                        if is_en
+                        else f"{name} · {count} 条信号（点击折叠 / 展开）"
+                    )
                     QToolTip.showText(event.globalPos(), tip, self.viewport())
                     return True
                 part = self._hit_part(item, pos)
-                tip = self._PART_TOOLTIPS.get(part)
-                if tip:
-                    QToolTip.showText(event.globalPos(), tip, self.viewport())
+                pair = self._PART_TOOLTIPS.get(part)
+                if pair:
+                    QToolTip.showText(event.globalPos(), pair[1] if is_en else pair[0], self.viewport())
                     return True
         return super().viewportEvent(event)
 
@@ -657,7 +959,7 @@ class _SelectedSignalList(QListWidget):
             keys = [
                 str(it.data(_SEL_KEY_ROLE) or "")
                 for it in self.selectedItems()
-                if it is not None and it.data(_SEL_KEY_ROLE)
+                if it is not None and not it.isHidden() and it.data(_SEL_KEY_ROLE)
             ]
             if keys:
                 self.remove_requested.emit(keys)

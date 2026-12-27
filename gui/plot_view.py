@@ -451,6 +451,9 @@ class PlotCanvas(QWidget):
         self._drag_anchor: QPointF | None = None
         self._drag_moved: bool = False
         self._drag_view = [0.0, 1.0]
+        self._bottom_padding = PLOT_BOTTOM
+        self._compact_lanes = False
+        self._lane_badge = None
         self._plot_rect = QRectF()
         self._last_sticky_top: float = 0.0
         # B：框选状态（与平移 anchor 互斥；框选期间绝不动 _view）。
@@ -1865,9 +1868,11 @@ class PlotCanvas(QWidget):
         self._publish_readout()
 
     def _y_groups(self) -> list[list[str]]:
-        """按当前 Y 轴分组返回 key（lanes 每车道一组，unit_lanes 同单位一组，归一化轴不进组）。"""
+        """按当前 Y 轴分组返回 key（lanes 含共轴组归并，unit_lanes 同单位一组，归一化轴不进组）。"""
         if self._mode == "lanes":
-            return [[key] for key in self.visible_keys()]
+            if not self._compact_lanes:
+                return [[key] for key in self.visible_keys()]
+            return [keys for _lbl, keys, _grp in self._lane_groups() if keys]
         if self._mode == "unit_lanes":
             return [keys for _unit, keys in self._unit_groups()]
         if self._mode == "multi_axis":
@@ -2662,6 +2667,31 @@ class PlotCanvas(QWidget):
                 result.append((key, [key], False))
         return result
 
+    def _top_pad(self) -> float:
+        return 24.0 if self._compact_lanes else float(PLOT_TOP)
+
+    def _left_pad(self) -> float:
+        return 56.0 if self._compact_lanes else float(LANE_LEFT)
+
+    def _right_pad(self) -> float:
+        return 8.0 if self._compact_lanes else 16.0
+
+    def _header_h(self) -> float:
+        return 20.0 if self._compact_lanes else float(LANE_HEADER_H)
+
+    def _lane_min_h(self) -> float:
+        return 68.0 if self._compact_lanes else float(LANE_MIN_HEIGHT)
+
+    def set_compact_lanes(self, draw_badge) -> None:
+        self._lane_badge = draw_badge
+        flag = draw_badge is not None
+        if flag == self._compact_lanes:
+            return
+        self._compact_lanes = flag
+        self._update_min_height()
+        self._invalidate_layout()
+        self.update()
+
     def _lane_group_rects(self) -> list[tuple[str, list[str], QRectF, bool]]:
         cached = self._lane_group_rects_cache
         if cached is not None and cached[0] == self._layout_version:
@@ -2670,15 +2700,16 @@ class PlotCanvas(QWidget):
         if not groups:
             self._lane_group_rects_cache = (self._layout_version, [])
             return []
-        top, bottom = PLOT_TOP, max(PLOT_TOP + 10.0, self.height() - PLOT_BOTTOM)
+        t_pad = self._top_pad()
+        top, bottom = t_pad, max(t_pad + 10.0, self.height() - self._bottom_padding)
         lane_ids = [label for label, _keys, _is_grp in groups]
         heights = self._lane_heights.heights_for(lane_ids, bottom - top)
-        left = LANE_LEFT
-        width = max(10.0, self.width() - left - 16.0)
+        left = self._left_pad()
+        width = max(10.0, self.width() - left - self._right_pad())
         rects: list[tuple[str, list[str], QRectF, bool]] = []
         cur_y = float(top)
         for (label, keys, is_grp), h in zip(groups, heights):
-            gap = min(3.0, max(1.0, h * 0.08))
+            gap = 1.0 if self._compact_lanes else min(3.0, max(1.0, h * 0.08))
             rects.append((label, keys, QRectF(left, cur_y, width, max(8.0, h - gap)), is_grp))
             cur_y += h
         self._lane_group_rects_cache = (self._layout_version, rects)
@@ -2692,15 +2723,16 @@ class PlotCanvas(QWidget):
         if not groups:
             self._unit_lane_rects_cache = (self._layout_version, [])
             return []
-        top, bottom = PLOT_TOP, max(PLOT_TOP + 10.0, self.height() - PLOT_BOTTOM)
+        t_pad = self._top_pad()
+        top, bottom = t_pad, max(t_pad + 10.0, self.height() - self._bottom_padding)
         lane_ids = [unit for unit, _keys in groups]
         heights = self._unit_lane_heights.heights_for(lane_ids, bottom - top)
-        left = LANE_LEFT
-        width = max(10.0, self.width() - left - 16.0)
+        left = self._left_pad()
+        width = max(10.0, self.width() - left - self._right_pad())
         rects: list[tuple[str, list[str], QRectF]] = []
         cur_y = float(top)
         for (unit, keys), h in zip(groups, heights):
-            gap = min(4.0, max(1.0, h * 0.06))
+            gap = 1.0 if self._compact_lanes else min(4.0, max(1.0, h * 0.06))
             rects.append((unit, keys, QRectF(left, cur_y, width, max(10.0, h - gap))))
             cur_y += h
         self._unit_lane_rects_cache = (self._layout_version, rects)
@@ -2723,6 +2755,7 @@ class PlotCanvas(QWidget):
             self.lane_heights_changed.emit()
 
     def _hit_lane_separator(self, position: QPointF) -> tuple[str, int, list[str], list[float]] | None:
+        t_pad = self._top_pad()
         if self._mode == "lanes":
             entries = self._lane_group_rects()
             if len(entries) < 2:
@@ -2732,7 +2765,7 @@ class PlotCanvas(QWidget):
             if idx is None:
                 return None
             lane_ids = [l for l, _ks, _r, _g in entries]
-            top, bottom = PLOT_TOP, max(PLOT_TOP + 10.0, self.height() - PLOT_BOTTOM)
+            top, bottom = t_pad, max(t_pad + 10.0, self.height() - self._bottom_padding)
             return "lanes", idx, lane_ids, self._lane_heights.heights_for(lane_ids, bottom - top)
         if self._mode == "unit_lanes":
             entries = self._unit_lane_rects()
@@ -2743,22 +2776,27 @@ class PlotCanvas(QWidget):
             if idx is None:
                 return None
             lane_ids = [u for u, _ks, _r in entries]
-            top, bottom = PLOT_TOP, max(PLOT_TOP + 10.0, self.height() - PLOT_BOTTOM)
+            top, bottom = t_pad, max(t_pad + 10.0, self.height() - self._bottom_padding)
             return "unit_lanes", idx, lane_ids, self._unit_lane_heights.heights_for(lane_ids, bottom - top)
         return None
 
     def _time_rect(self) -> QRectF:
+        t_pad = self._top_pad()
+        l_pad = self._left_pad()
+        r_pad = self._right_pad()
         if self._is_stacked_mode():
-            return QRectF(LANE_LEFT, PLOT_TOP, max(10.0, self.width() - LANE_LEFT - 16.0),
-                          max(10.0, self.height() - PLOT_TOP - PLOT_BOTTOM))
+            return QRectF(l_pad, t_pad, max(10.0, self.width() - l_pad - r_pad),
+                          max(10.0, self.height() - t_pad - self._bottom_padding))
         return self._overlay_rect()
 
     def _overlay_rect(self) -> QRectF:
+        t_pad = self._top_pad()
+        r_pad = self._right_pad()
         axes, _mapping = self._multi_axes() if self._mode == "multi_axis" else ([], {})
         axis_count = max(1, len(axes)) if self._mode == "multi_axis" else 1
         left = 10.0 + AXIS_WIDTH * axis_count
-        return QRectF(left, PLOT_TOP, max(10.0, self.width() - left - 16.0),
-                      max(10.0, self.height() - PLOT_TOP - PLOT_BOTTOM))
+        return QRectF(left, t_pad, max(10.0, self.width() - left - r_pad),
+                      max(10.0, self.height() - t_pad - self._bottom_padding))
 
     def _lane_rects(self) -> list[tuple[str, QRectF]]:
         cached = self._lane_rects_cache
@@ -2768,11 +2806,12 @@ class PlotCanvas(QWidget):
         if not keys:
             self._lane_rects_cache = (self._layout_version, [])
             return []
-        top, bottom = PLOT_TOP, max(PLOT_TOP + 10.0, self.height() - PLOT_BOTTOM)
+        t_pad = self._top_pad()
+        top, bottom = t_pad, max(t_pad + 10.0, self.height() - self._bottom_padding)
         height = (bottom - top) / len(keys)
-        gap = min(3.0, max(1.0, height * 0.08))
-        left = LANE_LEFT
-        width = max(10.0, self.width() - left - 16.0)
+        gap = 1.0 if self._compact_lanes else min(3.0, max(1.0, height * 0.08))
+        left = self._left_pad()
+        width = max(10.0, self.width() - left - self._right_pad())
         rects = [(key, QRectF(left, top + index * height, width,
                               max(8.0, height - gap)))
                  for index, key in enumerate(keys)]
@@ -2797,7 +2836,7 @@ class PlotCanvas(QWidget):
         rect = self._time_rect()
         if self._is_stacked_mode():
             top = max(0.0, self._last_sticky_top)
-            return QRectF(rect.left(), top, rect.width(), max(24.0, float(PLOT_TOP)))
+            return QRectF(rect.left(), top, rect.width(), max(22.0, float(self._top_pad())))
         return QRectF(rect.left(), rect.bottom(), rect.width(), 26.0)
 
     def _y_axis_bands(self) -> list[tuple[str, list[str], QRectF]]:
@@ -2806,16 +2845,17 @@ class PlotCanvas(QWidget):
         归一化轴（0–100%）不入列：它的语义不允许被 Y 覆盖 / 滚轮改写。
         """
         rect = self._time_rect()
+        l_pad = self._left_pad()
         bands: list[tuple[str, list[str], QRectF]] = []
         if self._mode == "lanes":
             for label, keys, lane, _is_grp in self._lane_group_rects():
                 bands.append((label, list(keys),
-                              QRectF(0.0, lane.top(), LANE_LEFT, lane.height())))
+                              QRectF(0.0, lane.top(), l_pad, lane.height())))
             return bands
         if self._mode == "unit_lanes":
             for unit, keys, lane in self._unit_lane_rects():
                 bands.append((f"unit:{unit}", list(keys),
-                              QRectF(0.0, lane.top(), LANE_LEFT, lane.height())))
+                              QRectF(0.0, lane.top(), l_pad, lane.height())))
             return bands
         if self._mode == "multi_axis":
             axes, mapping = self._multi_axes()
@@ -2950,26 +2990,29 @@ class PlotCanvas(QWidget):
         return min(value[0] for value in ranges), max(value[1] for value in ranges)
 
     def _update_min_height(self) -> None:
+        t_pad = self._top_pad()
+        min_h = self._lane_min_h()
         if self._mode == "lanes":
             count = max(1, len(self._lane_groups()))
-            desired = int(PLOT_TOP + PLOT_BOTTOM + count * LANE_MIN_HEIGHT)
-            self.setMinimumHeight(max(220, desired))
+            desired = int(t_pad + self._bottom_padding + count * min_h)
+            self.setMinimumHeight(max(180 if self._compact_lanes else 220, desired))
         elif self._mode == "unit_lanes":
             count = max(1, len(self._unit_groups()))
-            desired = int(PLOT_TOP + PLOT_BOTTOM + count * max(LANE_MIN_HEIGHT, 96.0))
-            self.setMinimumHeight(max(220, desired))
+            desired = int(t_pad + self._bottom_padding + count * max(min_h, 80.0 if self._compact_lanes else 96.0))
+            self.setMinimumHeight(max(180 if self._compact_lanes else 220, desired))
         else:
             self.setMinimumHeight(220)
 
     # ----------------------------------------------------------- 几何 ----
-    @staticmethod
-    def _lane_plot_bounds(rect: QRectF) -> tuple[float, float]:
-        """车道内曲线 Y 轴有效绘制区：顶部预留 28px 给浮动名称胶囊，底部预留 10px 呼吸留白。"""
+    def _lane_plot_bounds(self, rect: QRectF) -> tuple[float, float]:
+        """车道内曲线 Y 轴有效绘制区：紧凑模式给独立标题行留出空间。"""
         h = rect.height()
-        if h >= LANE_PAD_TOP + LANE_PAD_BOTTOM + 8.0:
-            return rect.top() + LANE_PAD_TOP, rect.bottom() - LANE_PAD_BOTTOM
-        pad_top = min(LANE_PAD_TOP, max(2.0, h * 0.36))
-        pad_bot = min(LANE_PAD_BOTTOM, max(2.0, h * 0.14))
+        pad_t_cfg = self._header_h() + 4.0 if self._compact_lanes else LANE_PAD_TOP
+        pad_b_cfg = 5.0 if self._compact_lanes else LANE_PAD_BOTTOM
+        if h >= pad_t_cfg + pad_b_cfg + 8.0:
+            return rect.top() + pad_t_cfg, rect.bottom() - pad_b_cfg
+        pad_top = min(pad_t_cfg, max(2.0, h * (0.14 if self._compact_lanes else 0.36)))
+        pad_bot = min(pad_b_cfg, max(2.0, h * (0.10 if self._compact_lanes else 0.14)))
         top = rect.top() + pad_top
         bottom = rect.bottom() - pad_bot
         if bottom <= top + 2.0:
@@ -3332,9 +3375,10 @@ class PlotCanvas(QWidget):
         lanes = self._lane_group_rects()
         if not lanes:
             return
-        self._plot_rect = QRectF(LANE_LEFT, PLOT_TOP,
-                                 max(10.0, self.width() - LANE_LEFT - 16.0),
-                                 max(10.0, self.height() - PLOT_TOP - PLOT_BOTTOM))
+        t_pad, l_pad, r_pad, hdr_h = self._top_pad(), self._left_pad(), self._right_pad(), self._header_h()
+        self._plot_rect = QRectF(l_pad, t_pad,
+                                 max(10.0, self.width() - l_pad - r_pad),
+                                 max(10.0, self.height() - t_pad - self._bottom_padding))
         is_light = pal.mode == theme_tokens.LIGHT_MODE
         for index, (label, keys, rect, is_group) in enumerate(lanes):
             if rect.bottom() < clip.top() - 2 or rect.top() > clip.bottom() + 2:
@@ -3347,11 +3391,11 @@ class PlotCanvas(QWidget):
                 tint = QColor(pal.accent)
                 tint.setAlpha(9 if is_light else 13)
                 painter.fillRect(full_band, tint)
-            if is_group:
+            if is_group or self._compact_lanes:
                 self._draw_grid(painter, rect)
             self._draw_time_grid(painter, rect)
             painter.setPen(QPen(QColor(pal.plot_border), 1.0))
-            painter.drawLine(QPointF(rect.left(), rect.top() + LANE_HEADER_H),
+            painter.drawLine(QPointF(rect.left(), rect.top() + hdr_h),
                              QPointF(rect.left(), rect.bottom()))
             painter.drawLine(QPointF(0.0, rect.bottom()),
                              QPointF(float(self.width()), rect.bottom()))
@@ -3359,16 +3403,17 @@ class PlotCanvas(QWidget):
                 self._draw_unit_lane_axis(painter, label, keys, rect)
             else:
                 self._draw_lane_axis(painter, keys[0], rect)
-            plot_clip = QRectF(rect.left(), rect.top() + LANE_HEADER_H,
-                               rect.width(), max(1.0, rect.height() - LANE_HEADER_H))
+            plot_clip = QRectF(rect.left(), rect.top() + hdr_h,
+                               rect.width(), max(1.0, rect.height() - hdr_h))
             painter.save()
             painter.setClipRect(plot_clip)
             for k in keys:
                 self._draw_series(painter, k)
             self._draw_ref_lines_in_rect(painter, keys, rect, stacked=True)
             painter.restore()
-            if is_group:
+            if is_group or self._compact_lanes:
                 self._draw_unit_lane_header_bg(painter, rect, selected=selected)
+            if is_group:
                 self._draw_unit_lane_pills(painter, label, keys, rect)
 
     def _paint_dynamic_lane_headers(self, painter: QPainter, clip: QRectF) -> None:
@@ -3380,6 +3425,7 @@ class PlotCanvas(QWidget):
     def _paint_sticky_axis(self, painter: QPainter) -> None:
         """Draw the pinned time axis after dynamic lane headers."""
         pal = theme_tokens.current()
+        t_pad = self._top_pad()
         scroll = self._find_scroll_area()
         if self._full_render:
             sticky_top = 0.0
@@ -3390,13 +3436,13 @@ class PlotCanvas(QWidget):
             sticky_top = float(-self.y()) if (parent is not None and self.y() < 0) else 0.0
         sticky_top = max(0.0, sticky_top)
         self._last_sticky_top = sticky_top
-        header_rect = QRectF(0.0, sticky_top, self.width(), PLOT_TOP)
+        header_rect = QRectF(0.0, sticky_top, self.width(), t_pad)
         painter.fillRect(header_rect, QColor(pal.plot_bg))
         painter.setPen(QPen(QColor(pal.plot_border)))
-        painter.drawLine(QPointF(0.0, sticky_top + PLOT_TOP - 1.0),
-                         QPointF(self.width(), sticky_top + PLOT_TOP - 1.0))
+        painter.drawLine(QPointF(0.0, sticky_top + t_pad - 1.0),
+                         QPointF(self.width(), sticky_top + t_pad - 1.0))
         plot = self._time_rect()
-        axis_ref = QRectF(plot.left(), sticky_top + PLOT_TOP, plot.width(), plot.height())
+        axis_ref = QRectF(plot.left(), sticky_top + t_pad, plot.width(), plot.height())
         self._draw_time_axis(painter, axis_ref, at_top=True)
 
     def _paint_unit_lanes(self, painter: QPainter, clip: QRectF) -> None:
@@ -3405,9 +3451,10 @@ class PlotCanvas(QWidget):
         groups = self._unit_lane_rects()
         if not groups:
             return
-        self._plot_rect = QRectF(LANE_LEFT, PLOT_TOP,
-                                 max(10.0, self.width() - LANE_LEFT - 16.0),
-                                 max(10.0, self.height() - PLOT_TOP - PLOT_BOTTOM))
+        t_pad, l_pad, r_pad, hdr_h = self._top_pad(), self._left_pad(), self._right_pad(), self._header_h()
+        self._plot_rect = QRectF(l_pad, t_pad,
+                                 max(10.0, self.width() - l_pad - r_pad),
+                                 max(10.0, self.height() - t_pad - self._bottom_padding))
         is_light = pal.mode == theme_tokens.LIGHT_MODE
         for index, (unit, keys, rect) in enumerate(groups):
             if rect.bottom() < clip.top() - 2 or rect.top() > clip.bottom() + 2:
@@ -3423,13 +3470,13 @@ class PlotCanvas(QWidget):
             self._draw_grid(painter, rect)
             self._draw_time_grid(painter, rect)
             painter.setPen(QPen(QColor(pal.plot_border), 1.0))
-            painter.drawLine(QPointF(rect.left(), rect.top() + LANE_HEADER_H),
+            painter.drawLine(QPointF(rect.left(), rect.top() + hdr_h),
                              QPointF(rect.left(), rect.bottom()))
             painter.drawLine(QPointF(0.0, rect.bottom()),
                              QPointF(float(self.width()), rect.bottom()))
             self._draw_unit_lane_axis(painter, unit, keys, rect)
-            plot_clip = QRectF(rect.left(), rect.top() + LANE_HEADER_H,
-                               rect.width(), max(1.0, rect.height() - LANE_HEADER_H))
+            plot_clip = QRectF(rect.left(), rect.top() + hdr_h,
+                               rect.width(), max(1.0, rect.height() - hdr_h))
             painter.save()
             painter.setClipRect(plot_clip)
             for key in keys:
@@ -3549,10 +3596,11 @@ class PlotCanvas(QWidget):
             enum_meta, lo, hi, 4 if rect.height() >= 110 else 3
         )
         last_y = -1e9
-        label_w = max(24.0, LANE_LEFT - 10.0)
+        label_w = max(24.0, self._left_pad() - (6.0 if self._compact_lanes else 10.0))
+        hdr_h = self._header_h()
         for value in sorted(ticks, reverse=True):
             y = bottom_y - (value - lo) / (hi - lo) * span_y
-            clamped_y = max(rect.top() + LANE_HEADER_H + 8.0, min(rect.bottom() - 9.0, y))
+            clamped_y = max(rect.top() + hdr_h + 7.0, min(rect.bottom() - 8.0, y))
             if clamped_y - last_y < 16.0:
                 continue
             last_y = clamped_y
@@ -3565,6 +3613,64 @@ class PlotCanvas(QWidget):
                              self._axis_tick_label(enum_meta, value, decimals,
                                                    label_w - 4.0, tick_font))
 
+    def _compact_group_labels(
+        self, unit: str, keys: list[str]
+    ) -> tuple[str, dict[str, str]]:
+        """紧凑独立标题行：为共轴组/同单位组生成带量纲的组标题及含同名来源区分的成员显示名。"""
+        buckets: dict[str, list[str]] = {}
+        for k in self._keys:
+            meta = self._signal_meta.get(k) or {}
+            nm = str(meta.get("signal") or k)
+            buckets.setdefault(nm, []).append(k)
+        disambig: dict[str, str] = {}
+        for _nm, group_keys in buckets.items():
+            if len(group_keys) <= 1:
+                continue
+            ch_tags = []
+            for gk in group_keys:
+                gm = self._signal_meta.get(gk) or {}
+                ch_v = gm.get("channel")
+                ch_tags.append(f"Ch{ch_v}" if ch_v is not None else str(gm.get("message") or "").strip())
+            distinct_ch = len(set(ch_tags)) == len(group_keys) and all(ch_tags)
+            for gk, c_tag in zip(group_keys, ch_tags):
+                if distinct_ch:
+                    disambig[gk] = c_tag
+                else:
+                    gm = self._signal_meta.get(gk) or {}
+                    msg_t = str(gm.get("message") or "").strip()
+                    ch_v = gm.get("channel")
+                    if ch_v is not None and msg_t:
+                        disambig[gk] = f"Ch{ch_v}·{msg_t}"
+                    else:
+                        disambig[gk] = msg_t or c_tag or gk.split("/")[0]
+
+        member_units = [self.effective_unit(k) for k in keys]
+        unique_units = [u for u in dict.fromkeys(member_units) if u]
+        is_en = i18n.current_language() == "en"
+        if unit.startswith("共轴·"):
+            gname = unit[3:]
+            prefix = "Co-axis" if is_en else "共轴"
+            same_unit = bool(len(unique_units) == 1 and all(u == unique_units[0] for u in member_units))
+            disp_group = f"{prefix} · {gname}" + (f" [{unique_units[0]}]" if same_unit else "")
+            show_member_unit = not same_unit
+        else:
+            disp_group = i18n.tr(unit) if is_en else unit
+            show_member_unit = False
+
+        member_labels: dict[str, str] = {}
+        for k in keys:
+            meta = self._signal_meta.get(k) or {}
+            label = str(meta.get("signal") or k)
+            if k.startswith("calc/"):
+                label = f"ƒ {label}"
+            if disambig.get(k):
+                label += f" ({disambig[k]})"
+            u_k = self.effective_unit(k)
+            if show_member_unit and u_k:
+                label += f" [{u_k}]"
+            member_labels[k] = label
+        return disp_group, member_labels
+
     def _unit_lane_pill_layout(
         self, unit: str, keys: list[str], rect: QRectF
     ) -> tuple[QRectF, list[tuple[QRectF, str, str, str]], tuple[QRectF, str] | None]:
@@ -3574,12 +3680,19 @@ class PlotCanvas(QWidget):
         unit_fm = QFontMetrics(unit_font)
         name_fm = QFontMetrics(name_font)
 
-        pill_h = 20.0
-        cur_x = rect.left() + 8.0
-        pill_y = rect.top() + 6.0
+        pill_h = 18.0 if self._compact_lanes else 20.0
+        cur_x = rect.left() + (6.0 if self._compact_lanes else 8.0)
+        pill_y = rect.top() + (1.0 if self._compact_lanes else 6.0)
         max_x = rect.right() - 10.0
 
-        unit_w = min(90.0, unit_fm.horizontalAdvance(unit) + 14.0)
+        if self._compact_lanes:
+            disp_unit, member_labels = self._compact_group_labels(unit, keys)
+            max_u_w = min(210.0, max(54.0, (max_x - cur_x) * 0.42))
+            unit_w = min(max_u_w, float(unit_fm.horizontalAdvance(disp_unit) + 10.0))
+        else:
+            disp_unit = unit
+            member_labels = {}
+            unit_w = min(90.0, unit_fm.horizontalAdvance(disp_unit) + 14.0)
         u_rect = QRectF(cur_x, pill_y, unit_w, pill_h)
         cur_x += unit_w + 6.0
 
@@ -3596,13 +3709,16 @@ class PlotCanvas(QWidget):
                 break
             meta = self._signal_meta.get(key, {})
             style = self._styles.get(key) or SeriesStyle(series_color(idx))
-            name = str(meta.get("signal") or key)
-            max_item_w = min(remaining_w, 160.0)
-            elided = name_fm.elidedText(name, Qt.TextElideMode.ElideRight, int(max_item_w - 24))
-            item_w = min(max_item_w, name_fm.horizontalAdvance(elided) + 24.0)
+            name = member_labels.get(key) if self._compact_lanes else str(meta.get("signal") or key)
+            name = name or str(meta.get("signal") or key)
+            max_item_cap = 210.0 if self._compact_lanes else 160.0
+            pad_w = 21.0 if self._compact_lanes else 24.0
+            max_item_w = min(remaining_w, max_item_cap)
+            elided = name_fm.elidedText(name, Qt.TextElideMode.ElideRight, int(max_item_w - pad_w))
+            item_w = min(max_item_w, name_fm.horizontalAdvance(elided) + pad_w)
             pr = QRectF(cur_x, pill_y, item_w, pill_h)
             items.append((pr, key, elided, style.color))
-            cur_x += item_w + 5.0
+            cur_x += item_w + (6.0 if self._compact_lanes else 5.0)
         return u_rect, items, more_info
 
     def _hit_unit_pill_swatch(self, position: QPointF) -> str | None:
@@ -3617,10 +3733,12 @@ class PlotCanvas(QWidget):
                 for lbl, keys, rect, is_grp in self._lane_group_rects()
                 if is_grp and len(keys) >= 2
             ]
+        min_h = 20.0 if self._compact_lanes else 26.0
+        hit_h = (self._header_h() + 1.0) if self._compact_lanes else 30.0
         for unit, keys, rect in groups:
-            if rect.width() < 64.0 or rect.height() < 26.0 or not keys:
+            if rect.width() < 64.0 or rect.height() < min_h or not keys:
                 continue
-            if not (rect.top() <= y <= rect.top() + 30.0):
+            if not (rect.top() <= y <= rect.top() + hit_h):
                 continue
             _u_rect, items, _more = self._unit_lane_pill_layout(unit, keys, rect)
             for pr, key, _elided, _col in items:
@@ -3641,10 +3759,12 @@ class PlotCanvas(QWidget):
                 for lbl, keys, rect, is_grp in self._lane_group_rects()
                 if is_grp and len(keys) >= 2
             ]
+        min_h = 20.0 if self._compact_lanes else 26.0
+        hit_h = (self._header_h() + 1.0) if self._compact_lanes else 30.0
         for unit, keys, rect in groups:
-            if rect.width() < 64.0 or rect.height() < 26.0 or not keys:
+            if rect.width() < 64.0 or rect.height() < min_h or not keys:
                 continue
-            if not (rect.top() <= y <= rect.top() + 30.0):
+            if not (rect.top() <= y <= rect.top() + hit_h):
                 continue
             _u_rect, items, _more = self._unit_lane_pill_layout(unit, keys, rect)
             for pr, key, _elided, _col in items:
@@ -3654,7 +3774,8 @@ class PlotCanvas(QWidget):
 
     def _draw_unit_lane_pills(self, painter: QPainter, unit: str, keys: list[str], rect: QRectF) -> None:
         """同单位子图左上角浮动标签：显示单位徽章 + 同组多条信号的正方形色块与简称。"""
-        if rect.width() < 64.0 or rect.height() < 26.0 or not keys:
+        min_h = 20.0 if self._compact_lanes else 26.0
+        if rect.width() < 64.0 or rect.height() < min_h or not keys:
             return
         pal = theme_tokens.current()
         is_light = pal.mode == theme_tokens.LIGHT_MODE
@@ -3665,32 +3786,55 @@ class PlotCanvas(QWidget):
         unit_fm = QFontMetrics(unit_font)
 
         u_rect, items, more_info = self._unit_lane_pill_layout(unit, keys, rect)
+        disp_unit = self._compact_group_labels(unit, keys)[0] if self._compact_lanes else unit
 
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
-        # 单位胶囊
+        # 单位 / 共轴组标题
         painter.setPen(QPen(QColor(pal.accent_soft_border), 1.0))
         painter.setBrush(QColor(pal.accent_soft_bg))
-        painter.drawRoundedRect(u_rect, 5.0, 5.0)
+        if not self._compact_lanes:
+            painter.drawRoundedRect(u_rect, 5.0, 5.0)
         painter.setFont(unit_font)
         painter.setPen(QColor(pal.accent_soft_text))
-        painter.drawText(u_rect, int(Qt.AlignmentFlag.AlignCenter),
-                         unit_fm.elidedText(unit, Qt.TextElideMode.ElideRight, int(u_rect.width() - 8)))
+        u_align = (
+            int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+            if self._compact_lanes
+            else int(Qt.AlignmentFlag.AlignCenter)
+        )
+        u_draw_rect = (
+            QRectF(u_rect.left() + 2.0, u_rect.top(), max(8.0, u_rect.width() - 4.0), u_rect.height())
+            if self._compact_lanes
+            else u_rect
+        )
+        painter.drawText(
+            u_draw_rect,
+            u_align,
+            unit_fm.elidedText(disp_unit, Qt.TextElideMode.ElideRight, int(max(8.0, u_rect.width() - 6))),
+        )
 
-        # 信号胶囊列表
+        # 信号条目列表
         for pr, key, elided, col_hex in items:
             is_sel = (self._selected_key == key)
             painter.setPen(QPen(QColor(pal.accent if is_sel else pal.border), 1.5 if is_sel else 1.0))
             painter.setBrush(sel_fill if is_sel else fill)
-            painter.drawRoundedRect(pr, 5.0, 5.0)
+            if not self._compact_lanes:
+                painter.drawRoundedRect(pr, 5.0, 5.0)
             # 正方形小色块
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(col_hex))
-            painter.drawRoundedRect(QRectF(pr.left() + 6.0, pr.top() + 5.5, 9.0, 9.0), 2.0, 2.0)
+            dot_box = (
+                QRectF(pr.left() + 5.5, pr.top() + 4.8, 8.4, 8.4)
+                if self._compact_lanes
+                else QRectF(pr.left() + 6.0, pr.top() + 5.5, 9.0, 9.0)
+            )
+            painter.drawRoundedRect(dot_box, 2.0, 2.0)
             painter.setFont(name_font)
             painter.setPen(QColor(pal.accent_soft_text if is_sel else pal.text_primary))
-            painter.drawText(QRectF(pr.left() + 19.0, pr.top(), pr.width() - 22.0, pr.height()),
+            txt_left = pr.left() + (17.5 if self._compact_lanes else 19.0)
+            txt_w = pr.width() - (19.5 if self._compact_lanes else 22.0)
+            painter.drawText(QRectF(txt_left, pr.top(), txt_w, pr.height()),
                              int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
                              elided)
 
@@ -3698,7 +3842,8 @@ class PlotCanvas(QWidget):
             mr, more_txt = more_info
             painter.setPen(QPen(QColor(pal.border), 1.0))
             painter.setBrush(fill)
-            painter.drawRoundedRect(mr, 5.0, 5.0)
+            if not self._compact_lanes:
+                painter.drawRoundedRect(mr, 5.0, 5.0)
             painter.setFont(name_font)
             painter.setPen(QColor(pal.text_muted))
             painter.drawText(mr, int(Qt.AlignmentFlag.AlignCenter), more_txt)
@@ -3708,7 +3853,7 @@ class PlotCanvas(QWidget):
         """为同单位/共轴子图绘制全宽 28px 泳道内嵌仪表顶条底板。"""
         pal = theme_tokens.current()
         w = float(self.width())
-        hdr = QRectF(0.0, rect.top(), w, LANE_HEADER_H)
+        hdr = QRectF(0.0, rect.top(), w, self._header_h())
         painter.save()
         painter.fillRect(hdr, QColor(pal.surface_header))
         painter.setPen(QPen(QColor(pal.plot_border), 1.0))
@@ -3719,7 +3864,12 @@ class PlotCanvas(QWidget):
 
     def _draw_lane_pill(self, painter: QPainter, key: str, rect: QRectF, *,
                         selected: bool = False) -> None:
-        """v1.0 全宽 28px 泳道内嵌仪表顶条：色条 + 名称/来源/单位 + 实时读数/统计 + [S][👁][···]。"""
+        """v1.0 全宽 28px 泳道内嵌仪表顶条（原型紧凑模式使用独立标题行）。"""
+        if self._compact_lanes:
+            hit = self._lane_badge(painter, key, rect, selected=selected)
+            if hit is not None:
+                self._lane_action_rects.append(("color", key, hit))
+            return
         if rect.height() < LANE_HEADER_H + 4.0:
             return
         pal = theme_tokens.current()
@@ -3739,7 +3889,7 @@ class PlotCanvas(QWidget):
             flt_tag = i18n.tr(f"滤-{rm}") if rm > 0 else i18n.tr("已过滤")
 
         w = float(self.width())
-        hdr = QRectF(0.0, rect.top(), w, LANE_HEADER_H)
+        hdr = QRectF(0.0, rect.top(), w, self._header_h())
 
         name_font = _scaled_font(self.font(), -1.2, weight=QFont.Weight.DemiBold)
         sub_font = _scaled_font(self.font(), -2.0)
@@ -4078,10 +4228,11 @@ class PlotCanvas(QWidget):
         enum_meta = self._single_enum_meta([key])
         ticks, decimals = self._axis_tick_choices(enum_meta, lo, hi, 3)
         last_y = -1e9
-        label_w = max(24.0, LANE_LEFT - 10.0)
+        label_w = max(24.0, self._left_pad() - (6.0 if self._compact_lanes else 10.0))
+        hdr_h = self._header_h()
         for value in sorted(ticks, reverse=True):
             y = bottom_y - (value - lo) / (hi - lo) * span_y
-            clamped_y = max(rect.top() + LANE_HEADER_H + 8.0, min(rect.bottom() - 9.0, y))
+            clamped_y = max(rect.top() + hdr_h + 7.0, min(rect.bottom() - 8.0, y))
             if clamped_y - last_y < 16.0:
                 continue
             last_y = clamped_y
@@ -4103,7 +4254,7 @@ class PlotCanvas(QWidget):
         t0, t1 = self._view
         span = max(1e-12, t1 - t0)
         ticks, decimals = _nice_ticks(t0, t1, TICK_COUNT + 1)
-        y = (rect.top() - 22.0) if at_top else (rect.bottom() + 6.0)
+        y = (rect.top() - (19.0 if self._compact_lanes else 22.0)) if at_top else (rect.bottom() + 6.0)
 
         is_abs = (self._time_format == "absolute" and bool(self._t_min_str))
         dt0 = _abs_datetime(t0, self._t_min_str) if is_abs else None
@@ -4213,16 +4364,20 @@ class PlotCanvas(QWidget):
             mean_color = QColor(color)
             mean_color.setAlpha(42 if dimmed else MEAN_ALPHA)
             mean_pen = QPen(mean_color)
-            mean_pen.setWidthF(max(0.9, base_width * 0.72))
+            # A one-pixel cosmetic pen uses Qt's fast raster path for the
+            # default mean overlay. Leave the envelope and custom widths alone.
+            mean_pen.setWidthF(1.0 if self._compact_lanes and base_width == 1.5 else max(0.9, base_width * 0.72))
             mean_pen.setCosmetic(True)
             painter.setPen(mean_pen)
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawPath(entry["mean"])
 
     def _cursor_handle_top(self, rect: QRectF) -> float:
-        """游标顶部抓手 Y 坐标：堆叠模式紧贴吸顶时间轴下方，叠加模式紧贴绘图区顶边。"""
+        """游标顶部抓手 Y 坐标：紧凑泳道置于顶部粘性时间尺内（不遮挡首道独立标题与峰值），其余模式紧贴顶边。"""
         if self._is_stacked_mode():
-            return max(rect.top() + 2.0, self._last_sticky_top + PLOT_TOP + 2.0)
+            if self._compact_lanes:
+                return max(2.0, self._last_sticky_top + 3.0)
+            return max(rect.top() + 2.0, self._last_sticky_top + self._top_pad() + 2.0)
         return rect.top() + 2.0
 
     def _draw_cursor_intersections(self, painter: QPainter, x: float, t_val: float,
@@ -4297,7 +4452,12 @@ class PlotCanvas(QWidget):
             pen = QPen(c, 2.2 if active else 1.5)
             pen.setStyle(Qt.PenStyle.SolidLine)
             painter.setPen(pen)
-            painter.drawLine(QPointF(x, rect.top()), QPointF(x, rect.bottom()))
+            line_top = (
+                min(rect.top(), handle_y + 18.0)
+                if (self._compact_lanes and self._is_stacked_mode())
+                else rect.top()
+            )
+            painter.drawLine(QPointF(x, line_top), QPointF(x, rect.bottom()))
 
             # 曲线交点圆点
             self._draw_cursor_intersections(painter, x, t_val, c)
@@ -4371,7 +4531,7 @@ class PlotCanvas(QWidget):
         if not self._is_stacked_mode():
             by = rect.bottom() - th - 4.0
         else:
-            by = self._last_sticky_top + max(3.0, (PLOT_TOP - th) * 0.5)
+            by = self._last_sticky_top + max(2.0, (self._top_pad() - th) * 0.5)
         painter.save()
         painter.setFont(font)
         bg = QColor(pal.surface)
@@ -4890,6 +5050,15 @@ class PlotCanvas(QWidget):
         position = event.position()
         if (event.button() == Qt.MouseButton.LeftButton
                 and not (event.modifiers() & Qt.KeyboardModifier.ShiftModifier)):
+            hit_cursor = self._hit_test_cursor(position)
+            if hit_cursor is not None:
+                # 单游尺 C 与 A/B 双游标均采用纯拖拽，空白区单击不再跳位。
+                self._dragging_cursor = hit_cursor
+                self._hovered_cursor = hit_cursor
+                self.setCursor(Qt.CursorShape.SplitHCursor)
+                self.update()
+                event.accept()
+                return
             hit_act = self._hit_lane_action(position)
             if hit_act is not None:
                 action, key, rect = hit_act
@@ -4911,15 +5080,6 @@ class PlotCanvas(QWidget):
                 self.set_selected_key(swatch_key)
                 self.series_clicked.emit(swatch_key)
                 self.lane_color_requested.emit(swatch_key)
-                event.accept()
-                return
-            hit_cursor = self._hit_test_cursor(position)
-            if hit_cursor is not None:
-                # 单游尺 C 与 A/B 双游标均采用纯拖拽，空白区单击不再跳位。
-                self._dragging_cursor = hit_cursor
-                self._hovered_cursor = hit_cursor
-                self.setCursor(Qt.CursorShape.SplitHCursor)
-                self.update()
                 event.accept()
                 return
             hit_sep = self._hit_lane_separator(position)
@@ -7383,7 +7543,8 @@ class PreviewWorkspace(QWidget):
         if not self._readout_enabled and hasattr(self, "readout_popover") and self.readout_popover.isVisible():
             self.readout_popover.hide()
         if self.live_readouts.parentWidget() is getattr(self, "_main_col", None):
-            self.live_readouts.setVisible(self._readout_enabled)
+            show_bar = not hasattr(self, "workspace_prototype") or self.live_readouts.is_expanded()
+            self.live_readouts.setVisible(self._readout_enabled and show_bar)
 
     # --------------------------------------------------- v1.0 悬浮控件与泳道联动 ----
     def eventFilter(self, obj, event) -> bool:  # noqa: N802
@@ -7410,14 +7571,16 @@ class PreviewWorkspace(QWidget):
         )
         dock = getattr(self, "_bottom_dock", None)
         dock_h = dock.height() if dock is not None and dock.isVisible() else 0
-        bottom_y = max(12, h - mm_h - readout_h - dock_h - 46)
+        is_proto = hasattr(self, "workspace_prototype")
+        bottom_y = max(12, h - mm_h - readout_h - dock_h - (41 if is_proto else 46))
 
         qp_w = 0
-        has_qp = hasattr(self, "floating_quick_pill")
+        has_qp = hasattr(self, "floating_quick_pill") and not is_proto
         if has_qp:
             qp_w = self.floating_quick_pill.sizeHint().width()
 
-        if hasattr(self, "floating_hud"):
+        if hasattr(self, "floating_hud") and not self.floating_hud.isWindow():
+            hud_h = 34 if is_proto else 36
             hud_w = min(w - 24, self.floating_hud.sizeHint().width())
             if has_qp and qp_w + 14 + 12 + hud_w + 12 <= w:
                 # 宽度足够容纳左右两枚胶囊时，优先居中；若左侧胶囊变宽（如出现隐藏计数）则轻微右让，避免隐藏左下快捷胶囊
@@ -7428,7 +7591,7 @@ class PreviewWorkspace(QWidget):
                 hud_x = max(12, (w - hud_w) // 2)
                 if has_qp:
                     self.floating_quick_pill.setVisible(False)
-            self.floating_hud.setGeometry(hud_x, bottom_y, hud_w, 36)
+            self.floating_hud.setGeometry(hud_x, bottom_y, hud_w, hud_h)
 
         if hasattr(self, "cursor_float_strip") and self.cursor_float_strip.isVisible():
             cw = min(w - 32, self.cursor_float_strip.sizeHint().width())
@@ -7440,7 +7603,13 @@ class PreviewWorkspace(QWidget):
 
     def _on_cursor_float_updated(self, payload: dict) -> None:
         if hasattr(self, "cursor_float_strip"):
-            if self.cursor_float_strip.update_payload(payload, selected_key=self.canvas.selected_key()):
+            # 原型模式下信号侧栏展开时已展示紧凑时间与全部游标数值，避免画布底部重复悬浮胶囊遮挡波形
+            suppress = getattr(self, "_clean_presentation", False) or (
+                hasattr(self, "workspace_prototype") and self.btn_sidebar.isChecked()
+            )
+            if suppress:
+                self.cursor_float_strip.hide()
+            elif self.cursor_float_strip.update_payload(payload, selected_key=self.canvas.selected_key()):
                 self._position_floating_overlays()
         if hasattr(self, "signal_chip_strip") and self.signal_chip_strip.isVisible():
             self.signal_chip_strip.update_readouts(plot_enum.chip_readouts(payload))
@@ -7455,6 +7624,9 @@ class PreviewWorkspace(QWidget):
         self._sync_drawer_buttons()
 
     def _return_selected_panel_to_right_pane(self) -> None:
+        if hasattr(self, "workspace_prototype"):
+            self.workspace_prototype.dock_current()
+            return
         if self.selected_panel.parentWidget() is not self._right_splitter:
             self.selected_panel.setParent(self._right_splitter)
             self._right_splitter.insertWidget(0, self.selected_panel)
@@ -7549,6 +7721,35 @@ class PreviewWorkspace(QWidget):
         widget.setParent(self._main_col)
         self._main_v.insertWidget(self._main_v.indexOf(self.live_readouts), widget, 0)
 
+    def _sync_prototype_padding(self) -> None:
+        if not hasattr(self, "workspace_prototype"):
+            return
+        clean = bool(getattr(self, "_clean_presentation", False))
+        hud_floated = bool(hasattr(self, "floating_hud") and self.floating_hud.isWindow())
+        target_pad = 10.0 if (clean or hud_floated) else 42.0
+        if self.canvas._bottom_padding != target_pad:  # noqa: SLF001
+            self.canvas._bottom_padding = target_pad  # noqa: SLF001
+            self.canvas._invalidate_layout()  # noqa: SLF001
+            self.canvas._update_min_height()  # noqa: SLF001
+            self.canvas.update()
+
+    def set_clean_presentation(self, enabled: bool) -> None:
+        """Hide transient plot chrome while leaving zoom, selection and cursor state intact."""
+        self._clean_presentation = enabled
+        if hasattr(self, "workspace_prototype"):
+            self._sync_prototype_padding()
+        else:
+            self.canvas._bottom_padding = 10.0 if enabled else PLOT_BOTTOM  # noqa: SLF001
+            self.canvas._invalidate_layout()  # noqa: SLF001
+            self.canvas._update_min_height()  # noqa: SLF001
+            self.canvas.update()
+        if enabled:
+            self.cursor_float_strip.hide()
+        else:
+            self._on_cursor_float_updated(self.canvas._cursor_data_payload())  # noqa: SLF001
+        self._update_minimap_visibility()
+        self._position_floating_overlays()
+
     def bottom_dock_changed(self) -> None:
         self._position_floating_overlays()
 
@@ -7564,7 +7765,8 @@ class PreviewWorkspace(QWidget):
         if self.live_readouts.parentWidget() is not self._main_col:
             self.live_readouts.setParent(self._main_col)
             self._main_v.addWidget(self.live_readouts, 0)
-        self.live_readouts.setVisible(bool(self._readout_enabled))
+        show_bar = not hasattr(self, "workspace_prototype") or self.live_readouts.is_expanded()
+        self.live_readouts.setVisible(bool(self._readout_enabled) and show_bar)
         self._position_floating_overlays()
 
     def popout_live_readouts(self) -> None:
@@ -7599,12 +7801,15 @@ class PreviewWorkspace(QWidget):
 
     def _apply_hud_tool_visibility(self) -> None:
         opts = self._hud_optional_tools
+        is_proto = hasattr(self, "workspace_prototype")
+        if is_proto:
+            opts.discard("legend_popover")
         show_ur = "undo_redo" in opts
         self.btn_undo.setVisible(show_ur)
         self.btn_redo.setVisible(show_ur)
         self.btn_ref_lines.setVisible("ref_lines" in opts)
         self.btn_style.setVisible("view_popover" in opts)
-        self.btn_hud_legend_popout.setVisible("legend_popover" in opts)
+        self.btn_hud_legend_popout.setVisible("legend_popover" in opts and not is_proto)
         self.btn_hud_copy_img.setVisible("screenshot" in opts)
         show_eq = bool(
             self.has_data()
@@ -7612,15 +7817,27 @@ class PreviewWorkspace(QWidget):
             and (self.canvas.has_custom_lane_heights() or "equal_lanes" in opts)
         )
         self.btn_equal_lanes.setVisible(show_eq)
+        has_tail = any(
+            not btn.isHidden()
+            for btn in (
+                self.btn_hud_legend_popout,
+                self.btn_hud_copy_img,
+                self.btn_style,
+                self.btn_maximize,
+                self.btn_hud_customize,
+            )
+        )
+        self._hud_sep_ext.setVisible(has_tail)
         self._position_floating_overlays()
 
     def _show_hud_customize_menu(self) -> None:
         menu = QMenu(self)
+        is_proto = hasattr(self, "workspace_prototype")
         defs = [
             ("undo_redo", i18n.tr("撤销 / 重做缩放")),
             ("ref_lines", i18n.tr("参考线快捷浮窗")),
             ("view_popover", i18n.tr("坐标轴与视图浮窗")),
-            ("legend_popover", i18n.tr("图例独立浮窗")),
+            *([] if is_proto else [("legend_popover", i18n.tr("图例独立浮窗"))]),
             ("equal_lanes", i18n.tr("恢复等高泳道")),
             ("screenshot", i18n.tr("一键复制截图")),
         ]
@@ -7631,7 +7848,11 @@ class PreviewWorkspace(QWidget):
             act.setChecked(tid in self._hud_optional_tools)
             acts[act] = tid
         menu.addSeparator()
-        act_pop_legend = menu.addAction(ui_icons.icon("popout", size=13), i18n.tr("立即弹出图例浮窗"))
+        act_pop_legend = (
+            None
+            if is_proto
+            else menu.addAction(ui_icons.icon("popout", size=13), i18n.tr("立即弹出图例浮窗"))
+        )
         act_pop_axis = menu.addAction(ui_icons.icon("popout", size=13), i18n.tr("立即弹出坐标轴与视图浮窗"))
         menu.addSeparator()
         act_reset = menu.addAction(i18n.tr("恢复极简默认"))
@@ -7877,7 +8098,7 @@ class PreviewWorkspace(QWidget):
             self.btn_hud_hidden_sigs.setText(str(hidden_cnt))
             self.btn_hud_hidden_sigs.setVisible(has_h)
             self._qp_hidden_sep.setVisible(has_h)
-        show_strip = bool(self.has_data() and keys)
+        show_strip = bool(self.has_data() and keys and not hasattr(self, "workspace_prototype"))
         self.signal_chip_strip.setVisible(show_strip)
         if not show_strip:
             # 清空全部后不能保留旧卡片：标签条内部仍有 _chip_frames/_items 状态
@@ -7903,6 +8124,16 @@ class PreviewWorkspace(QWidget):
         return bool(self._legend_visible and self._right_pane.isVisible())
 
     def set_legend_visible(self, visible: bool) -> None:
+        if hasattr(self, "workspace_prototype"):
+            self._legend_visible = False
+            self._right_pane.setVisible(False)
+            self.btn_legend.setVisible(False)
+            if visible:
+                if self.legend_popover.isVisible():
+                    self.legend_popover.hide()
+                self.workspace_prototype.dock_current()
+            self._position_floating_overlays()
+            return
         flag = bool(visible)
         if flag == self._legend_visible and self._right_pane.isVisible() == flag:
             return
@@ -8215,6 +8446,8 @@ class PreviewWorkspace(QWidget):
             })
             return entries
 
+        if self.canvas.mode == "lanes" and hasattr(self, "workspace_prototype"):
+            return self.workspace_prototype.lane_axes()
         vis_keys = self.canvas.visible_keys()
         if not vis_keys:
             return entries
@@ -8280,7 +8513,6 @@ class PreviewWorkspace(QWidget):
                 })
             return entries
 
-        # lanes 模式：每条可见信号一条独立 Y 轴
         for k in vis_keys:
             meta = self.canvas._signal_meta.get(k) or {}  # noqa: SLF001
             sname = str(meta.get("signal") or k)
@@ -8332,6 +8564,8 @@ class PreviewWorkspace(QWidget):
             if self.view_popover.isVisible():
                 self.view_popover.raise_()
                 self.view_popover.activateWindow()
+            elif hasattr(self, "workspace_prototype"):
+                self.popout_axis_panel(tab="view")
             else:
                 if not self.is_legend_visible():
                     self.set_legend_visible(True)
@@ -8563,6 +8797,10 @@ class PreviewWorkspace(QWidget):
                 "axis": ln.axis,
             })
         self.axis_view_panel.set_reference_lines(rows)
+        if hasattr(self, "workspace_prototype"):
+            for popup in self._lane_popups:
+                if popup.canvas.reference_lines() != self.canvas.reference_lines():
+                    popup.canvas.set_reference_lines(self.canvas.reference_lines())
         if hasattr(self, "btn_ref_lines"):
             n_ref = len(rows)
             pal = theme_tokens.current()
@@ -8753,6 +8991,9 @@ class PreviewWorkspace(QWidget):
     def _on_canvas_context_menu(self, global_pos: QPoint) -> None:
         """画布右键单击快捷菜单（右键拖拽 >=4px 仍执行框选放大，互不冲突）。"""
         if not self.has_data():
+            return
+        if hasattr(self, "workspace_prototype") and self.workspace_prototype.commands:
+            self.workspace_prototype.commands.exec_canvas_menu(global_pos)
             return
         menu = QMenu(self)
         y_axis_hit = (
@@ -9234,6 +9475,22 @@ class PreviewWorkspace(QWidget):
         self._emit_settings()
         self._refresh_lane_popup_metadata()
 
+    def apply_curve_strokes(self, keys: list[str], width: float | None, pen: str | None) -> None:
+        """Commit one appearance change for a set of current curves."""
+        active = set(self.canvas.keys())
+        for key in keys:
+            if key not in active:
+                continue
+            if width is not None:
+                self.canvas.set_series_line_width(key, width)
+            if pen is not None:
+                self.canvas.set_series_pen_style(key, pen)
+            style = self.canvas.style(key)
+            for panel in (self.style_drawer, self.curve_popover.style_panel):
+                panel.sync_series_state(key, line_width=style.line_width, pen_style=style.pen_style)
+        self._emit_settings()
+        self._refresh_lane_popup_metadata()
+
     def _on_style_pen_style_changed(self, key: str, pen_style: str) -> None:
         self.canvas.set_series_pen_style(key, pen_style)
         self.style_drawer.sync_series_state(key, pen_style=pen_style)
@@ -9286,10 +9543,10 @@ class PreviewWorkspace(QWidget):
         self.style_drawer.sync_series_state(key, y_override=ov, update_override=True)
         self.curve_popover.style_panel.sync_series_state(key, y_override=ov, update_override=True)
 
-    def _on_style_outlier_filter_changed(self, key: str, spec) -> None:
+    def _on_style_outlier_filter_changed(self, key: str, spec) -> dict:
         res = self.canvas.set_signal_outlier_filter(key, spec if isinstance(spec, dict) else None)
         if not res.get("ok"):
-            return
+            return res
         flt = self.canvas.outlier_filter(key)
         y_auto = self.canvas._series_range(key)  # noqa: SLF001
         self.style_drawer.sync_series_state(
@@ -9303,6 +9560,7 @@ class PreviewWorkspace(QWidget):
         if self._x_mode == "xy":
             self._refresh_xy_view(reset_view=False)
         self._emit_settings()
+        return res
 
     def _on_style_time_format_changed(self, fmt: str) -> None:
         self.apply_time_format(fmt, emit=True)
@@ -9461,7 +9719,7 @@ class PreviewWorkspace(QWidget):
         self._sync_y_axes_panel()
 
     def _update_minimap_visibility(self) -> None:
-        if not self.has_data() or not self.canvas.any_visible():
+        if getattr(self, "_clean_presentation", False) or not self.has_data() or not self.canvas.any_visible():
             should_show = False
         elif self._x_mode == "xy":
             # X-Y 模式下始终显示时间概览缩略条，便于框选任意工况时间段
@@ -10218,6 +10476,8 @@ class PreviewWorkspace(QWidget):
         """切换到指定标签页（共享 PlotSession，仅对当前标签页可见信号懒加载金字塔）。"""
         self.canvas.reset_enum_tab()
         ps = dict(tab.plot_settings or {})
+        if hasattr(self, "workspace_prototype"):
+            self.workspace_prototype.prepare_tab(ps)
         self._solo_backup = None
         self._solo_key = None
 
@@ -10316,6 +10576,8 @@ class PreviewWorkspace(QWidget):
             self.btn_sidebar.setChecked(bool(is_open))
         finally:
             self.btn_sidebar.blockSignals(False)
+        if hasattr(self, "workspace_prototype") and self.has_data():
+            self._on_cursor_float_updated(self.canvas._cursor_data_payload())
 
     def set_maximized(self, maximized: bool) -> None:
         """同步工具栏「最大化 / 还原画布」按钮状态与图标。"""

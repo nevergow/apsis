@@ -1763,7 +1763,7 @@ class MainWindow(QMainWindow):
         # 分析菜单状态
         self._menu_computed.setEnabled(bool(self._sig_item_by_key) and not locked)
         self._rebuild_computed_signals_submenu()
-        self._menu_quick_add.setEnabled(preview and ws.has_data() and not locked)
+        self._menu_quick_add.setEnabled(preview and (ws.has_data() or hasattr(self, "workspace_prototype")) and not locked)
         plot_ready = preview and ws.has_data() and not locked
         self._menu_measurement.setEnabled(plot_ready)
         self._menu_single_cursor.setChecked(ws.btn_single_cursor.isChecked())
@@ -3806,9 +3806,10 @@ class MainWindow(QMainWindow):
                 else i18n.tr("未固定侧栏（点击固定；取消固定后点击画布自动收起）")
             )
         if not self._sidebar_pinned:
-            # 取消固定后：若当前已有波形数据则立即自动折叠释放画布；无数据时在点击画布或开始预览时自动收起
+            # 取消固定后：若当前已有波形数据则立即自动折叠释放画布（原型工作区保留展开，待点击画布时再收起）
             if (
-                self._workspace_mode == "preview"
+                not hasattr(self, "workspace_prototype")
+                and self._workspace_mode == "preview"
                 and self._preview_sidebar_open
                 and hasattr(self, "preview_workspace")
                 and self.preview_workspace.has_data()
@@ -3977,6 +3978,9 @@ class MainWindow(QMainWindow):
             panel.setMinimumHeight(self._sidebar_min_heights[section])
             panel.setMaximumHeight(16777215)
 
+        if hasattr(self, "workspace_prototype"):
+            self.workspace_prototype.reflow()
+            return
         expanded = [i for i, name in enumerate(order) if not self._sidebar_collapsed[name]]
         bottom_fill = getattr(self, "_preview_sidebar_bottom_fill", None)
         side_lay = getattr(self, "_preview_sidebar_layout", None)
@@ -4144,6 +4148,8 @@ class MainWindow(QMainWindow):
             self._refresh_theme_visuals()
             if hasattr(self, "preview_workspace"):
                 self.preview_workspace.apply_theme()
+            if hasattr(self, "workspace_prototype"):
+                self.workspace_prototype.apply_theme()
             if hasattr(self, "event_search"):
                 self.event_search.apply_theme()
             if hasattr(self, "mode_switch"):
@@ -4574,6 +4580,9 @@ class MainWindow(QMainWindow):
             self._on_convert_button_clicked()
 
     def _focus_search_edit(self) -> None:
+        if self._workspace_mode == "preview" and hasattr(self, "workspace_prototype"):
+            self.workspace_prototype.open_manager()
+            return
         if self._workspace_mode == "preview":
             if not self._preview_sidebar_open:
                 self._set_preview_sidebar_open(True, animate=True)
@@ -4851,6 +4860,8 @@ class MainWindow(QMainWindow):
             if hasattr(self, "mode_switch"):
                 self.mode_switch.updateGeometry()
                 self.mode_switch.update()
+            if hasattr(self, "workspace_prototype"):
+                self.workspace_prototype.retranslate()
         finally:
             self.setUpdatesEnabled(was_updates)
             if was_updates:
@@ -5382,7 +5393,7 @@ class MainWindow(QMainWindow):
                 f"{short_stem} +{count - 1} | DBC {dbc_cnt}"
                 if dbc_cnt else f"{short_stem} +{count - 1}"
             )
-        if hasattr(self, "btn_source_pill"):
+        if hasattr(self, "btn_source_pill") and not hasattr(self, "workspace_prototype"):
             self.btn_source_pill.setText(pill_txt)
             self.btn_source_pill.setToolTip(self.lbl_session.toolTip())
 
@@ -6664,10 +6675,16 @@ class MainWindow(QMainWindow):
     def _open_quick_add_loaded_dialog(self) -> None:
         ws = getattr(self, "preview_workspace", None)
         if ws is None or not ws.has_data():
+            if hasattr(self, "workspace_prototype"):
+                self.workspace_prototype.open_manager()
+                return
             self._notify("请先开始预览载入会话，再从已加载信号快速添加", level="info", toast=True)
             return
         items, other_tabs = self._collect_quick_loaded_candidates()
         if not items and not other_tabs:
+            if hasattr(self, "workspace_prototype"):
+                self.workspace_prototype.open_manager()
+                return
             self._notify("当前会话中所有已加载信号均已在本视图中", level="info", toast=True)
             return
         if self.quiet_dialogs:
@@ -8411,6 +8428,8 @@ class MainWindow(QMainWindow):
             busy=self._is_export_or_preview_busy(),
             loading_preview=loading_preview,
         )
+        if hasattr(self, "workspace_prototype"):
+            self.workspace_prototype.refresh()
 
     def _sync_preview_after_batch_check(
         self,
@@ -8845,6 +8864,8 @@ class MainWindow(QMainWindow):
         self._notify("已删除计算信号", level="info", toast=True)
 
     def _locate_signal_in_tree(self, key: str) -> None:
+        if self._workspace_mode == "preview" and hasattr(self, "workspace_prototype"):
+            self.workspace_prototype.open_manager()
         sig_item = self._find_signal_item(key)
         if sig_item is None:
             return
@@ -11461,9 +11482,20 @@ class MainWindow(QMainWindow):
 
 
 
-def build_main_window() -> MainWindow:
+def build_main_window(*, prototype: bool = False) -> MainWindow:
     """构造并显示主窗口（自检与正常运行共用）。"""
     window = MainWindow()
+    if prototype:
+        try:
+            from workspace_prototype import WorkspacePrototype
+        except ImportError:
+            from gui.workspace_prototype import WorkspacePrototype
+        prototype_ui = WorkspacePrototype(window)
+        prototype_ui.install_commands(window._top_menu_file, window._top_menu_view, window._top_menu_analysis,
+                                      window._menu_computed, window._menu_event_search, window._menu_add_dbc)
+        window._menu_legend.setVisible(False)
+        window.setWindowTitle(f"{window.windowTitle()} · Workspace Prototype")
+        window.switch_workspace("preview", animate=False, persist=False)
     window.show()
     return window
 
@@ -11541,6 +11573,12 @@ def _main_impl(argv: list[str] | None = None) -> int:
     except OSError as exc:
         logging.getLogger(LOGGER_NAME).warning("[GUI] 日志初始化失败：%s", exc)
     args = list(sys.argv if argv is None else argv)
+    prototype = "--workspace-prototype" in args[1:] or os.environ.get("FBLF_WORKSPACE_PROTOTYPE") == "1"
+    if prototype:
+        # Keep Phase 1 review geometry, last workspace and presets isolated from production config.
+        os.environ["FBLF_CONFIG_DIR"] = str(preset_store.config_dir() / "workspace-review")
+        os.environ["FBLF_NO_RESTORE_WORKSPACE"] = "1"
+        os.environ["FBLF_NO_AUTO_UPDATE"] = "1"
     selftest = "--selftest" in args[1:]
     deep = "--selftest-deep" in args[1:]
     config_test = "--selftest-config" in args[1:]
@@ -11588,7 +11626,7 @@ def _main_impl(argv: list[str] | None = None) -> int:
         return run_selftest_deep()
     if dump_target is not None:
         return run_dump_check_states(dump_target)
-    window = build_main_window()
+    window = build_main_window(prototype=prototype)
     logger.info("[GUI] 内核就绪：%s；版本：%s", '是' if KERNEL_READY else '否',
                 core.version() if KERNEL_READY else '—')
     if not KERNEL_READY:

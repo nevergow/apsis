@@ -27,11 +27,11 @@ from PySide6.QtWidgets import (
 )
 
 try:
-    import theme_tokens  # type: ignore
+    import i18n, theme_tokens  # type: ignore
     from plot_format import format_tick_time  # type: ignore
     from signal_search import SignalQuery  # type: ignore
 except ImportError:
-    from gui import theme_tokens  # type: ignore
+    from gui import i18n, theme_tokens  # type: ignore
     from gui.plot_format import format_tick_time  # type: ignore
     from gui.signal_search import SignalQuery  # type: ignore
 
@@ -494,6 +494,9 @@ class LoadedSignalsPickerDialog(QDialog):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(16, 14, 16, 14)
         self.picker = LoadedSignalsQuickPicker(self, embedded=False)
+        if hasattr(parent, "workspace_prototype"):
+            self.setWindowTitle(i18n.tr("添加信号"))
+            self.picker.lbl_title.setText(i18n.tr("添加信号到当前视图"))
         self.picker.set_candidates(items, other_tabs=other_tabs)
         self.picker.signals_chosen.connect(self._on_chosen)
         self.picker.copy_tab_requested.connect(self._on_copy_tab)
