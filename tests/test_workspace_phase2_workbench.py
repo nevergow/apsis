@@ -88,13 +88,13 @@ def test_default_formal_entry_partition_ratio_memory_and_upward_collapse(isolate
         assert hasattr(w1, "workspace_prototype")
         assert "Workspace Prototype" not in w1.windowTitle()
         ui = w1.workspace_prototype
-        assert ui.source_bar.isVisible()
+        assert not hasattr(ui, "source_bar")
 
         # 2) Open Data Sources & Signal Library manager: test upward collapse hard requirement
         ui.open_manager(focus_sources=True)
         QApplication.processEvents()
         host = ui.sources_host
-        assert not host.is_sources_collapsed()
+        assert not hasattr(host, "header")
         assert not w1.is_sidebar_section_collapsed("blf")
         assert not w1.is_sidebar_section_collapsed("other")
 
@@ -130,17 +130,8 @@ def test_default_formal_entry_partition_ratio_memory_and_upward_collapse(isolate
         s_blf, s_other = w1.preview_sidebar_splitter.sizes()
         assert s_blf > s_other
 
-        # One-click collapse Data Sources column to widen Signal Library, then re-expand restores 410px width
-        host.set_sources_collapsed(True, emit=True)
-        QApplication.processEvents()
-        assert ui.management_split.sizes()[0] <= 46
-        host.set_sources_collapsed(False, emit=True)
-        QApplication.processEvents()
-        assert ui.management_split.sizes()[0] >= 360
-
-        # Collapse BLF section and set pin=False before closing to verify cross-session persistence
+        # Collapse BLF section before closing to verify cross-session persistence
         w1.set_sidebar_section_collapsed("blf", True)
-        host.set_pinned(False, emit=True)
         w1._save_window_prefs()  # noqa: SLF001
     finally:
         w1.close()
@@ -157,7 +148,6 @@ def test_default_formal_entry_partition_ratio_memory_and_upward_collapse(isolate
         assert w2.preview_splitter.sizes()[0] == pytest.approx(364, abs=16)
         assert w2.is_sidebar_section_collapsed("blf") is True
         assert w2.is_sidebar_section_collapsed("other") is False
-        assert ui2.sources_host.is_pinned() is False
         assert ui2.sources_host.saved_width() == pytest.approx(410, abs=16)
     finally:
         w2.close()
@@ -174,10 +164,10 @@ def test_multi_channel_source_anomalies_and_drop_target_hints(isolated_env) -> N
 
     try:
         ui = w.workspace_prototype
-        # 1) Add multi-channel BLF (has Ch1 & Ch2) with 0 DBC -> left summary bar immediately flags Bind DBC
+        # 1) Add multi-channel BLF (has Ch1 & Ch2) with 0 DBC -> diagnostics & manager summary immediately flag Bind DBC
         w.add_blf_paths([str(FIXTURES / "multi_channel.blf")])
         QApplication.processEvents()
-        assert "DBC" in ui.source_bar.lbl_status.text()
+        assert "DBC" in ui.summary.text()
 
         # 2) Bind DBC ONLY to Ch1 and parse -> Ch2 unbound DBC must still be detected when manager is closed!
         w.bind_dbc_to_channel(1, str(FIXTURES / "demo.dbc"))
@@ -187,14 +177,12 @@ def test_multi_channel_source_anomalies_and_drop_target_hints(isolated_env) -> N
         ui.refresh()
         diag = workspace_sources.diagnose_sources(w)
         assert 2 in diag.unbound_channels
-        assert "Ch2" in ui.source_bar.lbl_status.text()
+        assert "Ch2" in ui.summary.text()
 
-        # Clicking left summary bar when collapsed Data Sources has issues auto-expands Data Sources
-        ui.sources_host.set_sources_collapsed(True, emit=True)
-        QTest.mouseClick(ui.source_bar, Qt.MouseButton.LeftButton)
+        # Opening manager makes sources & signal library visible cleanly
+        ui.open_manager(focus_sources=True)
         QApplication.processEvents()
         assert ui.manager.isVisible()
-        assert not ui.sources_host.is_sources_collapsed()
 
         # 3) Bind Ch2 DBC and re-parse -> unbound warning clears
         w.bind_dbc_to_channel(2, str(FIXTURES / "demo.dbc"))
@@ -215,9 +203,9 @@ def test_multi_channel_source_anomalies_and_drop_target_hints(isolated_env) -> N
         mime.setUrls([urls[2]])
         enter = QDragEnterEvent(QPoint(5, 5), Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier)
         w.dragEnterEvent(enter)
-        assert enter.isAccepted() and "绑定 DBC" in ui.source_bar.lbl_status.text()
+        assert enter.isAccepted() and "绑定 DBC" in ui._drop_hint
         w.dragLeaveEvent(QDragLeaveEvent())
-        assert not ui.source_bar._drop_hint
+        assert not ui._drop_hint
         assert len(paths) == 4
         assert ".fbc" in hint and "DBC" in hint
 

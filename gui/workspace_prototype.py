@@ -4,7 +4,7 @@ from __future__ import annotations
 from PySide6.QtCore import QEvent, QObject, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QKeySequence, QPainter, QShortcut
 from PySide6.QtWidgets import (
-    QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QSplitter, QToolButton, QVBoxLayout,
+    QApplication, QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QSplitter, QToolButton, QVBoxLayout,
 )
 
 try:
@@ -16,10 +16,11 @@ try:
     from workspace_controls import WorkspaceCommands, text as _text
     from workspace_signal_sort import SortState
     from workspace_signal_sort_drag import DragPayload, DropDecision, apply_drop_decision, coaxis_incompatibility
+    import workspace_layout
     import workspace_library
     import workspace_sources
 except ImportError:
-    from gui import event_search_dock, i18n, icons, theme_tokens, workspace_library, workspace_sources
+    from gui import event_search_dock, i18n, icons, theme_tokens, workspace_layout, workspace_library, workspace_sources
     from gui.plot_format import _scaled_font
     from gui.workspace_controls import WorkspaceCommands, text as _text
     from gui.workspace_signal_sort import SortState
@@ -43,6 +44,7 @@ class WorkspacePrototype(QObject):
         self._manager_shown = False
         self._source_layout_manual = False
         self._library_facets = ("", "")
+        self._drop_hint = ""
         window.workspace_prototype = self
         self.plot.workspace_prototype = self
         window.brand_mark.hide()
@@ -63,8 +65,9 @@ class WorkspacePrototype(QObject):
         self._make_manager()
         self._make_current()
         self._make_guide()
+        self.layout = workspace_layout.WorkspaceLayoutController(self)
         window.external_data_panel.count_changed.connect(self.refresh)
-        self.plot.session_changed.connect(self._on_plot_session_changed)
+        self.plot.session_changed.connect(self.refresh)
         window.workspace_stack.currentChanged.connect(self._page_changed)
         self.plot.installEventFilter(self)
         self.panel.installEventFilter(self)
@@ -75,6 +78,16 @@ class WorkspacePrototype(QObject):
 
     def install_commands(self, *menus) -> None:
         self.commands = WorkspaceCommands(self, *menus)
+        # Apply saved top bar fold state after commands/bars exist
+        clean = workspace_layout.sanitize_layout_prefs(theme_tokens.load_ui_prefs())[0]
+        self._restoring_prefs = True
+        try:
+            if isinstance(clean.get("workspace_menu_bar_visible"), bool):
+                self.set_menu_visible(bool(clean["workspace_menu_bar_visible"]))
+            if isinstance(clean.get("workspace_view_bar_visible"), bool):
+                self.set_tabs_visible(bool(clean["workspace_view_bar_visible"]))
+        finally:
+            self._restoring_prefs = False
         self.refresh()
 
     def save_tab_sort_state(self, tab_id: str) -> None:
@@ -88,18 +101,6 @@ class WorkspacePrototype(QObject):
         self.panel.restore_group_folds(folds)
         self.panel.edit_filter.setText(query)
         self.panel.set_sort_state(sort)
-
-    def _on_plot_session_changed(self) -> None:
-        if (
-            self.plot.has_data()
-            and not self._source_layout_manual
-            and not self.sources_host.is_pinned()
-            and not self.sources_host.is_sources_collapsed()
-            and not workspace_sources.diagnose_sources(self.window).has_issues
-        ):
-            self.sources_host.set_sources_collapsed(True)
-            self._on_sources_collapse_toggled(True)
-        self.refresh()
 
     def prepare_tab(self, settings: dict) -> None:
         """Restore omitted default strokes and filters on the shared canvas."""
@@ -147,8 +148,21 @@ class WorkspacePrototype(QObject):
             int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
             elided,
         )
+        more_rect: QRectF | None = None
+        if selected and rect.width() >= 110.0:
+            more_rect = QRectF(rect.right() - 22.0, rect.top() + 1.0, 18.0, 18.0)
+            if more_rect.left() > pill.right() + 6.0:
+                more_font = _scaled_font(canvas.font(), -1.0, weight=QFont.Weight.Bold)
+                painter.setFont(more_font)
+                painter.setPen(QColor(pal.text_secondary))
+                painter.drawText(more_rect, int(Qt.AlignmentFlag.AlignCenter), "⋯")
+            else:
+                more_rect = None
         painter.restore()
-        return QRectF(pill.left(), pill.top(), 18.0, pill.height())
+        color_hit = QRectF(pill.left(), pill.top(), 18.0, pill.height())
+        if more_rect is not None:
+            return (color_hit, more_rect)
+        return color_hit
 
     def lane_axes(self) -> list[dict]:
         """The current lanes and their editable ranges, including hidden members."""
@@ -202,8 +216,6 @@ class WorkspacePrototype(QObject):
         self.management_split.setStretchFactor(1, 1)
         w.preview_sidebar_splitter.setSizes([250, 220])
         self.management_split.setSizes([360, 600])
-        self.sources_host.collapse_toggled.connect(self._manual_source_toggle)
-        self.sources_host.pin_toggled.connect(self._pin_changed)
         self.management_split.splitterMoved.connect(self._on_manager_split_moved)
 
         # Unified Signal Library facet filter row (Source/Channel + Unit)
@@ -245,35 +257,21 @@ class WorkspacePrototype(QObject):
         # first (often empty) catalog and overwrite live counts / facet labels.
         for widget in (
             self.manager, self.parse, self.done, self.summary, self.btn_add_formula,
-            self.sources_host.btn_toggle, self.sources_host.btn_pin, self.sources_host.lbl_summary,
             self.facet_bar.cmb_source, self.facet_bar.cmb_unit, self.facet_bar.btn_reset,
             w.btn_dbc_collapse, w.lbl_dbc_side_badge, w.lbl_blf_side_badge, w.lbl_external_side_badge,
         ):
             widget.setProperty("i18nSkip", True)
         self.sources_host.reflow_sections()
 
-    def _pin_changed(self, _pinned: bool) -> None:
-        self._source_layout_manual = False
-        self.save_layout_prefs()
-
-    def _manual_source_toggle(self, collapsed: bool) -> None:
-        self._source_layout_manual = True
-        self._on_sources_collapse_toggled(collapsed)
-
-    def _on_sources_collapse_toggled(self, collapsed: bool) -> None:
+    def _apply_saved_manager_split(self) -> None:
         total_w = max(700, self.management_split.width() or self.manager.width())
-        if collapsed:
-            self.management_split.setSizes([42, max(420, total_w - 46)])
-        else:
-            sw = min(self.sources_host.saved_width(), max(220, total_w - 340))
-            self.management_split.setSizes([sw, max(340, total_w - sw)])
-        self.save_layout_prefs()
+        sw = min(self.sources_host.saved_width(), max(220, total_w - 340))
+        self.management_split.setSizes([sw, max(340, total_w - sw)])
 
     def _on_manager_split_moved(self, *_args) -> None:
-        if not self.sources_host.is_sources_collapsed():
-            sizes = self.management_split.sizes()
-            if len(sizes) == 2 and sizes[0] >= 220:
-                self.sources_host.set_saved_width(int(sizes[0]))
+        sizes = self.management_split.sizes()
+        if len(sizes) == 2 and sizes[0] >= 220:
+            self.sources_host.set_saved_width(int(sizes[0]))
         self.save_layout_prefs()
 
     def refresh_library_facets(self) -> None:
@@ -288,16 +286,13 @@ class WorkspacePrototype(QObject):
             self.set_clean(False)
         if w.is_sidebar_section_collapsed("dbc"):
             w.set_sidebar_section_collapsed("dbc", False)
-        if focus_sources and self.sources_host.is_sources_collapsed():
-            self.sources_host.set_sources_collapsed(False, emit=True)
         self.sources_host.reflow_sections()
         self.refresh()
         first_show = not self._manager_shown
         self.manager.show()
         if first_show:
             self._manager_shown = True
-            if not self.sources_host.is_sources_collapsed():
-                self._on_sources_collapse_toggled(False)
+            self._apply_saved_manager_split()
             self.sources_host.reflow_sections()
         self.manager.raise_()
         self.manager.activateWindow()
@@ -306,7 +301,7 @@ class WorkspacePrototype(QObject):
             w.preview_search_edit.selectAll()
 
     def show_file_drop(self, urls=()) -> None:
-        self.source_bar.set_drop_hint(workspace_sources.describe_drop_urls(urls)[1])
+        self._drop_hint = workspace_sources.describe_drop_urls(urls)[1]
 
     def _page_changed(self, _index) -> None:
         preview = self.window.workspace_stack.currentWidget() is self.window.preview_page
@@ -329,9 +324,13 @@ class WorkspacePrototype(QObject):
     def set_menu_visible(self, visible: bool) -> None:
         self.commands.menu_bar.setChecked(visible)
         self.commands.bars.sync()
+        if not self._restoring_prefs:
+            self.layout.save_prefs()
 
     def set_tabs_visible(self, visible: bool) -> None:
         self.commands.bars.set_tabs_open(visible)
+        if not self._restoring_prefs:
+            self.layout.save_prefs()
 
     def set_clean(self, enabled: bool) -> None:
         if enabled == self.clean:
@@ -341,23 +340,27 @@ class WorkspacePrototype(QObject):
         self.commands.menu_bar.setEnabled(not enabled)
         self.commands.view_bar.setEnabled(not enabled)
         self.commands.bars.sync()
-        events = self.window.event_search
         plot = self.plot
         if enabled:
-            self.manager.hide()
-            self._had_events = events.mode() == event_search_dock.MODE_DOCK
-            self._had_detail = plot.live_readouts.is_expanded() and not plot.live_readouts.is_floating()
-            if self._had_events:
-                events.hide_panel()
-            if self._had_detail:
-                plot.set_live_readouts_expanded(False)
+            self.layout.enter_clean_mode()
         else:
-            if self._had_detail and plot.has_data():
-                plot.set_live_readouts_expanded(True)
-            if self._had_events and plot.has_data():
-                events.show_panel(event_search_dock.MODE_DOCK)
+            self.layout.exit_clean_mode()
         plot.set_clean_presentation(enabled)
         self.refresh()
+
+    def reset_default_layout(self) -> None:
+        self.layout.reset_default_layout()
+
+    def shutdown(self) -> None:
+        if hasattr(self, "layout") and self.layout is not None:
+            self.layout.shutdown()
+        if self.commands is not None:
+            app = QApplication.instance()
+            if app is not None:
+                try:
+                    app.removeEventFilter(self.commands)
+                except RuntimeError:
+                    pass
 
     def eventFilter(self, obj, event) -> bool:  # noqa: N802
         if obj is self.panel and event.type() == QEvent.Type.Resize:
@@ -365,6 +368,8 @@ class WorkspacePrototype(QObject):
         elif obj is self.manager and event.type() in (QEvent.Type.Resize, QEvent.Type.Move, QEvent.Type.Hide, QEvent.Type.Show):
             if event.type() in (QEvent.Type.Show, QEvent.Type.Hide):
                 self.refresh()
+                if event.type() == QEvent.Type.Show:
+                    self.window._update_sidebar_compact_headers()  # noqa: SLF001
             if event.type() == QEvent.Type.Hide and not self._restoring_prefs:
                 self.save_layout_prefs()
         elif obj is self.plot.legend_popover and event.type() == QEvent.Type.Show:
@@ -411,9 +416,6 @@ class WorkspacePrototype(QObject):
 
         self.plot.legend_popover._title_key = "信号"  # noqa: SLF001
         self.plot.live_readouts.expanded_changed.connect(self._sync_detail)
-        self.source_bar = workspace_sources.LeftSourceSummaryBar(panel)
-        self.source_bar.clicked.connect(lambda: self.open_manager(focus_sources=True))
-        panel.layout().insertWidget(1, self.source_bar)
         panel.list.library_signal_info = w.signal_drop_info
         panel.cross_lane_drop_requested.connect(self.apply_lane_drop)
 
@@ -443,7 +445,7 @@ class WorkspacePrototype(QObject):
             self._narrow_hdr = pw < 304
         else:
             self._narrow_hdr = pw < 292
-        icon_hi, icon_lo = (276, 266) if is_en else (252, 242)
+        icon_hi, icon_lo = (284, 274) if is_en else (252, 242)
         if self._icon_only_hdr:
             self._icon_only_hdr = pw < icon_hi
         else:
@@ -498,8 +500,12 @@ class WorkspacePrototype(QObject):
         )
         w.apply_lane_order(new_order, new_groups, new_weights)
 
+    def _open_source_menu(self, gpos) -> None:
+        if self.commands is not None:
+            self.commands.exec_source_summary_menu(gpos)
+
     def load_layout_prefs(self) -> None:
-        prefs = theme_tokens.load_ui_prefs()
+        prefs = self.layout.load_prefs()
         self._restoring_prefs = True
         try:
             sec_heights = prefs.get("workspace_source_sections_sizes")
@@ -511,7 +517,7 @@ class WorkspacePrototype(QObject):
                     if isinstance(sec_col.get(name), bool):
                         self.window.set_sidebar_section_collapsed(name, bool(sec_col[name]))
             m_geom = prefs.get("workspace_manager_geom")
-            if (isinstance(m_geom, dict) and all(type(v) is int and abs(v) < 100000 for v in m_geom.values())):
+            if isinstance(m_geom, dict):
                 mw = int(m_geom.get("w") or 960)
                 mh = int(m_geom.get("h") or 620)
                 if "x" in m_geom and "y" in m_geom:
@@ -522,29 +528,18 @@ class WorkspacePrototype(QObject):
                 else:
                     self.manager.resize(max(700, mw), max(410, mh))
             m_split = prefs.get("workspace_manager_split")
-            if (
-                isinstance(m_split, list)
-                and len(m_split) == 2
-                and all(type(v) is int and 40 <= v < 100000 for v in m_split)
-            ):
+            if isinstance(m_split, list) and len(m_split) == 2:
                 if int(m_split[0]) >= 220:
                     self.sources_host.set_saved_width(int(m_split[0]))
                 self.management_split.setSizes([int(m_split[0]), int(m_split[1])])
-            if isinstance(prefs.get("workspace_sources_pinned"), bool):
-                self.sources_host.set_pinned(bool(prefs["workspace_sources_pinned"]), emit=False)
-            self._source_layout_manual = prefs.get("workspace_sources_manual") is True
-            if prefs.get("workspace_sources_collapsed") is True:
-                self.sources_host.set_sources_collapsed(True, emit=False)
-                total_w = max(700, self.manager.width())
-                self.management_split.setSizes([42, max(420, total_w - 46)])
-            else:
-                self.sources_host.reflow_sections()
+            self.sources_host.reflow_sections()
         finally:
             self._restoring_prefs = False
 
     def save_layout_prefs(self) -> None:
         if self._restoring_prefs:
             return
+        self.layout.save_prefs()
         if not self._manager_shown:
             return
         try:
@@ -552,14 +547,9 @@ class WorkspacePrototype(QObject):
             geom_patch: dict = {"w": max(700, int(self.manager.width())), "h": max(410, int(self.manager.height()))}
             geom_patch.update(x=g.x(), y=g.y())
             split_sizes = [int(v) for v in self.management_split.sizes()]
-            if self.sources_host.is_sources_collapsed():
-                split_sizes = [self.sources_host.saved_width(), max(340, geom_patch["w"] - self.sources_host.saved_width())]
             patch = {
                 "workspace_manager_geom": geom_patch,
                 "workspace_manager_split": split_sizes,
-                "workspace_sources_collapsed": self.sources_host.is_sources_collapsed(),
-                "workspace_sources_manual": self._source_layout_manual,
-                "workspace_sources_pinned": self.sources_host.is_pinned(),
                 "workspace_source_sections_sizes": self.sources_host.saved_section_heights(),
                 "workspace_source_sections_collapsed": {
                     "blf": self.window.is_sidebar_section_collapsed("blf"),
@@ -609,8 +599,7 @@ class WorkspacePrototype(QObject):
         self.actions = []
         for glyph, zh, en, action in (
             ("folder-open", "打开工程", "Open project", w.open_fbc_project_dialog),
-            ("folder-plus", "添加日志", "Add logs", w.add_blf_dialog),
-            ("file-dbc", "添加 DBC", "Add DBC", w.add_dbc_quick_dialog),
+            ("folder-plus", "数据源与信号管理", "Data sources and signals", self.open_manager),
             ("table", "导入外部数据", "Import table", w.add_external_data_dialog),
         ):
             button = QPushButton(self.guide)
@@ -652,10 +641,6 @@ class WorkspacePrototype(QObject):
         self.summary.setStyleSheet(
             f"color:{pal.error};" if diag.has_error else (f"color:{pal.warning};" if diag.has_issues else "")
         )
-        if hasattr(self, "source_bar"):
-            self.source_bar.set_diagnostics(diag, manager_open=self.manager.isVisible())
-        if hasattr(self, "sources_host"):
-            self.sources_host.update_diagnostics(diag)
         busy = bool(w.scan_worker or w.dbc_worker or w.plot_worker)
         self.parse.setEnabled(bool(logs or dbcs) and not busy)
         self._sync_detail()
@@ -688,7 +673,7 @@ class WorkspacePrototype(QObject):
         self.title.setText(title)
         self.hint.setText(hint)
         for button, glyph, _, _ in self.actions:
-            button.setVisible(not ready and (not (logs or loaded) or (glyph == "file-dbc" and need_dbc)))
+            button.setVisible(not ready and (glyph == "folder-plus" or not (logs or loaded)))
             button.setEnabled(not busy)
 
     def retranslate(self) -> None:
@@ -711,8 +696,6 @@ class WorkspacePrototype(QObject):
         )
         w.btn_dbc_collapse.setText(_text("信号库", "Signal library"))
         self.btn_add_formula.setToolTip(_text("新建计算变量 / 公式信号 (ƒ)", "New computed variable / formula (ƒ)"))
-        self.sources_host.retranslate()
-        self.source_bar.retranslate()
         self.refresh_library_facets()
         self.panel.btn_sort.setToolTip(
             _text("排序当前信号（名称 / 单位 / Y / A / B / ΔY 快照）", "Sort current signals (name / unit / Y / A / B / ΔY snapshot)")
@@ -749,10 +732,6 @@ class WorkspacePrototype(QObject):
                 f"background:transparent; border:0; padding:0; color:{pal.text_secondary}; font-size:11px;"
             )
         self.add.setIcon(icons.icon("plus", size=15, color=pal.accent))
-        if hasattr(self, "sources_host"):
-            self.sources_host.apply_theme()
-        if hasattr(self, "source_bar"):
-            self.source_bar.apply_theme()
         if hasattr(self, "facet_bar"):
             self.facet_bar.apply_theme()
         if self.commands:

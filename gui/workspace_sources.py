@@ -133,9 +133,8 @@ def diagnose_sources(window) -> SourceDiagnostics:
         diag.issues.append(_text(f"Ch{ch} DBC 文件缺失", f"Ch{ch} DBC missing"))
 
     channels = dict(getattr(window, "channel_summary", None) or {})
-    scan_channels = dict(getattr(window, "_blf_scan_channels", None) or {})
     observed_can_chs: set[int] = set()
-    for raw_k, info in {**scan_channels, **channels}.items():
+    for raw_k, info in channels.items():
         try:
             ch_i = int(raw_k)
         except (TypeError, ValueError):
@@ -148,10 +147,9 @@ def diagnose_sources(window) -> SourceDiagnostics:
                 err_tag = _text(f"Ch{ch_i} DBC 解析失败", f"Ch{ch_i} DBC error")
                 if err_tag not in diag.issues:
                     diag.issues.append(err_tag)
-            in_scan = ch_i in scan_channels or str(ch_i) in scan_channels
             msgs = info.get("messages") or []
             has_frames = any(int(m.get("frame_count", 0) or 0) > 0 for m in msgs if isinstance(m, dict))
-            if in_scan or has_frames:
+            if has_frames:
                 observed_can_chs.add(ch_i)
 
     unbound = sorted(ch for ch in observed_can_chs if ch not in dbc_map)
@@ -237,20 +235,23 @@ class LeftSourceSummaryBar(QFrame):
     """Compact clickable data-source summary & anomaly strip on the left signal workbench."""
 
     clicked = Signal()
+    menu_requested = Signal(QPoint)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("leftSourceSummaryBar")
         self.setFixedHeight(26)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.customContextMenuRequested.connect(lambda p: self.menu_requested.emit(self.mapToGlobal(p)))
         self._has_issues = False
         self._has_error = False
         self._drop_hint = ""
         self._normal_text = ""
 
         row = QHBoxLayout(self)
-        row.setContentsMargins(8, 0, 8, 0)
-        row.setSpacing(5)
+        row.setContentsMargins(8, 0, 4, 0)
+        row.setSpacing(4)
 
         self.lbl_tag = QLabel(self)
         self.lbl_tag.setObjectName("leftSourceTag")
@@ -261,6 +262,15 @@ class LeftSourceSummaryBar(QFrame):
         self.lbl_status.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         row.addWidget(self.lbl_status, 1)
 
+        self.btn_more = QToolButton(self)
+        self.btn_more.setObjectName("leftSourceMoreBtn")
+        self.btn_more.setFixedSize(20, 20)
+        self.btn_more.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_more.clicked.connect(
+            lambda: self.menu_requested.emit(self.btn_more.mapToGlobal(QPoint(0, self.btn_more.height())))
+        )
+        row.addWidget(self.btn_more, 0)
+
         self.lbl_chev = QLabel("▾", self)
         self.lbl_chev.setObjectName("leftSourceChev")
         row.addWidget(self.lbl_chev, 0)
@@ -270,6 +280,7 @@ class LeftSourceSummaryBar(QFrame):
 
     def retranslate(self) -> None:
         self.lbl_tag.setText(_text("数据源", "Sources"))
+        self.btn_more.setToolTip(_text("数据源快捷操作", "Data source actions"))
 
     def set_diagnostics(self, diag: SourceDiagnostics, *, manager_open: bool = False) -> None:
         self._has_issues = diag.has_issues
@@ -314,19 +325,19 @@ class LeftSourceSummaryBar(QFrame):
             bg = pal.surface_header
             fg = pal.text_secondary
             border = pal.border
+        self.btn_more.setIcon(icons.icon("more-v", size=12, color=pal.text_muted))
         self.setStyleSheet(
             f"QFrame#leftSourceSummaryBar {{ background:{bg}; border-bottom:1px solid {border}; }}"
             f"QLabel#leftSourceTag {{ color:{pal.text_primary}; font-size:11.5px; font-weight:600; background:transparent; border:0; }}"
             f"QLabel#leftSourceStatus {{ color:{fg}; font-size:11.5px; background:transparent; border:0; }}"
+            f"QToolButton#leftSourceMoreBtn {{ background:transparent; border:0; border-radius:3px; padding:0; }}"
+            f"QToolButton#leftSourceMoreBtn:hover {{ background:{pal.hover}; }}"
             f"QLabel#leftSourceChev {{ color:{pal.text_muted}; font-size:11px; background:transparent; border:0; }}"
         )
 
 
 class ManagerSourcesHost(QFrame):
-    """Left column inside ``sourceManager``: collapsible/pinnable Data Sources + upward-collapsing sections."""
-
-    collapse_toggled = Signal(bool)
-    pin_toggled = Signal(bool)
+    """Left column inside ``sourceManager``: headerless upward-collapsing host for BLF & Other Data."""
 
     def __init__(self, window, splitter: QSplitter, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -334,110 +345,21 @@ class ManagerSourcesHost(QFrame):
         self.section_splitter = splitter
         self.setObjectName("managerSourcesHost")
         self.setMinimumWidth(220)
-        self._collapsed = False
-        self._pinned = False
         self._saved_width = 360
         self._saved_heights: dict[str, int] = {"blf": 240, "other": 210}
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
+        lay.addWidget(self.section_splitter, 1)
 
-        self.header = QFrame(self)
-        self.header.setObjectName("sidebarSectionHeader")
-        self.header.setFixedHeight(34)
-        h_row = QHBoxLayout(self.header)
-        h_row.setContentsMargins(8, 0, 6, 0)
-        h_row.setSpacing(4)
-
-        self.btn_toggle = QToolButton(self.header)
-        self.btn_toggle.setObjectName("sectionCollapseBtn")
-        self.btn_toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        self.btn_toggle.setIconSize(QSize(14, 14))
-        self.btn_toggle.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_toggle.clicked.connect(lambda: self.set_sources_collapsed(not self._collapsed, emit=True))
-        h_row.addWidget(self.btn_toggle, 0)
-
-        self.lbl_summary = QLabel(self.header)
-        self.lbl_summary.setObjectName("panelSubtleBadge")
-        self.lbl_summary.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        h_row.addWidget(self.lbl_summary, 1)
-
-        self.btn_pin = QToolButton(self.header)
-        self.btn_pin.setObjectName("pinDrawerBtn")
-        self.btn_pin.setCheckable(True)
-        self.btn_pin.setChecked(self._pinned)
-        self.btn_pin.setFixedSize(24, 24)
-        self.btn_pin.setIconSize(QSize(13, 13))
-        self.btn_pin.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_pin.toggled.connect(self._on_pin_changed)
-        h_row.addWidget(self.btn_pin, 0)
-        lay.addWidget(self.header, 0)
-
-        self.body = QWidget(self)
-        body_lay = QVBoxLayout(self.body)
-        body_lay.setContentsMargins(0, 0, 0, 0)
-        body_lay.setSpacing(0)
-        body_lay.addWidget(self.section_splitter, 1)
-
-        self.bottom_fill = QWidget(self.body)
+        self.bottom_fill = QWidget(self)
         self.bottom_fill.setObjectName("managerSourcesBottomFill")
         self.bottom_fill.setVisible(False)
-        body_lay.addWidget(self.bottom_fill, 0)
-        self._body_lay = body_lay
-        lay.addWidget(self.body, 1)
-        lay.addStretch(0)
+        lay.addWidget(self.bottom_fill, 0)
+        self._body_lay = lay
 
         self.section_splitter.splitterMoved.connect(self._record_live_heights)
-        self.retranslate()
-        self.apply_theme()
-
-    def is_sources_collapsed(self) -> bool:
-        return self._collapsed
-
-    def is_pinned(self) -> bool:
-        return self._pinned
-
-    def set_pinned(self, pinned: bool, *, emit: bool = False) -> None:
-        flag = bool(pinned)
-        self._pinned = flag
-        self.btn_pin.blockSignals(True)
-        try:
-            self.btn_pin.setChecked(flag)
-        finally:
-            self.btn_pin.blockSignals(False)
-        self._sync_icons()
-        if emit:
-            self.pin_toggled.emit(flag)
-
-    def _on_pin_changed(self, checked: bool) -> None:
-        self._pinned = bool(checked)
-        self._sync_icons()
-        self.pin_toggled.emit(self._pinned)
-
-    def set_sources_collapsed(self, collapsed: bool, *, emit: bool = False) -> None:
-        flag = bool(collapsed)
-        if flag == self._collapsed:
-            return
-        if flag and self.isVisible() and self.width() >= 180:
-            self._saved_width = int(self.width())
-        self._collapsed = flag
-        self.layout().setStretch(2, int(flag))
-        self.body.setVisible(not flag)
-        self.lbl_summary.setVisible(not flag)
-        self.btn_pin.setVisible(not flag)
-        if flag:
-            self.setMinimumWidth(40)
-            self.setMaximumWidth(44)
-            self.btn_toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
-        else:
-            self.setMinimumWidth(220)
-            self.setMaximumWidth(16777215)
-            self.btn_toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-            self.reflow_sections()
-        self._sync_icons()
-        if emit:
-            self.collapse_toggled.emit(flag)
 
     def saved_width(self) -> int:
         return max(220, int(self._saved_width))
@@ -474,20 +396,8 @@ class ManagerSourcesHost(QFrame):
         panels = (w.blf_panel, w.external_side_panel)
         collapsed_flags = [w.is_sidebar_section_collapsed(name) for name in order]
 
-        # Only splitterMoved changes the preferred ratio. Automatic expansion
-        # of a single remaining section must never overwrite it.
-        for idx, (name, panel, is_col) in enumerate(zip(order, panels, collapsed_flags)):
-            if is_col:
-                panel.setMinimumHeight(header_h)
-                panel.setMaximumHeight(header_h)
-            else:
-                min_h = int(w._sidebar_min_heights.get(name, 80))  # noqa: SLF001
-                panel.setMinimumHeight(min_h)
-                panel.setMaximumHeight(16777215)
-
         expanded = [i for i, is_col in enumerate(collapsed_flags) if not is_col]
         if not expanded:
-            # Both collapsed: pack headers tightly at the top, absorb all leftover height in bottom_fill
             packed_h = header_h * len(order) + self.section_splitter.handleWidth() * (len(order) - 1)
             self.section_splitter.setMinimumHeight(packed_h)
             self.section_splitter.setMaximumHeight(packed_h)
@@ -503,59 +413,18 @@ class ManagerSourcesHost(QFrame):
         self.section_splitter.setMinimumHeight(header_h * len(order))
         self.section_splitter.setMaximumHeight(16777215)
 
-        total_h = max(1, self.body.height() - self.section_splitter.handleWidth())
+        total_h = max(1, self.height() - self.section_splitter.handleWidth())
         new_sizes = [header_h if is_col else 0 for is_col in collapsed_flags]
         avail = max(len(expanded) * 92, total_h - sum(new_sizes))
         saved = [
-            max(int(w._sidebar_min_heights.get(order[i], 80)), self._saved_heights[order[i]])  # noqa: SLF001
+            max(panels[i].minimumHeight(), self._saved_heights[order[i]])
             for i in expanded
         ]
         saved_sum = max(1, sum(saved))
         for i, sh in zip(expanded, saved):
-            min_h = int(w._sidebar_min_heights.get(order[i], 80))  # noqa: SLF001
+            min_h = panels[i].minimumHeight()
             new_sizes[i] = max(min_h, int(round(avail * sh / saved_sum)))
         self.section_splitter.setSizes(new_sizes)
-
-    def update_diagnostics(self, diag: SourceDiagnostics) -> None:
-        pal = theme_tokens.current()
-        self.lbl_summary.setText(diag.summary_line(max_issues=1))
-        self.lbl_summary.setToolTip(diag.tooltip())
-        color = pal.error if diag.has_error else pal.warning if diag.has_issues else pal.text_secondary
-        self.lbl_summary.setStyleSheet(
-            f"background:transparent; border:0; padding:0 4px; color:{color}; font-size:11.5px;"
-        )
-
-    def retranslate(self) -> None:
-        self.btn_toggle.setText(_text("数据源", "Data sources"))
-        self._sync_icons()
-
-    def _sync_icons(self) -> None:
-        pal = theme_tokens.current()
-        self.btn_toggle.setIcon(
-            icons.icon("chevron-right" if self._collapsed else "chevron-down", size=14, color=pal.text_primary)
-        )
-        self.btn_toggle.setToolTip(
-            _text(
-                "展开数据源面板（恢复原分栏比例）" if self._collapsed else "收起数据源面板以放大信号库",
-                "Expand data sources (restore split ratio)" if self._collapsed else "Collapse data sources to widen signal library",
-            )
-        )
-        self.btn_pin.setIcon(
-            icons.icon(
-                "pin-filled" if self._pinned else "pin",
-                size=13,
-                color=pal.accent if self._pinned else pal.text_secondary,
-            )
-        )
-        self.btn_pin.setToolTip(
-            _text(
-                "已固定数据源面板（解析预览后保持展开）" if self._pinned else "未固定数据源面板（加载波形后自动收起）",
-                "Data sources pinned" if self._pinned else "Data sources unpinned (auto-collapse when previewing)",
-            )
-        )
-
-    def apply_theme(self) -> None:
-        self._sync_icons()
 
 
 def clamp_rect_to_screens(x: int, y: int, w: int, h: int) -> QRect:

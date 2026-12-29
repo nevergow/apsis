@@ -10,11 +10,13 @@
 > - 原需求附件（会话外，已把任务全文整理进本文）：`/Users/wuzeqin/.hermes/attachments/pasted_content_2026-12-19_16-21-15-886_13eb00.txt`
 > - `docs/tasks/step*.md` 是历史开发切片记录，**不是**本轮 TODO。
 
-## UI 重构评审节点（2026-12-27）
+## UI 重构评审节点（2026-12-28）
 
-阶段 1 已按 13 条反馈及 4 项第三版试用反馈修订交付[第三版工作区原型](UI_PHASE1_THIRD.md)和[四版实机对照](assets/ui-phase1/index.html)，**2026-12-28 Neil 已确认原型方向（方案 A）并指示先独立提交阶段 1 commit**。本轮重点修订 Y 列拖宽同列对齐与长值展开、20 px 独立泳道标题行（消除胶囊遮挡）、菜单栏/视图栏独立箭头收放与纯净模式可见退出入口，以及精简信号行悬浮提示。实机 1920×900 常规净绘图区由第二版 47.78% 提高到 55.96%（两栏折叠 61.47%、纯净模式 68.93%），Neil 确认暂时保留该基线。旧工程恢复、宽视窗游标和首帧性能见评审记录。下一步进入阶段 2（左侧数据与信号工作台）。
+阶段 1 已按 13 条反馈及 4 项第三版试用反馈修订交付[第三版工作区原型](UI_PHASE1_THIRD.md)和[四版实机对照](assets/ui-phase1/index.html)，**2026-12-28 Neil 已确认原型方向（方案 A）并指示先独立提交阶段 1 commit**。本轮重点修订 Y 列拖宽同列对齐与长值展开、20 px 独立泳道标题行（消除胶囊遮挡）、菜单栏/视图栏独立箭头收放与纯净模式可见退出入口，以及精简信号行悬浮提示。实机 1920×900 常规净绘图区由第二版 47.78% 提高到 55.96%（两栏折叠 61.47%、纯净模式 68.93%），Neil 确认暂时保留该基线。旧工程恢复、宽视窗游标和首帧性能见评审记录。阶段 1 已独立提交至本地 `21d5685`。
 
 阶段 2 [左侧数据与信号工作台](UI_PHASE2_WORKBENCH.md)已按方案 A 交付，已独立提交至本地。正式入口启用工作台，完成来源管理、统一库、实时与详细读数、排序拖放和多视图恢复。净绘图区保持 55.96%，旧工程复测恢复原选 4 条。
+
+阶段 3 [全局导航、画布与辅助面板](UI_PHASE3_NAV_AUX.md)已基于阶段 2 与方案 A 交付，已独立提交至本地。新增 `workspace_layout.py` 与 `workspace_aux_dock.py`，完成菜单去重与默认布局重置（不清空工程）、非模态事件标注面板与底部三辅板共存、统一对象右键及泳道右端 `⋯`、浮动工具条舞台锚定与 `⋮` 分析归并、全幅模式 `F11` 往返、浮窗极简标题栏（仅 `×`）与多屏/损坏回退、输入焦点保护与 `X`/`Esc` 快捷键，并按 Neil 评审精简了多余界面元素；补充真入口生命周期与持久化闭环及真机 Cocoa 防截断复验，全量 Pytest（30s 单用例超时）364/364、Acceptance 56/56、Rust 228/228、GUI 自检 9/9 及 macOS 双打包产物自检全通过。
 
 阶段 4 [外部数据导入与批量导出](UI_PHASE4_IMPORT_EXPORT.md)已完成，已独立提交至本地。实测预览时间和信号单位与导入结果一致，波形选择、视窗和 A/B 可独立复制，空选与失效来源阻止启动。实机 CSV 核对 201 行。Pytest 382/382、Rust 228/228（默认忽略 4）、Acceptance 56/56、GUI 自检 9/9 和 macOS 双打包启动自检通过。阶段 5 待另开会话。
 
@@ -125,6 +127,14 @@
 ### 延后项（下阶段专项，本轮不实施）
 
 - [ ] **R1 大文件模块化瘦身（下个阶段单独处理，本次不着急做）。** 对 `gui/plot_view.py`（当前约 10,900 行）和 `gui/main.py`（当前约 10,100 行）进行结构性拆分，将高频修改的功能模块抽离为独立子模块，将两文件体积逐步压至 **2000～3000 行左右**。
+
+### 品牌焕新与合规（下个大版本发版前执行）
+
+- [x] **开源协议切换为 `GPL-3.0-only`。** 已更新 `LICENSE`、`Cargo.toml`、`crates/fast_blf_core/Cargo.toml`（`publish = false`）、`deny.toml`（第三方 crate 保持严格宽松白名单，workspace 私有豁免）、`pyproject.toml`、`README.md`、`README.zh-CN.md`、`THIRD_PARTY_NOTICES.md` 及 `scripts/gen_third_party_notices.py`，并在中英文 README 注明「如需闭源集成或商业授权，请联系作者」。发版说明中需补充“自本版本起开源协议由 MIT 变更为 GPL-3.0-only”。
+- [ ] **品牌更名与视觉统一（`Apsis`，待本轮 UI 重构收尾后统一落地）。**
+  - **品牌定案**：名称 **`Apsis`**；英文 Slogan：**`Every signal tells a story.`**；中文 Slogan：**「每道波形，皆有来处。」**；图标沿用现有拱弧 + 朱红极值点 + 游标设计（`gui/assets/icon.png` / `icon_light.png`）。
+  - **待同步清单**：窗口标题与 `AboutDialog`、中英文 README 标题/Banner（副标题保留 `BLF · MDF4 · DBC` 搜索关键词）、打包脚本与产物名（`packaging/FastBLFConverter.spec`、`build_windows_portable.bat`、`.github/workflows/build-windows.yml`）、CLI 入口名（`apsis`）及 GitHub 仓库更名（`nevergow/apsis`，旧地址自动重定向）；保持旧 `.fbc` 工程文件完全向后兼容。
+  - **第三方商标独立声明**：在中英文 README 许可证段落补充声明（Vector 为 Vector Informatik GmbH 商标、INCA 为 ETAS GmbH 商标等；本项目为独立开源项目，与上述公司无隶属或官方授权关系）。
 
 ### 阶段 D：按需扩展（后续迭代）
 

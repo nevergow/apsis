@@ -98,6 +98,8 @@ a = Analysis(
         "event_search_dock",
         "platform_polish",
         "workspace_prototype",
+        "workspace_layout",
+        "workspace_aux_dock",
         "workspace_sources",
         "workspace_library",
         "workspace_signal_sort_drag",

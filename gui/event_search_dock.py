@@ -18,10 +18,11 @@ from PySide6.QtWidgets import QApplication, QFrame, QVBoxLayout, QWidget
 try:
     import event_search_logic as logic
     import theme_tokens
+    import workspace_layout
     from event_search_panel import EventSearchHost, EventSearchPanel
     from plot_view_panel_window import ViewRefFloatingWindow
 except ImportError:
-    from gui import event_search_logic as logic, theme_tokens
+    from gui import event_search_logic as logic, theme_tokens, workspace_layout
     from gui.event_search_panel import EventSearchHost, EventSearchPanel
     from gui.plot_view_panel_window import ViewRefFloatingWindow
 
@@ -212,8 +213,8 @@ class EventSearchController(QObject):
         self._panel = panel
         panel.restore_state(self._prefs.get("panel"))
         self._container = _DockContainer(panel)
-        height = self._prefs.get("dock_height")
-        if isinstance(height, (int, float)):
+        height = workspace_layout.safe_int(self._prefs.get("dock_height"), low=MIN_DOCK_HEIGHT, high=2400)
+        if height is not None:
             self._container._height = max(MIN_DOCK_HEIGHT, int(height))
             self._container.apply_height()
         self._container.height_changed.connect(self._on_dock_resized)
@@ -227,6 +228,7 @@ class EventSearchController(QObject):
             win.set_pin_visible(self._pin_allowed)
             win.btn_close.clicked.connect(self.hide_panel)
             win.stay_on_top_changed.connect(lambda _on: self._save_timer.start())
+            win.geometry_changed.connect(self._save_timer.start)
             win.installEventFilter(self)
             stay = bool(self._prefs.get("stay_on_top", False))
             if stay and self._pin_allowed:
@@ -249,6 +251,8 @@ class EventSearchController(QObject):
     def _show_dock(self, panel: EventSearchPanel) -> None:
         container = self._container
         assert container is not None
+        if self._mode == MODE_FLOAT:
+            self.save_prefs()
         if self._window is not None and self._window.isVisible():
             self._window.hide()
         panel.set_floating(False)
@@ -383,37 +387,55 @@ class EventSearchController(QObject):
             "screen": screen.name() if screen is not None else "",
         }
 
+    def container(self) -> _DockContainer | None:
+        return self._container
+
+    def reset_layout_keeping_results(self) -> None:
+        """Reset dock/float layout to default while preserving query, results, history, and presets."""
+        self._save_timer.stop()
+        self._last_mode = MODE_DOCK
+        if self._window is not None:
+            self._window.reset_floating_geometry()
+            if self._window.isVisible():
+                self._window.hide()
+        if self._panel is not None:
+            self._panel.set_collapsed(False)
+            self._panel.set_conditions_collapsed(False)
+            self._panel.set_floating(False)
+            if self._container is not None and self._panel.parentWidget() is not self._container:
+                self._panel.setParent(self._container)
+                self._container.layout().addWidget(self._panel, 1)
+        if self._container is not None:
+            self._container._height = DEFAULT_DOCK_HEIGHT
+            self._container.apply_height()
+            self._container.hide()
+        self._prefs.pop("float", None)
+        self._prefs.pop("dock_height", None)
+        self._prefs["mode"] = MODE_DOCK
+        if self._mode != MODE_HIDDEN:
+            self._mode = MODE_HIDDEN
+            self.mode_changed.emit(MODE_HIDDEN)
+            self._dock_host.bottom_dock_changed()
+
     def _saved_float_rect(self) -> QRect | None:
-        raw = self._prefs.get("float")
-        if not isinstance(raw, dict):
+        raw = workspace_layout.safe_rect_dict(
+            self._prefs.get("float"), min_w=EventSearchWindow.MIN_WIDTH,
+            min_h=EventSearchWindow.MIN_HEIGHT, require_xy=True,
+        )
+        if raw is None:
             return None
-        try:
-            rect = QRect(int(raw["x"]), int(raw["y"]), int(raw["w"]), int(raw["h"]))
-        except (KeyError, TypeError, ValueError):
-            return None
+        rect = QRect(int(raw["x"]), int(raw["y"]), int(raw["w"]), int(raw["h"]))
         return self.fit_rect_to_screens(rect, str(raw.get("screen") or ""))
 
     @staticmethod
     def fit_rect_to_screens(rect: QRect, screen_name: str = "") -> QRect:
         """保证窗口仍落在某块现有屏幕内（副屏被拔掉后回到主屏），并夹紧尺寸。"""
-        screens = QGuiApplication.screens()
-        target = None
-        for screen in screens:
-            if screen.availableGeometry().contains(rect.center()):
-                target = screen
-                break
-        if target is None:
-            named = [s for s in screens if screen_name and s.name() == screen_name]
-            target = named[0] if named else (QApplication.primaryScreen() or (screens[0] if screens else None))
-            if target is None:
-                return rect
-            avail = target.availableGeometry()
-            rect = QRect(avail.center() - QPoint(rect.width() // 2, rect.height() // 2), rect.size())
-        avail = target.availableGeometry()
-        w, h = min(rect.width(), avail.width()), min(rect.height(), avail.height())
-        x = max(avail.left(), min(rect.x(), avail.right() - w + 1))
-        y = max(avail.top(), min(rect.y(), avail.bottom() - h + 1))
-        return QRect(x, y, w, h)
+        return workspace_layout.clamp_rect_to_screens(
+            rect,
+            min_w=min(EventSearchWindow.MIN_WIDTH, max(80, rect.width())),
+            min_h=min(EventSearchWindow.MIN_HEIGHT, max(60, rect.height())),
+            screen_name=screen_name,
+        )
 
     def save_prefs(self) -> None:
         data: dict[str, Any] = dict(self._prefs)
@@ -435,6 +457,13 @@ class EventSearchController(QObject):
         if self._panel is not None:
             self.save_prefs()
             self._panel.runner.cancel()
+            try:
+                comp = self._panel.form.signal_combo.completer()
+                if comp is not None and comp.popup() is not None:
+                    comp.popup().hide()
+                self._panel.form.signal_combo.setCompleter(None)
+            except RuntimeError:
+                pass
         if self._window is not None:
             self._window.hide()
 

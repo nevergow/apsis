@@ -1,18 +1,94 @@
 """Workspace actions, terminology and floating toolbar grip."""
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QObject, QPoint, Qt, QTimer
+from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QSize, Qt, QTimer
 from PySide6.QtGui import QAction, QCursor, QKeySequence
-from PySide6.QtWidgets import QApplication, QHBoxLayout, QMenu, QPushButton, QToolButton, QWidget
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QAbstractSpinBox,
+    QApplication,
+    QComboBox,
+    QHBoxLayout,
+    QLineEdit,
+    QMenu,
+    QPlainTextEdit,
+    QPushButton,
+    QTextEdit,
+    QToolButton,
+    QWidget,
+)
 
 try:
-    import i18n, icons, theme_loader, theme_tokens
+    import i18n, icons, theme_loader, theme_tokens, workspace_layout
     from workspace_plot_settings import PlotSettingsDialog
     from workspace_menus import WorkspaceMenus, text
 except ImportError:
-    from gui import i18n, icons, theme_loader, theme_tokens
+    from gui import i18n, icons, theme_loader, theme_tokens, workspace_layout
     from gui.workspace_plot_settings import PlotSettingsDialog
     from gui.workspace_menus import WorkspaceMenus, text
+
+
+def is_text_input_widget(widget: QWidget | None) -> bool:
+    """Return True if *widget* (or its parent) is an editable text or numeric input."""
+    cur = widget
+    while cur is not None:
+        if isinstance(cur, (QLineEdit, QAbstractSpinBox, QTextEdit, QPlainTextEdit)):
+            return True
+        if isinstance(cur, QComboBox) and cur.isEditable():
+            return True
+        cur = cur.parentWidget()
+    return False
+
+
+def is_text_input_focused() -> bool:
+    return is_text_input_widget(QApplication.focusWidget())
+
+
+def is_item_view_focused() -> bool:
+    cur = QApplication.focusWidget()
+    while cur is not None:
+        if isinstance(cur, QAbstractItemView):
+            return True
+        cur = cur.parentWidget()
+    return False
+
+
+_INPUT_PROTECTED_KEYS = {
+    Qt.Key.Key_Left,
+    Qt.Key.Key_Right,
+    Qt.Key.Key_Up,
+    Qt.Key.Key_Down,
+    Qt.Key.Key_Home,
+    Qt.Key.Key_End,
+    Qt.Key.Key_Backspace,
+    Qt.Key.Key_Delete,
+}
+
+_INPUT_EDIT_CTRL_KEYS = {
+    Qt.Key.Key_A,
+    Qt.Key.Key_C,
+    Qt.Key.Key_V,
+    Qt.Key.Key_X,
+    Qt.Key.Key_Z,
+    Qt.Key.Key_Y,
+}
+
+
+def should_route_key_to_input(event) -> bool:
+    """True when a ShortcutOverride key event must go to the focused input instead of global shortcuts."""
+    key = event.key()
+    mods = event.modifiers()
+    if key in _INPUT_PROTECTED_KEYS:
+        return True
+    has_ctrl = bool(mods & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.MetaModifier))
+    has_alt = bool(mods & Qt.KeyboardModifier.AltModifier)
+    if has_ctrl and not has_alt and key in _INPUT_EDIT_CTRL_KEYS:
+        return True
+    if not has_ctrl and not has_alt:
+        txt = event.text()
+        if txt and txt.isprintable():
+            return True
+    return False
 
 
 class WorkspaceBars(QObject):
@@ -91,7 +167,7 @@ class WorkspaceBars(QObject):
         self.sync()
 
     def toggle_tabs(self):
-        self.set_tabs_open(not self.tabs_open)
+        self.ui.set_tabs_visible(not self.tabs_open)
 
     def retranslate(self):
         pal = theme_tokens.current()
@@ -114,11 +190,14 @@ class WorkspaceBars(QObject):
             )
             btn_h = 22 if button.parentWidget() in (self.strip, self.corner) else 26
             if caption:
-                btn_w = max(60, button.fontMetrics().horizontalAdvance(caption) + 30)
                 button.setStyleSheet(
                     f"QToolButton#topIconBtn {{ padding: 0 6px; color: {pal.text_secondary}; font-size: 11.5px; }}"
                     f"QToolButton#topIconBtn:hover {{ color: {pal.text_primary}; background: {pal.row_hover}; }}"
                 )
+                button.setMinimumSize(0, 0)
+                button.setMaximumSize(16777215, 16777215)
+                button.ensurePolished()
+                btn_w = max(64, button.sizeHint().width() + 4, button.fontMetrics().horizontalAdvance(caption) + 34)
             else:
                 btn_w = 24 if button.parentWidget() in (self.strip, self.corner) else 26
                 button.setStyleSheet("")
@@ -273,6 +352,11 @@ class ToolbarGrip(QToolButton):
             rect = screen.availableGeometry()
             target.setX(max(rect.left(), min(target.x(), rect.right() + 1 - self.bar.width())))
             target.setY(max(rect.top(), min(target.y(), rect.bottom() + 1 - self.bar.height())))
+        else:
+            clamped = workspace_layout.clamp_rect_to_screens(
+                QRect(target, self.bar.size()), min_w=160, min_h=34
+            )
+            target = clamped.topLeft()
         self.bar.move(target)
         event.accept()
 
@@ -284,6 +368,11 @@ class ToolbarGrip(QToolButton):
             self.setCursor(Qt.CursorShape.OpenHandCursor)
             if not self.dragging:
                 self.dock()
+            elif self.bar.isWindow():
+                clamped = workspace_layout.clamp_rect_to_screens(
+                    self.bar.geometry(), min_w=160, min_h=34
+                )
+                self.bar.move(clamped.topLeft())
             event.accept()
         else:
             super().mouseReleaseEvent(event)
@@ -385,6 +474,8 @@ class WorkspaceCommands(WorkspaceMenus, QObject):
         first = file_menu.actions()[0]
         file_menu.insertAction(first, self.manager)
         file_menu.insertSeparator(first)
+        if hasattr(self.window, "_top_menu_data") and dbc in self.window._top_menu_data.actions():
+            self.window._top_menu_data.removeAction(dbc)
         file_menu.insertAction(file_menu.actions()[file_menu.actions().index(first) + 1], dbc)
 
         self.batch = self._command(
@@ -407,7 +498,14 @@ class WorkspaceCommands(WorkspaceMenus, QObject):
         self.clean = self._command("纯净模式", "Focus mode", ui.set_clean, "F11")
         self.clean.setCheckable(True)
         self.dock = self._command("工具栏归位", "Dock plot toolbar", self.grip.dock)
-        for action in (self.clean, self.menu_bar, self.view_bar, self.dock):
+        self.reset_layout = self._command(
+            "恢复默认布局",
+            "Reset default layout",
+            ui.reset_default_layout,
+            "",
+            "undo",
+        )
+        for action in (self.clean, self.menu_bar, self.view_bar, self.dock, self.reset_layout):
             view_menu.insertAction(first, action)
         self.time_menu = QMenu(view_menu)
         view_menu.insertMenu(first, self.time_menu)
@@ -417,6 +515,17 @@ class WorkspaceCommands(WorkspaceMenus, QObject):
             lambda: self.time_menu.setEnabled(ui.plot.x_mode() == "time" and ui.plot.has_data())
         )
         view_menu.insertSeparator(first)
+
+        # Expose auxiliary panels (Event Search & Event Annotations) consistently under View -> Panels
+        panels_menu = getattr(self.window, "_menu_panels", None)
+        if panels_menu is not None:
+            panels_menu.addSeparator()
+            panels_menu.addAction(events)
+            ann_act = getattr(self.window, "_menu_annotation_manage", None)
+            if ann_act is not None:
+                panels_menu.addAction(ann_act)
+            panels_menu.addSeparator()
+            panels_menu.addAction(self.reset_layout)
 
         self.top_button = QToolButton(self.window.global_top_bar)
         self.top_button.setObjectName("topIconBtn")
@@ -433,6 +542,32 @@ class WorkspaceCommands(WorkspaceMenus, QObject):
         self.retranslate()
         QApplication.instance().installEventFilter(self)
 
+    def populate_hud_more_menu(self, menu: QMenu) -> None:
+        """Populate analysis tool entries inside the floating HUD's existing three-dot (⋮) menu."""
+        w = self.window
+        if hasattr(w, "_sync_command_menu_state"):
+            w._sync_command_menu_state()  # noqa: SLF001
+        plot = self.ui.plot
+        menu.addAction(self.events)
+        ann_act = getattr(w, "_menu_annotation_manage", None)
+        if ann_act is not None:
+            menu.addAction(ann_act)
+        act_add_ann = getattr(w, "_menu_annotation_add", None)
+        if act_add_ann is not None:
+            menu.addAction(act_add_ann)
+        menu.addSeparator()
+        act_detail = menu.addAction(icons.icon("table", size=14), text("详细读数", "Detailed readouts"))
+        act_detail.setProperty("i18nSkip", True)
+        act_detail.setCheckable(True)
+        act_detail.setChecked(plot.live_readouts.is_expanded() or plot.live_readouts.is_floating())
+        act_detail.setEnabled(plot.has_data())
+        act_detail.triggered.connect(lambda checked=False: self.ui._show_detail(bool(checked)))  # noqa: SLF001
+        menu.addSeparator()
+        menu.addAction(self.formula)
+        if hasattr(w, "_menu_stats"):
+            menu.addAction(w._menu_stats)
+        menu.addAction(self.batch)
+
     def _command(self, zh, en, callback, shortcut="", glyph=""):
         action = QAction(self.window)
         if shortcut:
@@ -448,6 +583,8 @@ class WorkspaceCommands(WorkspaceMenus, QObject):
         bar = self.window.global_top_bar
         menu = QMenu(bar)
         menu.addActions([self.menu_bar, self.view_bar, self.clean, self.dock])
+        menu.addSeparator()
+        menu.addAction(self.reset_layout)
         menu.exec(bar.mapToGlobal(point))
         menu.deleteLater()
 
@@ -501,6 +638,9 @@ class WorkspaceCommands(WorkspaceMenus, QObject):
         self.clean.setIcon(icons.icon("maximize", size=15))
         self.clean.setToolTip(text("纯净模式 · F11 切换，Esc 返回", "Focus mode · F11 to toggle, Esc to exit"))
         self.grip.setToolTip(text("按住拖动工具栏，单击浮动手柄归位", "Drag to float the toolbar. Click to dock."))
+        self.ui.plot.btn_hud_customize.setToolTip(
+            text("更多分析工具与工具栏选项", "More analysis tools and toolbar options")
+        )
         self.apply_theme()
 
     def apply_theme(self) -> None:
@@ -517,20 +657,26 @@ class WorkspaceCommands(WorkspaceMenus, QObject):
 
     def eventFilter(self, obj, event) -> bool:  # noqa: N802
         et = event.type()
+        if et == QEvent.Type.ShortcutOverride and isinstance(obj, QWidget):
+            if is_text_input_widget(obj) and should_route_key_to_input(event):
+                event.accept()
+                return True
         if self.ui.clean and et == QEvent.Type.MouseMove and isinstance(obj, QWidget) and obj.window() is self.window:
             local_pt = obj.mapTo(self.window.centralWidget(), event.position().toPoint())
             self.bars.on_pointer_pos(local_pt)
-        if self.ui.clean and et in (QEvent.Type.ShortcutOverride, QEvent.Type.KeyPress):
-            if (
-                event.key() == Qt.Key.Key_Escape
-                and isinstance(obj, QWidget)
-                and obj.window() is self.window
-                and not QApplication.activePopupWidget()
-            ):
-                event.accept()
-                if et == QEvent.Type.KeyPress:
-                    self.ui.set_clean(False)
-                return True
+        if et in (QEvent.Type.ShortcutOverride, QEvent.Type.KeyPress) and event.key() == Qt.Key.Key_Escape:
+            if isinstance(obj, QWidget) and not QApplication.activePopupWidget():
+                focus_w = QApplication.focusWidget()
+                if is_text_input_widget(focus_w) and focus_w.window() is self.window:
+                    event.accept()
+                    if et == QEvent.Type.KeyPress:
+                        focus_w.clearFocus()
+                    return True
+                if self.ui.clean and obj.window() is self.window:
+                    event.accept()
+                    if et == QEvent.Type.KeyPress:
+                        self.ui.set_clean(False)
+                    return True
         if et == QEvent.Type.Show and isinstance(obj, QMenu):
             owner = obj.parentWidget()
             while owner is not None and owner is not self.window:

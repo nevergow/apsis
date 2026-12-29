@@ -14,10 +14,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
-from PySide6.QtCore import QItemSelectionModel, Qt, QTimer, Signal
+from PySide6.QtCore import QItemSelectionModel, QPoint, Qt, QTimer, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QAbstractItemView, QFileDialog, QFrame, QHeaderView, QProgressBar, QTableView,
+    QAbstractItemView, QFileDialog, QFrame, QHeaderView, QMenu, QProgressBar, QTableView,
     QVBoxLayout, QWidget,
 )
 
@@ -27,13 +27,14 @@ try:
     import event_search_strings  # noqa: F401  # 注册英文词条
     import event_search_style
     import i18n
+    import workspace_aux_dock
     from event_annotations import AnnotationEditDialog
     from event_search_chrome import EventSearchFooter, EventSearchHeader
     from event_search_form import EventSearchForm
 except ImportError:
     from gui import (
         event_search_logic as logic, event_search_model as model_mod,
-        event_search_strings, event_search_style, i18n,
+        event_search_strings, event_search_style, i18n, workspace_aux_dock,
     )
     from gui.event_annotations import AnnotationEditDialog
     from gui.event_search_chrome import EventSearchFooter, EventSearchHeader
@@ -54,6 +55,11 @@ class EventSearchHost:
     selected_signal: Callable[[], str | None]
     annotation_store: Callable[[], Any] = lambda: None
     quiet_dialogs: Callable[[], bool] = lambda: False
+    set_ab_range: Callable[[float, float], None] | None = None
+    export_range_csv: Callable[[float, float], None] | None = None
+    export_range_batch: Callable[[float, float], None] | None = None
+    edit_annotation: Callable[[str], None] | None = None
+    delete_annotation: Callable[[str], None] | None = None
 
 
 @dataclass
@@ -159,6 +165,8 @@ class EventSearchPanel(QFrame):
         hdr.sectionResized.connect(self._on_section_resized)
         self.table.selectionModel().currentRowChanged.connect(self._on_current_row_changed)
         self.table.doubleClicked.connect(self._on_double_clicked)
+        self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.table.customContextMenuRequested.connect(self._on_table_context_menu)
         self.table.setMinimumHeight(80)
         body.addWidget(self.table, 1)
         footer = EventSearchFooter(self.body)
@@ -166,10 +174,12 @@ class EventSearchPanel(QFrame):
         self._lbl_context = footer._lbl_context  # noqa: SLF001 - 兼容既有属性别名
         self.context_spin = footer.context_spin
         self.scope_label = footer.scope_label
+        self.btn_more = footer.btn_more
         self.btn_annotate = footer.btn_annotate
         self.btn_export = footer.btn_export
         footer.annotate_requested.connect(self.annotate_selected)
         footer.export_requested.connect(self.export_csv)
+        footer.more_requested.connect(self._on_more_clicked)
         footer.context_changed.connect(self.state_changed.emit)
         body.addWidget(footer)
         outer.addWidget(self.body, 1)
@@ -520,8 +530,67 @@ class EventSearchPanel(QFrame):
         self.nav_label.setText(f"{row + 1} / {total}" if total and row >= 0 else (f"– / {total}" if total else "–"))
         self.btn_prev.setEnabled(total > 0 and row != 0)
         self.btn_next.setEnabled(total > 0 and row != total - 1)
+        self.btn_more.setEnabled(row >= 0)
         self.btn_annotate.setEnabled(row >= 0 and self._host.annotation_store() is not None)
         self.btn_export.setEnabled(total > 0)
+
+    def _matching_annotation(self, event: dict[str, Any]):
+        store = self._host.annotation_store()
+        if store is None:
+            return None
+        a, b = logic.event_start(event), logic.event_end(event)
+        for ann in store.annotations():
+            if abs(ann.start - a) < 1e-6 and abs(ann.end - b) < 1e-6:
+                return ann
+        return None
+
+    def _on_table_context_menu(self, pos: QPoint) -> None:
+        index = self.table.indexAt(pos)
+        if index.isValid():
+            self.select_source_row(self.proxy.mapToSource(index).row())
+        event = self.selected_event()
+        if event is None:
+            return
+        self._exec_event_menu(event, self.table.viewport().mapToGlobal(pos))
+
+    def _on_more_clicked(self) -> None:
+        event = self.selected_event()
+        if event is None:
+            return
+        self._exec_event_menu(event, self.btn_more.mapToGlobal(QPoint(0, 0)))
+
+    def _exec_event_menu(self, event: dict[str, Any], gpos: QPoint) -> None:
+        start, end = logic.event_start(event), logic.event_end(event)
+        existing = self._matching_annotation(event)
+        menu = QMenu(self)
+        dispatch = workspace_aux_dock.populate_event_context_menu(
+            menu,
+            start=start,
+            end=end,
+            on_locate=lambda ev=event: self.event_activated.emit(ev),
+            on_set_ab=self._host.set_ab_range,
+            on_add_annotation=(self.annotate_selected if (existing is None and self._host.annotation_store() is not None) else None),
+            on_edit_annotation=(
+                (lambda aid=existing.id: self._host.edit_annotation(aid))
+                if (existing is not None and callable(self._host.edit_annotation))
+                else None
+            ),
+            on_delete_annotation=(
+                (lambda aid=existing.id: self._host.delete_annotation(aid))
+                if (existing is not None and callable(self._host.delete_annotation))
+                else None
+            ),
+            on_export_csv=self._host.export_range_csv,
+            on_export_batch=self._host.export_range_batch,
+            on_export_all_events=self.export_csv,
+            has_data=(self._host.session() is not None),
+        )
+        try:
+            chosen = menu.exec(gpos)
+        finally:
+            menu.deleteLater()
+        if chosen in dispatch:
+            dispatch[chosen]()
 
     # ------------------------------------------------------------ 摘要 / 提示 --
     def _set_notice(self, kind: str, text: str, *args: Any, **kwargs: Any) -> None:

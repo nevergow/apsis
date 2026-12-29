@@ -446,6 +446,8 @@ class PlotCanvas(QWidget):
         self._mode = "lanes"
         self._palette_id: str = color_palettes.DEFAULT_PALETTE_ID
         self._show_mean = True
+        self._show_grid = True
+        self._show_enum_ticks = True
         self._empty_message = "无可见信号 · 请在右侧面板勾选要查看的信号"
 
         self._hover_t: float | None = None
@@ -3334,7 +3336,8 @@ class PlotCanvas(QWidget):
         if not self._full_render and plot_render_buffer.can_buffer(viewport, dpr):
             key = (viewport.getRect(), self.width(), self.height(), dpr, self._mode, tuple(self._view),
                    self._data_version, self._layout_version, self._ref_lines_version,
-                   pal.mode, self.font().key(), self._show_mean, self._highlight_key, self._selected_key)
+                   pal.mode, self.font().key(), self._show_mean, self._show_grid, self._show_enum_ticks,
+                   self._highlight_key, self._selected_key)
             if self._backing_pixmap is None or self._backing_key != key:
                 self._backing_pixmap = plot_render_buffer.render_buffer(
                     viewport, dpr, QColor(pal.plot_bg), self._static_layer(viewport),
@@ -3916,7 +3919,13 @@ class PlotCanvas(QWidget):
         """v1.0 全宽 28px 泳道内嵌仪表顶条（原型紧凑模式使用独立标题行）。"""
         if self._compact_lanes:
             hit = self._lane_badge(painter, key, rect, selected=selected)
-            if hit is not None:
+            if isinstance(hit, tuple):
+                color_rect, more_rect = hit
+                if color_rect is not None:
+                    self._lane_action_rects.append(("color", key, color_rect))
+                if more_rect is not None:
+                    self._lane_action_rects.append(("style", key, more_rect))
+            elif hit is not None:
                 self._lane_action_rects.append(("color", key, hit))
             return
         if rect.height() < LANE_HEADER_H + 4.0:
@@ -4140,7 +4149,20 @@ class PlotCanvas(QWidget):
         dt1 = _abs_datetime(self._view[1], self._t_min_str)
         return bool(dt0 is not None and dt1 is not None and dt0.date() != dt1.date())
 
+    def show_grid(self) -> bool:
+        return bool(self._show_grid)
+
+    def set_show_grid(self, enabled: bool) -> None:
+        flag = bool(enabled)
+        if flag == self._show_grid:
+            return
+        self._show_grid = flag
+        self._backing_pixmap = None
+        self.update()
+
     def _draw_time_grid(self, painter: QPainter, rect: QRectF) -> None:
+        if not self._show_grid:
+            return
         pal = theme_tokens.current()
         pen = QPen(QColor(pal.plot_grid))
         pen.setStyle(Qt.PenStyle.DotLine)
@@ -4178,6 +4200,8 @@ class PlotCanvas(QWidget):
                         painter.restore()
 
     def _draw_grid(self, painter: QPainter, rect: QRectF) -> None:
+        if not self._show_grid:
+            return
         pen = QPen(QColor(theme_tokens.current().plot_grid))
         pen.setStyle(Qt.PenStyle.DotLine)
         painter.setPen(pen)
@@ -4186,9 +4210,20 @@ class PlotCanvas(QWidget):
             y = rect.bottom() - fraction * rect.height()
             painter.drawLine(QPointF(rect.left(), y), QPointF(rect.right(), y))
 
+    def show_enum_ticks(self) -> bool:
+        return bool(self._show_enum_ticks)
+
+    def set_show_enum_ticks(self, enabled: bool) -> None:
+        flag = bool(enabled)
+        if flag == self._show_enum_ticks:
+            return
+        self._show_enum_ticks = flag
+        self._backing_pixmap = None
+        self.update()
+
     def _single_enum_meta(self, keys: list[str]) -> dict | None:
-        """仅当一条轴/泳道只含一个带 VAL_ 枚举的信号时返回其元数据。"""
-        if not keys or len(keys) != 1:
+        """仅当一条轴/泳道只含一个带 VAL_ 枚举的信号且开启枚举刻度时返回其元数据。"""
+        if not self._show_enum_ticks or not keys or len(keys) != 1:
             return None
         meta = self._signal_meta.get(keys[0])
         return meta if plot_enum.has_enum(meta) else None
@@ -7304,6 +7339,8 @@ class PreviewWorkspace(QWidget):
         self.live_readouts.setVisible(False)
         self.live_readouts.expanded_changed.connect(lambda _expanded: self._position_floating_overlays())
         self.live_readouts.popout_requested.connect(self.popout_live_readouts)
+        self.live_readouts.dock_height_changed.connect(self.bottom_dock_changed)
+        self._extra_bottom_docks: list[QWidget] = []
         self.live_readouts.capture_requested.connect(self._on_readout_capture)
         self.live_readouts.color_requested.connect(self._on_lane_color_requested)
         self.live_readouts.menu_requested.connect(self._show_signal_action_menu)
@@ -7616,23 +7653,55 @@ class PreviewWorkspace(QWidget):
         sep.setFixedSize(1, 16)
         return sep
 
+    @staticmethod
+    def _focus_is_text_input() -> bool:
+        from PySide6.QtWidgets import QAbstractSpinBox, QPlainTextEdit, QTextEdit
+        cur = QApplication.focusWidget()
+        while cur is not None:
+            if isinstance(cur, (QLineEdit, QAbstractSpinBox, QTextEdit, QPlainTextEdit)):
+                return True
+            if isinstance(cur, QComboBox) and cur.isEditable():
+                return True
+            cur = cur.parentWidget()
+        return False
+
+    @staticmethod
+    def _focus_is_item_view() -> bool:
+        cur = QApplication.focusWidget()
+        while cur is not None:
+            if isinstance(cur, QAbstractItemView):
+                return True
+            cur = cur.parentWidget()
+        return False
+
     def _setup_shortcuts(self) -> None:
         ctx = Qt.ShortcutContext.WidgetWithChildrenShortcut
+
+        def _guard(fn, *, block_in_view: bool = False):
+            def _wrapped():
+                if self._focus_is_text_input():
+                    return
+                if block_in_view and self._focus_is_item_view():
+                    return
+                fn()
+            return _wrapped
+
         bindings = [
-            ("R", self.canvas.fit_all),
-            ("F", self.canvas.fit_all),
-            ("M", lambda: self.maximize_toggle_requested.emit(not self._maximized)),
+            ("R", _guard(self.canvas.fit_all)),
+            ("F", _guard(self.canvas.fit_all)),
+            ("X", _guard(self._on_fit_x_clicked)),
+            ("M", _guard(lambda: self.maximize_toggle_requested.emit(not self._maximized))),
             ("Escape", self._on_escape_pressed),
-            ("Left", lambda: self.canvas.pan_pixels(
-                max(40.0, self.canvas.width() * 0.18), fetch=True, coarse=False)),
-            ("Right", lambda: self.canvas.pan_pixels(
-                -max(40.0, self.canvas.width() * 0.18), fetch=True, coarse=False)),
-            ("+", lambda: self.canvas.zoom_at(0.75, fetch=True, coarse=False)),
-            ("=", lambda: self.canvas.zoom_at(0.75, fetch=True, coarse=False)),
-            ("-", lambda: self.canvas.zoom_at(1.33, fetch=True, coarse=False)),
-            ("Ctrl+Z", self.canvas.undo_view),
-            ("Ctrl+Y", self.canvas.redo_view),
-            ("Ctrl+Shift+Z", self.canvas.redo_view),
+            ("Left", _guard(lambda: self.canvas.pan_pixels(
+                max(40.0, self.canvas.width() * 0.18), fetch=True, coarse=False), block_in_view=True)),
+            ("Right", _guard(lambda: self.canvas.pan_pixels(
+                -max(40.0, self.canvas.width() * 0.18), fetch=True, coarse=False), block_in_view=True)),
+            ("+", _guard(lambda: self.canvas.zoom_at(0.75, fetch=True, coarse=False))),
+            ("=", _guard(lambda: self.canvas.zoom_at(0.75, fetch=True, coarse=False))),
+            ("-", _guard(lambda: self.canvas.zoom_at(1.33, fetch=True, coarse=False))),
+            ("Ctrl+Z", _guard(self.canvas.undo_view)),
+            ("Ctrl+Y", _guard(self.canvas.redo_view)),
+            ("Ctrl+Shift+Z", _guard(self.canvas.redo_view)),
             ("Ctrl+Shift+C", self.copy_waveform_screenshot),
         ]
         self._shortcuts: list[QShortcut] = []
@@ -7642,6 +7711,11 @@ class PreviewWorkspace(QWidget):
             self._shortcuts.append(sc)
 
     def _on_escape_pressed(self) -> None:
+        if self._focus_is_text_input():
+            fw = QApplication.focusWidget()
+            if fw is not None:
+                fw.clearFocus()
+            return
         if self.canvas._select_anchor is not None:  # noqa: SLF001
             self.canvas._select_anchor = None  # noqa: SLF001
             self.canvas._select_pos = None  # noqa: SLF001
@@ -7678,8 +7752,87 @@ class PreviewWorkspace(QWidget):
         if obj is getattr(self, "_stage_container", None) and event.type() in (
             QEvent.Type.Resize, QEvent.Type.Show, QEvent.Type.LayoutRequest
         ):
+            self._fit_bottom_docks()
             self._position_floating_overlays()
         return super().eventFilter(obj, event)
+
+    def _fit_bottom_docks(self) -> None:
+        """Ensure multiple open bottom docks never clip controls or crush the waveform canvas."""
+        if getattr(self, "_fitting_docks", False):
+            return
+        host = getattr(self, "_stage_container", None)
+        if host is None or host.height() < 260:
+            return
+        es_dock = getattr(self, "_bottom_dock", None)
+        extras = [w for w in getattr(self, "_extra_bottom_docks", ()) if w is not None and w.isVisible()]
+        ro_vis = (
+            hasattr(self, "live_readouts")
+            and self.live_readouts.isVisible()
+            and self.live_readouts.is_expanded()
+            and not self.live_readouts.is_floating()
+            and self.live_readouts.parentWidget() is getattr(self, "_main_col", None)
+        )
+        es_vis = es_dock is not None and es_dock.isVisible()
+        active_cnt = int(es_vis) + len(extras) + int(ro_vis)
+        self._fitting_docks = True
+        try:
+            # First restore each visible dock to its preferred height so closing sibling
+            # docks automatically un-squeezes the remaining dock without mutating user prefs.
+            if ro_vis:
+                self.live_readouts.table.setFixedHeight(self.live_readouts.docked_height())
+            for ex in extras:
+                if hasattr(ex, "apply_height"):
+                    ex.apply_height()
+            if es_vis and hasattr(es_dock, "apply_height"):
+                es_dock.apply_height()
+
+            if active_cnt < 2:
+                return
+
+            stage_min = max(220, int(self._stage_stack.minimumHeight()), int(self._stage_stack.minimumSizeHint().height()))
+            min_canvas = max(stage_min, int(host.height() * 0.32))
+            mm_h = self.minimap.height() if self.minimap.isVisible() else 0
+            budget = max(200, host.height() - min_canvas - mm_h)
+
+            def _cur_ro_h() -> int:
+                return (self.live_readouts.table.maximumHeight() + 35) if ro_vis else 0
+
+            def _total_h() -> int:
+                tot = 0
+                if es_vis:
+                    tot += es_dock.maximumHeight()
+                for ex in extras:
+                    tot += ex.maximumHeight()
+                tot += _cur_ro_h()
+                return tot
+
+            if _total_h() <= budget:
+                return
+
+            # 1) Temporarily trim display heights without mutating persisted user dock heights
+            if ro_vis and self.live_readouts.table.maximumHeight() > 86:
+                self.live_readouts.table.setFixedHeight(86)
+            for ex in extras:
+                if not (hasattr(ex, "panel") and ex.panel.is_collapsed()) and ex.maximumHeight() > 108:
+                    ex.setFixedHeight(108)
+
+            # 2) If Event Search still overflows and already has results, fold conditions so table & footer stay unclipped
+            if es_vis and _total_h() > budget and hasattr(es_dock, "panel"):
+                panel = es_dock.panel
+                if panel.events() and not panel.conditions_collapsed():
+                    panel.set_conditions_collapsed(True)
+                    if panel.body.layout() is not None:
+                        panel.body.layout().activate()
+                    if panel.layout() is not None:
+                        panel.layout().activate()
+                    panel.updateGeometry()
+                other_h = sum(ex.maximumHeight() for ex in extras) + _cur_ro_h()
+                floor_es = es_dock.minimum_usable_height() if hasattr(es_dock, "minimum_usable_height") else 150
+                target_es = max(floor_es, budget - other_h)
+                if not panel.is_collapsed():
+                    es_dock.setFixedHeight(min(es_dock.dock_height(), target_es) if hasattr(es_dock, "dock_height") else target_es)
+        finally:
+            self._fitting_docks = False
 
     def _position_floating_overlays(self) -> None:
         host = getattr(self, "_stage_container", None)
@@ -7698,8 +7851,16 @@ class PreviewWorkspace(QWidget):
         )
         dock = getattr(self, "_bottom_dock", None)
         dock_h = dock.height() if dock is not None and dock.isVisible() else 0
+        for extra in getattr(self, "_extra_bottom_docks", ()):
+            if extra is not None and extra.isVisible():
+                dock_h += extra.height()
         is_proto = hasattr(self, "workspace_prototype")
-        bottom_y = max(12, h - mm_h - readout_h - dock_h - (41 if is_proto else 46))
+        stage_geo = self._stage_stack.geometry()
+        if stage_geo.height() > 60:
+            min_top = stage_geo.top() + (26 if is_proto else 12)
+            bottom_y = max(min_top, stage_geo.bottom() + 1 - (41 if is_proto else 46))
+        else:
+            bottom_y = max(12, h - mm_h - readout_h - dock_h - (41 if is_proto else 46))
 
         qp_w = 0
         has_qp = hasattr(self, "floating_quick_pill") and not is_proto
@@ -7848,6 +8009,13 @@ class PreviewWorkspace(QWidget):
         widget.setParent(self._main_col)
         self._main_v.insertWidget(self._main_v.indexOf(self.live_readouts), widget, 0)
 
+    def attach_auxiliary_dock(self, widget: QWidget) -> None:
+        """把其它辅助工具面板（如事件标注）停靠在波形区底部、实时读数之上。"""
+        widget.setParent(self._main_col)
+        self._main_v.insertWidget(self._main_v.indexOf(self.live_readouts), widget, 0)
+        if widget not in self._extra_bottom_docks:
+            self._extra_bottom_docks.append(widget)
+
     def _sync_prototype_padding(self) -> None:
         if not hasattr(self, "workspace_prototype"):
             return
@@ -7878,6 +8046,7 @@ class PreviewWorkspace(QWidget):
         self._position_floating_overlays()
 
     def bottom_dock_changed(self) -> None:
+        self._fit_bottom_docks()
         self._position_floating_overlays()
 
     def ab_range(self) -> tuple[float, float] | None:
@@ -7898,8 +8067,8 @@ class PreviewWorkspace(QWidget):
 
     def popout_live_readouts(self) -> None:
         """将底部「实时读数」弹出为可自由拖动、缩放与置顶的独立悬浮窗；关闭后自动回到底部。"""
-        self.live_readouts.set_floating_mode(True)
         self.readout_popover.host_widget(self.live_readouts)
+        self.live_readouts.set_floating_mode(True)
         anchor = self.mapToGlobal(QPoint(max(380, self.width() // 2), max(260, self.height() - 48)))
         self.readout_popover.show_above(anchor)
         self._position_floating_overlays()
@@ -7960,6 +8129,12 @@ class PreviewWorkspace(QWidget):
     def _show_hud_customize_menu(self) -> None:
         menu = QMenu(self)
         is_proto = hasattr(self, "workspace_prototype")
+        if is_proto and getattr(self.workspace_prototype, "commands", None) is not None:
+            self.workspace_prototype.commands.populate_hud_more_menu(menu)
+            menu.addSeparator()
+            cust_host = menu.addMenu(i18n.tr("自定义底部工具栏图标"))
+        else:
+            cust_host = menu
         defs = [
             ("undo_redo", i18n.tr("撤销 / 重做缩放")),
             ("ref_lines", i18n.tr("参考线快捷浮窗")),
@@ -7970,25 +8145,27 @@ class PreviewWorkspace(QWidget):
         ]
         acts: dict = {}
         for tid, lbl in defs:
-            act = menu.addAction(lbl)
+            act = cust_host.addAction(lbl)
             act.setCheckable(True)
             act.setChecked(tid in self._hud_optional_tools)
             acts[act] = tid
-        menu.addSeparator()
+        cust_host.addSeparator()
         act_pop_legend = (
             None
             if is_proto
-            else menu.addAction(ui_icons.icon("popout", size=13), i18n.tr("立即弹出图例浮窗"))
+            else cust_host.addAction(ui_icons.icon("popout", size=13), i18n.tr("立即弹出图例浮窗"))
         )
-        act_pop_axis = menu.addAction(ui_icons.icon("popout", size=13), i18n.tr("立即弹出坐标轴与视图浮窗"))
-        menu.addSeparator()
-        act_reset = menu.addAction(i18n.tr("恢复极简默认"))
+        act_pop_axis = cust_host.addAction(ui_icons.icon("popout", size=13), i18n.tr("立即弹出坐标轴与视图浮窗"))
+        cust_host.addSeparator()
+        act_reset = cust_host.addAction(i18n.tr("恢复极简默认"))
         gpos = self.btn_hud_customize.mapToGlobal(QPoint(0, -menu.sizeHint().height()))
         chosen = menu.exec(gpos)
+        if chosen is None:
+            return
         if chosen in acts:
             tid = acts[chosen]
             self.set_hud_tool_visible(tid, tid not in self._hud_optional_tools)
-        elif chosen is act_pop_legend:
+        elif act_pop_legend is not None and chosen is act_pop_legend:
             self.popout_legend_panel()
         elif chosen is act_pop_axis:
             self.popout_axis_panel()
@@ -8142,6 +8319,9 @@ class PreviewWorkspace(QWidget):
         if not key:
             return
         self.canvas.set_selected_key(key)
+        if hasattr(self, "workspace_prototype") and self.workspace_prototype.commands:
+            self.workspace_prototype.commands.exec_signal_menu_for_key(key, global_pos)
+            return
         vis = bool(self.canvas.is_key_visible(key))
         is_comp = plot_signal_menu.is_computed_key(key)
         menu = QMenu(self)

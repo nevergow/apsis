@@ -141,6 +141,8 @@ try:  # 以脚本方式运行（python gui/main.py）时 gui/ 已在 sys.path �
     import event_search_dock
     import event_search_logic
     import event_search_panel
+    import workspace_aux_dock
+    import workspace_layout
     from selftest_convert import (
         _csv_first_cells,
         _linear_expected,
@@ -291,6 +293,8 @@ except ImportError:  # 作为包导入（gui.main）时
     from gui import event_search_dock
     from gui import event_search_logic
     from gui import event_search_panel
+    from gui import workspace_aux_dock
+    from gui import workspace_layout
     from gui.selftest_convert import (
         _csv_first_cells,
         _linear_expected,
@@ -885,14 +889,74 @@ class MainWindow(QMainWindow):
 
     # ----------------------------------------------- 事件标注 / 事件检索 ----
     def _init_event_annotations(self) -> None:
-        """安装事件标注数据层与时间轴覆盖层（在预览工作区创建后调用）。"""
+        """安装事件标注数据层、时间轴覆盖层与非模态辅助面板（在预览工作区创建后调用）。"""
         self.annotation_store = event_annotations.AnnotationStore()
         self.annotation_overlay = event_annotations.AnnotationOverlay(
             self.preview_workspace.canvas, self.annotation_store
         )
         self.annotation_overlay.annotation_activated.connect(self._on_annotation_activated)
         self.preview_workspace.set_annotation_menu_hook(self._populate_annotation_menu)
+        ann_host = workspace_aux_dock.AnnotationDockHost(
+            store=lambda: self.annotation_store,
+            has_data=lambda: self.preview_workspace.has_data(),
+            default_range=self._annotation_default_range,
+            locate=lambda s, e: self._focus_time_range(s, e, highlight=True),
+            highlight=self._highlight_event_span,
+            set_ab_range=self._set_ab_range_from_event,
+            export_range_csv=self._export_event_range_csv,
+            export_range_batch=self._export_event_range_batch,
+            quiet_dialogs=lambda: bool(self.quiet_dialogs),
+        )
+        self.annotations_dock = workspace_aux_dock.AnnotationDockController(
+            ann_host, self.preview_workspace, self.preview_workspace, parent=self
+        )
         self._init_event_search()
+
+    def _highlight_event_span(self, start: float | None, end: float | None) -> None:
+        overlay = getattr(self, "annotation_overlay", None)
+        if overlay is None:
+            return
+        if start is None or end is None:
+            overlay.clear_highlight()
+        else:
+            overlay.set_highlight(start, end)
+
+    def _set_ab_range_from_event(self, start: float, end: float) -> None:
+        ws = getattr(self, "preview_workspace", None)
+        if ws is None or not ws.has_data():
+            return
+        a, b = min(float(start), float(end)), max(float(start), float(end))
+        if b <= a:
+            bounds = ws.current_view_window()
+            pad = max(0.05, ((bounds[1] - bounds[0]) * 0.02) if bounds else 0.1)
+            a, b = a - pad, b + pad
+        if not ws.btn_ab.isChecked():
+            ws.btn_ab.setChecked(True)
+        ws.canvas.set_cursor_time("a", a)
+        ws.canvas.set_cursor_time("b", b)
+        ws._sync_drawer_buttons()  # noqa: SLF001
+
+    def _export_event_range_csv(self, start: float, end: float) -> None:
+        ws = getattr(self, "preview_workspace", None)
+        if ws is None or not ws.has_data():
+            return
+        self._focus_time_range(start, end, highlight=True, context_s=0.0)
+        ws.export_window_csv()
+
+    def _export_event_range_batch(self, start: float, end: float) -> None:
+        ws = getattr(self, "preview_workspace", None)
+        if ws is None or not ws.has_data():
+            return
+        s0 = self._canvas_t_to_relative_s(min(float(start), float(end)))
+        s1 = self._canvas_t_to_relative_s(max(float(start), float(end)))
+        if s1 <= s0:
+            s1 = s0 + 0.01
+        self.chk_time_range.setChecked(True)
+        self._refresh_slice_timeline_bounds()
+        self.spin_time_start.setValue(s0)
+        self.spin_time_end.setValue(s1)
+        self._on_rel_spin_changed()
+        self.switch_workspace("convert")
 
     def _on_annotation_activated(self, annotation) -> None:
         self._focus_time_range(annotation.start, annotation.end, highlight=True)
@@ -971,6 +1035,11 @@ class MainWindow(QMainWindow):
             self._menu_event_search,
             self._menu_add_dbc,
         )
+        self._menu_annotation_manage.setCheckable(True)
+        self._menu_annotation_manage.setChecked(self.annotations_dock.is_visible())
+        self.annotations_dock.mode_changed.connect(
+            lambda m: self._menu_annotation_manage.setChecked(m != workspace_aux_dock.MODE_HIDDEN)
+        )
         self._menu_legend.setVisible(False)
         self._refresh_variable_group()
 
@@ -1011,6 +1080,11 @@ class MainWindow(QMainWindow):
             selected_signal=_selected_signal,
             annotation_store=lambda: self.annotation_store,
             quiet_dialogs=lambda: bool(self.quiet_dialogs),
+            set_ab_range=self._set_ab_range_from_event,
+            export_range_csv=self._export_event_range_csv,
+            export_range_batch=self._export_event_range_batch,
+            edit_annotation=self.edit_annotation_by_id,
+            delete_annotation=self.delete_annotation_by_id,
         )
 
         def _highlight(start, end) -> None:
@@ -1098,6 +1172,13 @@ class MainWindow(QMainWindow):
         )
 
     def open_annotations_dialog(self) -> None:
+        if hasattr(self, "workspace_prototype") and hasattr(self, "annotations_dock"):
+            if self._workspace_mode != "preview":
+                self.switch_workspace("preview", animate=False)
+            self.annotations_dock.open_from_menu()
+            if hasattr(self, "_menu_annotation_manage"):
+                self._menu_annotation_manage.setChecked(self.annotations_dock.is_visible())
+            return
         if self.quiet_dialogs:
             return
         dlg = self.build_annotations_dialog()
@@ -1109,7 +1190,7 @@ class MainWindow(QMainWindow):
             dlg.deleteLater()
 
     def _populate_annotation_menu(self, menu, canvas_pos) -> dict:
-        """画布右键菜单：靠近标注时提供编辑/删除，任何位置都可打开标注管理。"""
+        """画布右键菜单：靠近标注时提供定位/编辑/删除/导出时间段，任何位置都可打开标注管理。"""
         actions: dict = {}
         overlay = getattr(self, "annotation_overlay", None)
         hit = None
@@ -1119,10 +1200,25 @@ class MainWindow(QMainWindow):
             except Exception:  # noqa: BLE001
                 hit = None
         if hit is not None:
-            act_edit = menu.addAction(i18n.tr("编辑此标注…"))
-            actions[act_edit] = lambda aid=hit.id: self.edit_annotation_by_id(aid)
-            act_delete = menu.addAction(i18n.tr("删除此标注"))
-            actions[act_delete] = lambda aid=hit.id: self.delete_annotation_by_id(aid)
+            if hasattr(self, "workspace_prototype"):
+                event_actions = workspace_aux_dock.populate_event_context_menu(
+                    menu,
+                    start=hit.start,
+                    end=hit.end,
+                    on_locate=lambda a=hit: self._focus_time_range(a.start, a.end, highlight=True),
+                    on_set_ab=self._set_ab_range_from_event,
+                    on_edit_annotation=lambda aid=hit.id: self.edit_annotation_by_id(aid),
+                    on_delete_annotation=lambda aid=hit.id: self.delete_annotation_by_id(aid),
+                    on_export_csv=self._export_event_range_csv,
+                    on_export_batch=self._export_event_range_batch,
+                    has_data=self.preview_workspace.has_data(),
+                )
+                actions.update(event_actions)
+            else:
+                act_edit = menu.addAction(i18n.tr("编辑此标注…"))
+                actions[act_edit] = lambda aid=hit.id: self.edit_annotation_by_id(aid)
+                act_delete = menu.addAction(i18n.tr("删除此标注"))
+                actions[act_delete] = lambda aid=hit.id: self.delete_annotation_by_id(aid)
             menu.addSeparator()
         act_manage = menu.addAction(i18n.tr("管理标注…"))
         actions[act_manage] = self.open_annotations_dialog
@@ -2165,6 +2261,7 @@ class MainWindow(QMainWindow):
 
         self.btn_blf_accordion_add = QPushButton("+ 添加", blf_head)
         self.btn_blf_accordion_add.setObjectName("blfPrimaryAddBtn")
+        self.btn_blf_accordion_add.setProperty("i18nSkip", True)
         self.btn_blf_accordion_add.setIcon(ui_icons.icon("folder-plus", size=13))
         self.btn_blf_accordion_add.setIconSize(QSize(13, 13))
         self.btn_blf_accordion_add.setFixedHeight(26)
@@ -2390,6 +2487,7 @@ class MainWindow(QMainWindow):
 
         self.preview_btn_add_dbc = QPushButton("+ 添加 DBC", dbc_head)
         self.preview_btn_add_dbc.setObjectName("dbcQuickAddBtn")
+        self.preview_btn_add_dbc.setProperty("i18nSkip", True)
         self.preview_btn_add_dbc.setIcon(ui_icons.icon("file-dbc", size=14))
         self.preview_btn_add_dbc.setIconSize(QSize(14, 14))
         self.preview_btn_add_dbc.setFixedHeight(26)
@@ -3884,6 +3982,9 @@ class MainWindow(QMainWindow):
         if workbench is not None:
             w = workbench.sources_host.width()
         if hasattr(self, "btn_blf_accordion_add"):
+            self.btn_blf_accordion_add.setToolTip(
+                i18n.tr("选择多个 .blf 文件加入队列（Ctrl+O），或直接拖入窗口")
+            )
             if w < tight_cut:
                 self.btn_blf_accordion_add.setText("")
                 self.btn_blf_accordion_add.setFixedWidth(26)
@@ -3896,6 +3997,9 @@ class MainWindow(QMainWindow):
         if workbench is not None:
             w = self.dbc_side_panel.width()
         if hasattr(self, "preview_btn_add_dbc"):
+            self.preview_btn_add_dbc.setToolTip(
+                i18n.tr("快速为当前选中通道（或首个未绑定通道）添加 DBC 文件")
+            )
             if w < tight_cut:
                 self.preview_btn_add_dbc.setText("")
                 self.preview_btn_add_dbc.setFixedWidth(26)
@@ -4186,6 +4290,8 @@ class MainWindow(QMainWindow):
                 self.workspace_prototype.apply_theme()
             if hasattr(self, "event_search"):
                 self.event_search.apply_theme()
+            if hasattr(self, "annotations_dock"):
+                self.annotations_dock.apply_theme()
             if hasattr(self, "mode_switch"):
                 self.mode_switch.apply_theme()
             if hasattr(self, "btn_convert"):
@@ -4394,6 +4500,8 @@ class MainWindow(QMainWindow):
         self.blf_side_list.remove_paths_requested.connect(self._remove_files_by_paths)
         self.blf_side_list.clear_requested.connect(self.clear_files)
         self.blf_side_list.sort_requested.connect(lambda m: self.sort_blf_files(m, notify=True))
+        self.blf_side_list.bind_dbc_requested.connect(self.add_dbc_quick_dialog)
+        self.blf_side_list.reparse_requested.connect(self.start_parse_signals)
         self.blf_side_list.itemSelectionChanged.connect(self._sync_blf_selection_buttons)
         self.blf_side_list.drop_hover_changed.connect(self._set_blf_drop_active)
 
@@ -4707,32 +4815,36 @@ class MainWindow(QMainWindow):
             theme_tokens.save_ui_prefs({key: folder})
 
     def _restore_window_prefs(self) -> None:
-        """恢复上次主窗口尺寸与分栏比例（按当前屏幕可用区做越界保护）。"""
-        prefs = self._ui_prefs
+        """恢复上次主窗口尺寸与分栏比例（损坏或越界时安全回落默认布局，绝不阻断工程打开）。"""
+        prefs, _fell_back = workspace_layout.sanitize_layout_prefs(self._ui_prefs)
+        self._ui_prefs = prefs
         geom = prefs.get("main_window")
         if isinstance(geom, dict):
-            w = int(geom.get("w") or 0)
-            h = int(geom.get("h") or 0)
+            w = workspace_layout.safe_int(geom.get("w"), low=640, high=16384) or 0
+            h = workspace_layout.safe_int(geom.get("h"), low=480, high=16384) or 0
             if w >= 1000 and h >= 640:
-                app = QApplication.instance()
-                screen = app.primaryScreen() if isinstance(app, QApplication) else None
-                if screen is not None:
-                    avail = screen.availableGeometry()
-                    w = min(w, avail.width())
-                    h = min(h, avail.height())
-                self.resize(w, h)
+                if "x" in geom and "y" in geom:
+                    clamped = workspace_layout.clamp_rect_to_screens(
+                        QRect(int(geom["x"]), int(geom["y"]), w, h), min_w=640, min_h=480
+                    )
+                    self.setGeometry(clamped)
+                else:
+                    clamped = workspace_layout.clamp_rect_to_screens(
+                        QRect(0, 0, w, h), min_w=640, min_h=480
+                    )
+                    self.resize(clamped.width(), clamped.height())
         sizes = prefs.get("main_splitter")
         if (isinstance(sizes, list) and len(sizes) == 2
-                and all(isinstance(v, (int, float)) and v >= 200 for v in sizes)):
+                and all(workspace_layout.safe_int(v, low=200, high=16384) is not None for v in sizes)):
             self.convert_splitter.setSizes([int(sizes[0]), int(sizes[1])])
         p_sizes = prefs.get("preview_splitter")
         if (isinstance(p_sizes, list) and len(p_sizes) == 2
-                and all(isinstance(v, (int, float)) and v >= 220 for v in p_sizes)):
+                and all(workspace_layout.safe_int(v, low=220, high=16384) is not None for v in p_sizes)):
             self._preview_sidebar_width = int(p_sizes[0])
             self.preview_splitter.setSizes([int(p_sizes[0]), int(p_sizes[1])])
         ps_sizes = prefs.get("preview_sidebar_splitter")
         if (isinstance(ps_sizes, list) and len(ps_sizes) in (2, 3)
-                and all(isinstance(v, (int, float)) and v >= 34 for v in ps_sizes)):
+                and all(workspace_layout.safe_int(v, low=34, high=16384) is not None for v in ps_sizes)):
             names = ("blf", "dbc") if len(ps_sizes) == 2 else ("blf", "other", "dbc")
             for name, val in zip(names, ps_sizes):
                 if int(val) >= 76:
@@ -4751,9 +4863,11 @@ class MainWindow(QMainWindow):
         try:
             patch = {
                 "main_window": {"w": int(self.width()), "h": int(self.height())},
-                "main_splitter": [int(v) for v in self.convert_splitter.sizes()],
                 "preview_sidebar_collapsed": dict(self._sidebar_collapsed),
             }
+            m_sizes = [int(v) for v in self.convert_splitter.sizes()]
+            if len(m_sizes) == 2 and all(v >= 200 for v in m_sizes):
+                patch["main_splitter"] = m_sizes
             if self._preview_sidebar_open and self.preview_sidebar.isVisible():
                 p_sizes = [int(v) for v in self.preview_splitter.sizes()]
                 if len(p_sizes) == 2 and p_sizes[0] >= 220:
@@ -4762,7 +4876,14 @@ class MainWindow(QMainWindow):
             if len(ps_sizes) == 3 and all(v >= 34 for v in ps_sizes):
                 patch["preview_sidebar_splitter"] = ps_sizes
             if hasattr(self, "workspace_prototype"):
-                patch["workspace_sidebar_open"] = bool(self._preview_sidebar_open)
+                wb = self.workspace_prototype
+                clean_snap = getattr(getattr(wb, "layout", None), "_clean_snapshot", None)
+                sidebar_open = (
+                    bool(clean_snap.sidebar_open)
+                    if (wb.clean and clean_snap is not None)
+                    else bool(self._preview_sidebar_open)
+                )
+                patch["workspace_sidebar_open"] = sidebar_open
             self._ui_prefs.update(patch)
             theme_tokens.save_ui_prefs(patch)
             if hasattr(self, "workspace_prototype"):
@@ -4905,6 +5026,8 @@ class MainWindow(QMainWindow):
                 self.preview_workspace.apply_language()
             if hasattr(self, "event_search"):
                 self.event_search.apply_language()
+            if hasattr(self, "annotations_dock"):
+                self.annotations_dock.apply_language()
             self.batch_bar.apply_language()
             if hasattr(self, "export_formula_panel"):
                 self.export_formula_panel.apply_language()
@@ -7998,6 +8121,9 @@ class MainWindow(QMainWindow):
             self._checks_guard = prev
         self.workspace_prototype.refresh_library_facets()
         self.signal_proxy.refresh_checked_rows()
+        if self._workspace_mode == "convert":
+            self._apply_batch_keys()
+            self._refresh_batch_page()
         self._sync_select_all_checkbox()
 
     def _populate_signal_tree(self) -> None:
@@ -9165,6 +9291,7 @@ class MainWindow(QMainWindow):
                 if existing_key is None:
                     self._sync_tree_checks_to_keys(list(self.batch_bar.keys | (set(refs) & self._batch_available())))
                     self._record_batch_edit()
+        self._refresh_variable_group()
         self._sync_selected_panel()
         self.refresh_export_formula_panel()
         if ok:
@@ -11831,8 +11958,12 @@ class MainWindow(QMainWindow):
             _reap_or_orphan_worker(worker, wait_ms=3000)
         if hasattr(self, "preview_workspace"):
             try:
+                if hasattr(self, "workspace_prototype"):
+                    self.workspace_prototype.shutdown()
                 if hasattr(self, "event_search"):
                     self.event_search.shutdown()
+                if hasattr(self, "annotations_dock"):
+                    self.annotations_dock.shutdown()
                 self.preview_workspace.shutdown()
             except RuntimeError:
                 pass

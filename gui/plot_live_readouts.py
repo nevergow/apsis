@@ -11,9 +11,10 @@ try:
     import icons as ui_icons
     import plot_enum
     import theme_tokens
+    import workspace_layout
     from plot_format import _finite, _fmt_legend_val, _format_delta_time, format_tick_time
 except ImportError:
-    from gui import i18n, icons as ui_icons, plot_enum, theme_tokens
+    from gui import i18n, icons as ui_icons, plot_enum, theme_tokens, workspace_layout
     from gui.plot_format import _finite, _fmt_legend_val, _format_delta_time, format_tick_time
 
 
@@ -108,6 +109,31 @@ class LiveReadoutModel(QAbstractTableModel):
                 self.dataChanged.emit(self.index(0, 0), self.index(len(self._rows) - 1, len(self.HEADERS) - 1))
 
 
+class _ReadoutDockGrip(QFrame):
+    """Top vertical drag grip to resize docked live-readout table height."""
+
+    dragged = Signal(int)
+
+    def __init__(self, panel: "LiveReadoutPanel") -> None:
+        super().__init__(panel)
+        self._panel = panel
+        self._press_y = 0
+        self._press_h = 0
+        self.setObjectName("liveReadoutGrip")
+        self.setFixedHeight(5)
+        self.setCursor(Qt.CursorShape.SizeVerCursor)
+
+    def mousePressEvent(self, event) -> None:  # noqa: N802
+        self._press_y = int(event.globalPosition().y())
+        self._press_h = self._panel.docked_height()
+        event.accept()
+
+    def mouseMoveEvent(self, event) -> None:  # noqa: N802
+        if event.buttons() & Qt.MouseButton.LeftButton:
+            self.dragged.emit(self._press_h + self._press_y - int(event.globalPosition().y()))
+            event.accept()
+
+
 class LiveReadoutPanel(QFrame):
     """A collapsible readout table that can also pop out into a resizable floating window."""
 
@@ -115,9 +141,13 @@ class LiveReadoutPanel(QFrame):
     MIN_COLUMN_WIDTH = 44
     EYE_COLUMN_MIN_WIDTH = 22
     DOCKED_TABLE_HEIGHT = 126
+    MIN_DOCKED_HEIGHT = workspace_layout.MIN_READOUT_DOCK_H
+    MAX_DOCKED_HEIGHT = workspace_layout.MAX_READOUT_DOCK_H
     PREF_KEY_COL_WIDTHS = "live_readout_col_widths"
+    PREF_KEY_DOCK_HEIGHT = "live_readout_dock_height"
 
     expanded_changed = Signal(bool)
+    dock_height_changed = Signal()
     popout_requested = Signal()
     capture_requested = Signal(str, float)
     color_requested = Signal(str)
@@ -132,9 +162,14 @@ class LiveReadoutPanel(QFrame):
         self._payload = {}
         self._floating: bool = False
         self._restoring_widths: bool = False
+        self._docked_table_height: int = self.DOCKED_TABLE_HEIGHT
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
+        self.dock_grip = _ReadoutDockGrip(self)
+        self.dock_grip.dragged.connect(lambda h: self.set_docked_height(h, persist=True))
+        self.dock_grip.hide()
+        outer.addWidget(self.dock_grip)
         bar = QFrame(self)
         bar.setObjectName("liveReadoutBar")
         bar.setFixedHeight(30)
@@ -202,10 +237,30 @@ class LiveReadoutPanel(QFrame):
         try:
             saved = theme_tokens.load_ui_prefs().get(self.PREF_KEY_COL_WIDTHS)
             if isinstance(saved, list) and len(saved) == len(self.DEFAULT_COLUMN_WIDTHS):
-                widths = [self._clamp_width(col, w) for col, w in enumerate(saved)]
+                parsed = [workspace_layout.safe_int(w, low=1, high=4096) for w in saved]
+                if all(v is not None for v in parsed):
+                    widths = [self._clamp_width(col, v) for col, v in enumerate(parsed)]
         except Exception:
             widths = list(self.DEFAULT_COLUMN_WIDTHS)
         self.set_column_widths(widths, persist=False)
+
+    def docked_height(self) -> int:
+        return int(self._docked_table_height)
+
+    def set_docked_height(self, height: int, *, persist: bool = False) -> None:
+        clamped = max(self.MIN_DOCKED_HEIGHT, min(self.MAX_DOCKED_HEIGHT, int(height)))
+        self._docked_table_height = clamped
+        if not self._floating:
+            self.table.setFixedHeight(self._docked_table_height)
+            self.dock_height_changed.emit()
+        if persist:
+            try:
+                theme_tokens.save_ui_prefs({self.PREF_KEY_DOCK_HEIGHT: self._docked_table_height})
+            except Exception:
+                pass
+
+    def reset_docked_height(self, *, persist: bool = True) -> None:
+        self.set_docked_height(self.DOCKED_TABLE_HEIGHT, persist=persist)
 
     @classmethod
     def _clamp_width(cls, col: int, width) -> int:
@@ -262,12 +317,13 @@ class LiveReadoutPanel(QFrame):
         flag = bool(floating)
         self._floating = flag
         self.btn_popout.setVisible(not flag)
+        self.dock_grip.setVisible(not flag and self.is_expanded())
         if flag:
             self.table.setMinimumHeight(100)
             self.table.setMaximumHeight(16777215)
             self.set_expanded(True)
         else:
-            self.table.setFixedHeight(self.DOCKED_TABLE_HEIGHT)
+            self.table.setFixedHeight(self._docked_table_height)
 
     def is_collapsed(self) -> bool:
         return not self.is_expanded()
@@ -283,6 +339,7 @@ class LiveReadoutPanel(QFrame):
             self.toggle.setChecked(expanded)
             return
         self.toggle.setArrowType(Qt.ArrowType.DownArrow if expanded else Qt.ArrowType.RightArrow)
+        self.dock_grip.setVisible(expanded and not self._floating)
         self.table.setVisible(expanded)
         self.capture_a.setVisible(expanded)
         self.capture_b.setVisible(expanded)
@@ -385,6 +442,8 @@ class LiveReadoutPanel(QFrame):
         self.btn_popout.setToolTip(i18n.tr("弹出为独立悬浮窗（关闭后自动回到底部）"))
         self.setStyleSheet(
             f"QFrame#liveReadoutPanel, QFrame#liveReadoutBar {{ background:{pal.surface_header}; }}"
+            f"QFrame#liveReadoutGrip {{ background:transparent; }}"
+            f"QFrame#liveReadoutGrip:hover {{ background:{pal.accent_soft_border}; }}"
             f"QFrame#liveReadoutBar {{ border-top:1px solid {pal.border}; }}"
             f"QToolButton#liveReadoutToggle, QToolButton#liveReadoutCapture, QToolButton#liveReadoutPopout "
             f"{{ border:0; border-radius:4px; padding:3px 6px; "

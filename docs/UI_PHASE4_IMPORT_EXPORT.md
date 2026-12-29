@@ -62,4 +62,4 @@ tmp/p4/pyi-dist/FastBLFConverter.app/Contents/MacOS/FastBLFConverter --selftest
 
 ## 交接
 
-接手记录在 `tmp/ui-phase1/sol-p4-base/`。测试及构建使用含阶段 2、3 与期间新增的许可证、清单和说明文件改动的工作树。本次提交仅包含阶段 4。工作区中的阶段 2、3 仍待各自提交，提交时请复核共享文件的上下文。阶段 5 另开会话。Windows 构建与交互、高 DPI、多屏和大数据量实机性能未验证。
+接手记录在 `tmp/ui-phase1/sol-p4-base/`。测试及构建使用含阶段 2、3 与期间新增的许可证、清单和说明文件改动的工作树。本次提交仅包含阶段 4。阶段 2 和 3 随后按接手快照分别提交，复核了共享文件的上下文。阶段 5 另开会话。Windows 构建与交互、高 DPI、多屏和大数据量实机性能未验证。

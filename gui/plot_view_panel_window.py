@@ -18,14 +18,16 @@ try:
     import icons as ui_icons
     import platform_polish
     import theme_tokens
+    import workspace_layout
 except ImportError:
-    from gui import i18n, icons as ui_icons, platform_polish, theme_tokens
+    from gui import i18n, icons as ui_icons, platform_polish, theme_tokens, workspace_layout
 
 
 class ViewRefFloatingWindow(QFrame):
     """Compact, draggable floating panel for View & Reference Lines with Stay-on-Top toggle."""
 
     closed = Signal()
+    geometry_changed = Signal()
     stay_on_top_changed = Signal(bool)
 
     TITLE_BAR_H = 32
@@ -58,6 +60,8 @@ class ViewRefFloatingWindow(QFrame):
         self._user_resized: bool = False
         self._expanded_width: int = max(self.MIN_WIDTH, min(self.MAX_WIDTH, int(default_width)))
         self._expanded_height: int = max(self.MIN_HEIGHT, min(self.MAX_HEIGHT, int(default_height)))
+        self._default_width: int = self._expanded_width
+        self._default_height: int = self._expanded_height
 
         self._lay = QVBoxLayout(self)
         self._lay.setContentsMargins(*((0, 0, 0, 0) if self._pin_allowed else (1, 1, 1, 5)))
@@ -110,6 +114,34 @@ class ViewRefFloatingWindow(QFrame):
         self._expanded_width = max(self.MIN_WIDTH, self.width())
         if not collapsed:
             self._expanded_height = max(self.MIN_HEIGHT, self.height())
+        self.geometry_changed.emit()
+
+    def apply_saved_geometry(self, rect: QRect) -> None:
+        clamped = workspace_layout.clamp_rect_to_screens(
+            rect, min_w=self.MIN_WIDTH, min_h=self.MIN_HEIGHT, title_bar_h=self.TITLE_BAR_H
+        )
+        self._expanded_width = max(self.MIN_WIDTH, min(self.MAX_WIDTH, clamped.width()))
+        self._expanded_height = max(self.MIN_HEIGHT, min(self.MAX_HEIGHT, clamped.height()))
+        self._user_resized = True
+        self._user_moved = True
+        self.sync_hosted_size()
+        self.setGeometry(QRect(clamped.topLeft(), self.size()))
+
+    def reset_floating_geometry(self) -> None:
+        self._user_moved = False
+        self._user_resized = False
+        self._expanded_width = self._default_width
+        self._expanded_height = self._default_height
+
+    def ensure_on_screen(self, screens=None) -> None:
+        if not self.isVisible():
+            return
+        cur = self.geometry()
+        clamped = workspace_layout.clamp_rect_to_screens(
+            cur, screens, min_w=self.MIN_WIDTH, min_h=self.MIN_HEIGHT, title_bar_h=self.TITLE_BAR_H
+        )
+        if clamped != cur:
+            self.setGeometry(clamped)
 
     def host_widget(self, w: QWidget) -> None:
         """Adopt *w* (typically AxisViewPanel) and ensure zero stale height constraints."""
@@ -199,11 +231,13 @@ class ViewRefFloatingWindow(QFrame):
         self.stay_on_top_changed.emit(flag)
 
     def _clamp_to_screen(self, target: QPoint) -> QPoint:
-        screen = QApplication.screenAt(target) or QApplication.primaryScreen()
-        geo = screen.availableGeometry() if screen is not None else QRect(0, 0, 1440, 900)
-        x = max(geo.left() + 8, min(target.x(), geo.right() - self.width() - 8))
-        y = max(geo.top() + 8, min(target.y(), geo.bottom() - self.height() - 8))
-        return QPoint(x, y)
+        clamped = workspace_layout.clamp_rect_to_screens(
+            QRect(target, self.size()),
+            min_w=self.MIN_WIDTH,
+            min_h=self.MIN_HEIGHT,
+            title_bar_h=self.TITLE_BAR_H,
+        )
+        return clamped.topLeft()
 
     def show_above(self, anchor_global: QPoint) -> None:
         self.sync_hosted_size()
@@ -248,6 +282,7 @@ class ViewRefFloatingWindow(QFrame):
         if self._drag_offset is not None and event.button() == Qt.MouseButton.LeftButton:
             self._drag_offset = None
             self._title_bar.setCursor(Qt.CursorShape.OpenHandCursor)
+            self.geometry_changed.emit()
             event.accept()
             return
         super().mouseReleaseEvent(event)
