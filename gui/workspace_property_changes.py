@@ -223,6 +223,11 @@ class PropertyChanges:
                     if self.lbl_error.text():
                         return False
                     break
+        tools = self.toolbar_page.tools()
+        if tools != self.plot.hud_visible_tools() and not any(self.modified_counts()):
+            self.plot.configure_toolbar(tools)
+            self._refresh_footer_status()
+            return True
         if not any(self.modified_counts()):
             return True
         if not self._validate_all():
@@ -331,6 +336,8 @@ class PropertyChanges:
             for key in changed_ranges.intersection(popup.lane_keys):
                 popup.canvas.set_y_override(key, *(self.canvas.y_override(key) or (None, None)))
 
+        if tools != self.plot.hud_visible_tools():
+            self.plot.configure_toolbar(tools)
         # 刷新快照，支持继续编辑
         cur_cat = self.nav_list.currentRow()
         sel_c = self.selected_curve_keys(include_hidden=True)

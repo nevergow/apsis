@@ -6,6 +6,7 @@ from typing import Any
 from PySide6.QtCore import QModelIndex, Qt, Signal
 from PySide6.QtGui import QDoubleValidator
 from PySide6.QtWidgets import (
+    QApplication,
     QAbstractItemView,
     QComboBox,
     QDialog,
@@ -16,6 +17,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPushButton,
     QStyledItemDelegate,
+    QStyleOptionViewItem,
     QTableView,
     QTableWidget,
     QTableWidgetItem,
@@ -240,7 +242,9 @@ class _FrozenFirstColumnTable(QTableWidget):
         self._frozen.horizontalHeader().sectionClicked.connect(self._on_frozen_header_clicked)
         self._frozen.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self._frozen.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
-        self._frozen.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked)
+        self._frozen.setEditTriggers(QAbstractItemView.EditTrigger.EditKeyPressed)
+        self.clicked.connect(self._open_field)
+        self._frozen.clicked.connect(self._open_field)
         self._frozen.setAlternatingRowColors(True)
         self._frozen.setShowGrid(False)
         self._frozen.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -255,6 +259,17 @@ class _FrozenFirstColumnTable(QTableWidget):
         self.verticalScrollBar().valueChanged.connect(self._frozen.verticalScrollBar().setValue)
         self._frozen.verticalScrollBar().valueChanged.connect(self.verticalScrollBar().setValue)
         self._update_frozen_geometry()
+
+    def _open_field(self, index):
+        if (not index.flags() & Qt.ItemFlag.ItemIsEditable
+                or QApplication.keyboardModifiers() != Qt.KeyboardModifier.NoModifier):
+            return
+        view = self._frozen if index.column() == 0 else self
+        if view.state() != QAbstractItemView.State.EditingState:
+            view.edit(index)
+        combo = view.indexWidget(index)
+        if isinstance(combo, QComboBox):
+            combo.showPopup()
 
     def setItemDelegate(self, delegate) -> None:  # noqa: N802
         super().setItemDelegate(delegate)
@@ -367,6 +382,26 @@ class _PropertyTableDelegate(QStyledItemDelegate):
         self._owner = owner
         self._kind = kind
         self.closeEditor.connect(owner._refresh_footer_status)
+
+    def paint(self, painter, option, index):
+        if not index.flags() & Qt.ItemFlag.ItemIsEditable:
+            return super().paint(painter, option, index)
+        # Paint affordances only for visible cells. A live widget for every
+        # property would instantiate thousands of combo boxes on large views.
+        box = QStyleOptionViewItem(option)
+        rect = option.rect.adjusted(2, 2, -2, -2)
+        combo = index.column() in {"curves": (3, 4, 5, 6, 7, 8, 9), "axes": (3,),
+                                   "refs": (0, 4, 5)}[self._kind]
+        if combo:
+            box.rect.adjust(0, 0, -14, 0)
+        super().paint(painter, box, index)
+        painter.save()
+        painter.setPen(option.palette.mid().color())
+        painter.drawRoundedRect(rect, 3, 3)
+        if combo:
+            painter.setPen(option.palette.text().color())
+            painter.drawText(rect.adjusted(0, 0, -4, 0), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, "▾")
+        painter.restore()
 
     def createEditor(self, parent: QWidget, _option, index: QModelIndex) -> QWidget | None:  # noqa: N802
         col = index.column()

@@ -81,7 +81,7 @@ class PropertyEdits:
             new_vis = not bool(self._curve_draft[k0]["visible"])
             self._set_curve_field(targets, "visible", new_vis)
 
-    def _on_curve_cell_double_clicked(self, row: int, col: int) -> None:
+    def _edit_curve_detail(self, row: int, col: int) -> None:
         if self._guard:
             return
         targets = self._target_curve_keys_for_row(row)
@@ -413,7 +413,7 @@ class PropertyEdits:
             lid0 = self.ref_id_at_row(row)
             self._set_ref_field(targets, "visible", not bool(self._ref_draft[lid0]["visible"]))
 
-    def _on_ref_cell_double_clicked(self, row: int, col: int) -> None:
+    def _edit_ref_color(self, row: int, col: int) -> None:
         if self._guard or col != 3:
             return
         targets = self._target_ref_ids_for_row(row)

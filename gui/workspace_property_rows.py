@@ -116,7 +116,7 @@ class PropertyRows:
         col_it = _PropertyItem(rec["color"], rec["color"])
         col_it.setIcon(_color_dot_icon(rec["color"], 11))
         col_it.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
-        col_it.setToolTip(_t("双击选择颜色", "Double-click to pick color"))
+        col_it.setToolTip(_t("单击选择颜色", "Click to pick color"))
         tbl.setItem(row, 2, col_it)
 
         lw = float(rec["line_width"])
@@ -179,7 +179,7 @@ class PropertyRows:
                 cell.setText("—")
         out_it = _PropertyItem(_outlier_summary(rec["outlier"]))
         out_it.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
-        out_it.setToolTip(_t("双击配置异常值过滤详情", "Double-click to configure outlier filtering"))
+        out_it.setToolTip(_t("单击配置异常值过滤详情", "Click to configure outlier filtering"))
         tbl.setItem(row, 12, out_it)
 
     def _populate_axes_table(self) -> None:
@@ -212,7 +212,7 @@ class PropertyRows:
         if not is_coaxis:
             nm_it.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
         else:
-            nm_it.setToolTip(_t("共轴组（双击可重命名）", "Co-axis group (double-click to rename)"))
+            nm_it.setToolTip(_t("共轴组（单击可重命名）", "Co-axis group (click to rename)"))
         tbl.setItem(row, 0, nm_it)
 
         mem_it = _PropertyItem(str(rec["members_text"]))
@@ -424,6 +424,10 @@ class PropertyRows:
             self._refresh_footer_status()
 
     def _apply_table_filter(self, raw_query: str) -> None:
+        toolbar = self.stack.currentIndex() == 3
+        self.edit_search.setVisible(not toolbar)
+        if toolbar:
+            return
         tbl = (self.tbl_curves, self.tbl_axes, self.tbl_refs)[max(0, self.stack.currentIndex())]
         tbl.filter_rows(raw_query)
         self._sync_batch_bar()

@@ -137,6 +137,7 @@ class AnnotationDockHost:
     export_range_csv: Callable[[float, float], None] | None = None
     export_range_batch: Callable[[float, float], None] | None = None
     quiet_dialogs: Callable[[], bool] = lambda: False
+    time_canvas: Callable[[], Any] = lambda: None
 
 
 class AnnotationDockWindow(ViewRefFloatingWindow):
@@ -455,7 +456,7 @@ class AnnotationDockPanel(QFrame):
         if self._host.quiet_dialogs():
             return
         start, end = self._host.default_range()
-        dlg = ea.AnnotationEditDialog(self, start=start, end=end)
+        dlg = ea.AnnotationEditDialog(self, start=start, end=end, canvas=self._host.time_canvas())
         try:
             if dlg.exec() != QDialog.DialogCode.Accepted:
                 return
@@ -468,7 +469,7 @@ class AnnotationDockPanel(QFrame):
     def edit_annotation(self, ann: ea.Annotation) -> None:
         if self._host.quiet_dialogs():
             return
-        dlg = ea.AnnotationEditDialog(self, annotation=ann)
+        dlg = ea.AnnotationEditDialog(self, annotation=ann, canvas=self._host.time_canvas())
         try:
             if dlg.exec() != QDialog.DialogCode.Accepted:
                 return

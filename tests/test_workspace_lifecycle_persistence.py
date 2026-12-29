@@ -165,6 +165,9 @@ def test_real_entry_state_change_and_reverse_restore(isolated_app) -> None:
         panel.visibility_toggled.emit(keys[0], True)
         app.processEvents()
         assert ws.canvas.is_key_visible(keys[0])
+        # Restoring a hidden lane may reactivate its key before the worker
+        # delivers A. Wait for the public cell, not an intermediate idle worker.
+        _wait(lambda: ws.live_readouts.model.data(ws.live_readouts.model.index(row0, 5)) != "—")
         assert ws.live_readouts.model.data(ws.live_readouts.model.index(row0, 5)) != "—"
         assert ws.canvas.session is session_before
 

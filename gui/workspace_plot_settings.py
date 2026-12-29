@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QInputDialog,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
@@ -24,6 +25,7 @@ from PySide6.QtWidgets import (
 
 try:
     import theme_tokens
+    import plot_toolbar
     from workspace_property_widgets import (
         _t,
         MIXED_TOKEN,
@@ -35,7 +37,7 @@ try:
     from workspace_property_edits import PropertyEdits
     from workspace_property_changes import PropertyChanges
 except ImportError:
-    from gui import theme_tokens
+    from gui import theme_tokens, plot_toolbar
     from gui.workspace_property_widgets import (
         _t,
         MIXED_TOKEN,
@@ -51,7 +53,7 @@ except ImportError:
 class PlotSettingsDialog(PropertyRows, PropertyEdits, PropertyChanges, QDialog):
     """当前视图统一「绘图设置」属性表窗口（曲线 / 坐标轴 / 参考线）。"""
 
-    CATEGORY_MAP = {"curves": 0, "axes": 1, "refs": 2}
+    CATEGORY_MAP = {"curves": 0, "axes": 1, "refs": 2, "toolbar": 3}
 
     def __init__(
         self,
@@ -136,8 +138,8 @@ class PlotSettingsDialog(PropertyRows, PropertyEdits, PropertyChanges, QDialog):
         top.setSpacing(8)
         self.lbl_view_scope = QLabel(
             _t(
-                "双击单元格编辑，选中多行可批量修改。单位仅用于显示。",
-                "Double-click to edit. Select rows for bulk edits. Units are labels only.",
+                "单击编辑。选择多条曲线可批量修改或新建共轴组。",
+                "Click to edit. Select multiple curves to edit or group them.",
             ),
             self,
         )
@@ -169,7 +171,7 @@ class PlotSettingsDialog(PropertyRows, PropertyEdits, PropertyChanges, QDialog):
         self.nav_list.setObjectName("plotSettingsNav")
         self.nav_list.setFixedWidth(134)
         self.nav_list.setSpacing(2)
-        for zh, en in (("曲线", "Curves"), ("坐标轴", "Axes"), ("参考线", "Reference lines")):
+        for zh, en in (("曲线", "Curves"), ("坐标轴", "Axes"), ("参考线", "Reference lines"), ("工具栏", "Toolbar")):
             it = QListWidgetItem(_t(zh, en))
             it.setSizeHint(QSize(116, 34))
             self.nav_list.addItem(it)
@@ -232,6 +234,12 @@ class PlotSettingsDialog(PropertyRows, PropertyEdits, PropertyChanges, QDialog):
         self.btn_batch_group_apply.setFixedHeight(25)
         self.btn_batch_group_apply.setText(_t("设轴归属", "Set axis"))
         self.btn_batch_group_apply.clicked.connect(self._on_batch_group_clicked)
+        self.btn_group = QToolButton(self.batch_bar)
+        self.btn_group.setToolTip(_t("将选中的多条曲线归入新共轴组", "Group selected curves on a shared axis"))
+        self.btn_group.setText(_t("新增组…", "New group…"))
+        self.btn_group.setFixedHeight(28)
+        self.btn_group.clicked.connect(self._new_axis_group)
+        bb.addWidget(self.btn_group)
         bb.addWidget(self.combo_batch_group, 0)
         bb.addWidget(self.btn_batch_group_apply, 0)
         for control, width, label in (
@@ -272,7 +280,7 @@ class PlotSettingsDialog(PropertyRows, PropertyEdits, PropertyChanges, QDialog):
         self.tbl_curves.setItemDelegate(self._curve_delegate)
         self.tbl_curves.itemSelectionChanged.connect(self._sync_batch_bar)
         self.tbl_curves.cellClicked.connect(self._on_curve_cell_clicked)
-        self.tbl_curves.cellDoubleClicked.connect(self._on_curve_cell_double_clicked)
+        self.tbl_curves.cellClicked.connect(self._edit_curve_detail)
         pc_lay.addWidget(self.tbl_curves, 1)
         self.stack.addWidget(p_curves)
 
@@ -298,6 +306,9 @@ class PlotSettingsDialog(PropertyRows, PropertyEdits, PropertyChanges, QDialog):
         self.btn_axis_fit.setObjectName("ghostButton")
         self.btn_axis_fit.setFixedHeight(26)
         self.btn_axis_fit.clicked.connect(self._on_axes_fit_visible)
+        self.btn_new_group = QPushButton(_t("新增组…", "New group…"), p_axes)
+        self.btn_new_group.clicked.connect(self._new_axis_group)
+        ax_bar.addWidget(self.btn_new_group)
         ax_bar.addWidget(self.btn_axis_auto, 0)
         ax_bar.addWidget(self.btn_axis_fit, 0)
         pa_lay.addLayout(ax_bar)
@@ -365,11 +376,13 @@ class PlotSettingsDialog(PropertyRows, PropertyEdits, PropertyChanges, QDialog):
         self._ref_delegate.committed.connect(self._on_ref_cell_committed)
         self.tbl_refs.setItemDelegate(self._ref_delegate)
         self.tbl_refs.cellClicked.connect(self._on_ref_cell_clicked)
-        self.tbl_refs.cellDoubleClicked.connect(self._on_ref_cell_double_clicked)
+        self.tbl_refs.cellClicked.connect(self._edit_ref_color)
         self.tbl_refs.itemSelectionChanged.connect(self._refresh_footer_status)
         pr_lay.addWidget(self.tbl_refs, 1)
         self.stack.addWidget(p_refs)
 
+        self.toolbar_page = plot_toolbar.ToolbarPage(self.plot, self._refresh_footer_status, self.stack)
+        self.stack.addWidget(self.toolbar_page)
         right_col.addWidget(self.stack, 1)
         body.addLayout(right_col, 1)
         root.addLayout(body, 1)
@@ -433,6 +446,28 @@ class PlotSettingsDialog(PropertyRows, PropertyEdits, PropertyChanges, QDialog):
         return tbl
 
     # ----------------------------------------------------------- Snapshots --
+    def _new_axis_group(self) -> None:
+        keys = self.selected_curve_keys()
+        if self.stack.currentWidget() is self.tbl_axes.parentWidget() and self.selected_axis_ids():
+            keys = list(dict.fromkeys(key for aid in self.selected_axis_ids()
+                                      for key in self._axis_draft[aid]["keys"]))
+        if len(keys) < 2:
+            self.nav_list.setCurrentRow(0)
+            self._show_error(_t("请先选择至少两条曲线，再新增组。", "Select at least two curves first."))
+            return
+        name, ok = QInputDialog.getText(self, _t("新增组", "New group"),
+                                        _t("共轴组名称", "Axis group name"))
+        name = name.strip()
+        if not ok:
+            return
+        if not name or name in self.known_group_names() or name in (_t("独立", "Independent"), MIXED_TOKEN):
+            self._show_error(_t("请填写未使用的组名。", "Enter an unused group name."))
+            return
+        self.nav_list.setCurrentRow(0)
+        self._set_curve_field(keys, "group", name)
+        self._select_curve_keys(keys)
+        self.tbl_curves.scrollToItem(self.tbl_curves.item(self._row_for_curve_key(keys[0]), 8))
+
     def _handle_add_signals(self) -> None:
         # Let the non-modal manager own selection once the modal editor has closed.
         if callable(self._on_add_signals) and self.apply_changes():
@@ -464,7 +499,7 @@ class PlotSettingsDialog(PropertyRows, PropertyEdits, PropertyChanges, QDialog):
 
     def _refresh_footer_status(self) -> None:
         n_c, n_a, n_r = self.modified_counts()
-        total = n_c + n_a + n_r
+        total = n_c + n_a + n_r + int(self.toolbar_page.tools() != self.plot.hud_visible_tools())
         self.btn_apply.setEnabled(total > 0)
         self.btn_add_signals.setText(_t("应用并添加信号…", "Apply and add signals…") if total
                                      else _t("添加信号…", "Add signals…"))

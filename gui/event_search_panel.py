@@ -58,6 +58,7 @@ class EventSearchHost:
     set_ab_range: Callable[[float, float], None] | None = None
     export_range_csv: Callable[[float, float], None] | None = None
     export_range_batch: Callable[[float, float], None] | None = None
+    time_canvas: Callable[[], Any] = lambda: None
     edit_annotation: Callable[[str], None] | None = None
     delete_annotation: Callable[[str], None] | None = None
 
@@ -158,7 +159,7 @@ class EventSearchPanel(QFrame):
         self.table.verticalHeader().setDefaultSectionSize(23)
         hdr = self.table.horizontalHeader()
         hdr.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
-        hdr.setStretchLastSection(False)
+        hdr.setStretchLastSection(True)
         hdr.setMinimumSectionSize(40)
         hdr.setSortIndicatorShown(True)
         hdr.setSortIndicator(0, Qt.SortOrder.AscendingOrder)  # 默认按时间顺序（# 列升序）
@@ -656,6 +657,7 @@ class EventSearchPanel(QFrame):
         start, end = logic.event_start(event), logic.event_end(event)
         dialog = AnnotationEditDialog(
             self, start=start, end=max(start, end),
+            **({"canvas": canvas} if (canvas := self._host.time_canvas()) is not None else {}),
             label=logic.annotation_default_label(event), peak=logic.event_peak(event),
         )
         if dialog.exec() != dialog.DialogCode.Accepted:

@@ -1,7 +1,7 @@
 """Shared, collapsible readout table for every preview mode."""
 from __future__ import annotations
 
-from PySide6.QtCore import QAbstractTableModel, QModelIndex, QPoint, QSize, Qt, Signal
+from PySide6.QtCore import QAbstractTableModel, QEvent, QModelIndex, QPoint, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QCursor
 from PySide6.QtWidgets import (QAbstractItemView, QFrame, QHBoxLayout, QHeaderView,
                                QLabel, QMenu, QSizePolicy, QTableView, QToolButton, QVBoxLayout)
@@ -20,6 +20,11 @@ except ImportError:
 
 class LiveReadoutModel(QAbstractTableModel):
     HEADERS = ("", "信号", "单位", "当前值", "C", "A", "B", "ΔY")
+
+    _SAMPLES = (
+        ("hover_val", "hover_enum"), ("val_c", "enum_c"),
+        ("val_a", "enum_a"), ("val_b", "enum_b"),
+    )
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -104,9 +109,24 @@ class LiveReadoutModel(QAbstractTableModel):
             self._keys, self._rows = keys, list(rows)
             self.endResetModel()
         elif rows != self._rows:
+            # Most events only move one cursor. Limit repaints to the affected
+            # columns, including enum labels and changes in display precision.
+            changed = set()
+            for old, new in zip(self._rows, rows):
+                if old == new:
+                    continue
+                if any(old.get(k) != new.get(k)
+                       for k in ("name", "unit", "visible", "color", "decimals")):
+                    changed.update(range(len(self.HEADERS)))
+                    break
+                for col, (value, label) in enumerate(self._SAMPLES, 3):
+                    if old.get(value) != new.get(value) or old.get(label) != new.get(label):
+                        changed.add(col)
+                if old.get("delta") != new.get("delta"):
+                    changed.add(7)
             self._rows = list(rows)
-            if self._rows:
-                self.dataChanged.emit(self.index(0, 0), self.index(len(self._rows) - 1, len(self.HEADERS) - 1))
+            if changed:
+                self.dataChanged.emit(self.index(0, min(changed)), self.index(len(rows) - 1, max(changed)))
 
 
 class _ReadoutDockGrip(QFrame):
@@ -146,6 +166,7 @@ class LiveReadoutPanel(QFrame):
     PREF_KEY_COL_WIDTHS = "live_readout_col_widths"
     PREF_KEY_DOCK_HEIGHT = "live_readout_dock_height"
 
+    close_requested = Signal()
     expanded_changed = Signal(bool)
     dock_height_changed = Signal()
     popout_requested = Signal()
@@ -184,6 +205,7 @@ class LiveReadoutPanel(QFrame):
         header.addWidget(self.toggle)
         self.summary = QLabel(bar)
         self.summary.setTextFormat(Qt.TextFormat.PlainText)
+        self.summary.setMinimumWidth(0)
         self.summary.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         header.addWidget(self.summary, 1)
         self.capture_a = QToolButton(bar)
@@ -201,6 +223,13 @@ class LiveReadoutPanel(QFrame):
         self.btn_popout.setToolTip(i18n.tr("弹出为独立悬浮窗（关闭后自动回到底部）"))
         self.btn_popout.clicked.connect(self.popout_requested.emit)
         header.addWidget(self.btn_popout, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.btn_close = QToolButton(bar)
+        self.btn_close.setText("×")
+        self.btn_close.setToolTip(i18n.tr("关闭实时读数"))
+        self.btn_close.setFixedSize(24, 24)
+        self.btn_close.hide()
+        self.btn_close.clicked.connect(lambda: self.close_requested.emit())
+        header.addWidget(self.btn_close)
         outer.addWidget(bar)
 
         self.model = LiveReadoutModel(self)
@@ -221,7 +250,9 @@ class LiveReadoutPanel(QFrame):
         h_hdr.setCascadingSectionResizes(False)
         h_hdr.sectionResized.connect(self._on_section_resized)
         h_hdr.sectionHandleDoubleClicked.connect(self.table.resizeColumnToContents)
+        self._preferred_widths = list(self.DEFAULT_COLUMN_WIDTHS)
         self._load_saved_column_widths()
+        self.table.viewport().installEventFilter(self)
         self.table.setFixedHeight(self.DOCKED_TABLE_HEIGHT)
         self.table.setMinimumWidth(0)
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -268,7 +299,27 @@ class LiveReadoutPanel(QFrame):
         return max(low, min(900, int(width)))
 
     def column_widths(self) -> list[int]:
-        return [int(self.table.columnWidth(c)) for c in range(len(self.model.HEADERS))]
+        return self._preferred_widths.copy()
+
+    def eventFilter(self, watched, event):  # noqa: N802
+        if event.type() == QEvent.Type.Resize and watched is self.table.viewport():
+            self._fill_viewport()
+        return super().eventFilter(watched, event)
+
+    def _fill_viewport(self):
+        # Allocate spare space independently of the user's saved widths.
+        # Narrow views keep horizontal scrolling and all columns stay interactive.
+        if not self.table.isVisible() or self._restoring_widths:
+            return
+        spare = max(0, self.table.viewport().width() - sum(self._preferred_widths))
+        self._restoring_widths = True
+        try:
+            for col, pref in enumerate(self._preferred_widths):
+                width = pref + (spare if col == 1 else 0)
+                if self.table.columnWidth(col) != width:
+                    self.table.setColumnWidth(col, width)
+        finally:
+            self._restoring_widths = False
 
     def set_column_widths(self, widths, *, persist: bool = False) -> None:
         self._restoring_widths = True
@@ -277,9 +328,11 @@ class LiveReadoutPanel(QFrame):
                 if col >= len(self.model.HEADERS):
                     break
                 clamped = self._clamp_width(col, w)
+                self._preferred_widths[col] = clamped
                 self.table.setColumnWidth(col, clamped)
         finally:
             self._restoring_widths = False
+        self._fill_viewport()
         if persist:
             self._persist_column_widths()
 
@@ -294,17 +347,11 @@ class LiveReadoutPanel(QFrame):
         except Exception:
             pass
 
-    def _on_section_resized(self, _logical_index: int, _old_size: int, _new_size: int) -> None:
-        if self._restoring_widths:
+    def _on_section_resized(self, col: int, _old: int, width: int) -> None:
+        if self._restoring_widths or col < 0:
             return
-        low = self.EYE_COLUMN_MIN_WIDTH if _logical_index == 0 else self.MIN_COLUMN_WIDTH
-        if _new_size < low:
-            self._restoring_widths = True
-            try:
-                self.table.setColumnWidth(_logical_index, low)
-            finally:
-                self._restoring_widths = False
-            return
+        self._preferred_widths[col] = self._clamp_width(col, width)
+        self._fill_viewport()
         self._persist_column_widths()
 
     def is_floating(self) -> bool:
@@ -317,6 +364,7 @@ class LiveReadoutPanel(QFrame):
         flag = bool(floating)
         self._floating = flag
         self.btn_popout.setVisible(not flag)
+        self.btn_close.setVisible(not flag)
         self.dock_grip.setVisible(not flag and self.is_expanded())
         if flag:
             self.table.setMinimumHeight(100)
@@ -345,6 +393,7 @@ class LiveReadoutPanel(QFrame):
         self.capture_b.setVisible(expanded)
         if expanded:
             self.model.update_rows(self._display_rows())
+        self.update_payload(self._payload)
         self.expanded_changed.emit(expanded)
 
     def _display_rows(self):
@@ -408,6 +457,29 @@ class LiveReadoutPanel(QFrame):
         elif act_del is not None and chosen is act_del:
             self.computed_delete_requested.emit(key)
 
+    def _compact_value(self):
+        key = self._payload.get("selected_key")
+        row = next((r for r in self._display_rows() if key and r.get("key") == key), None)
+        if not row:
+            return i18n.tr("请选择信号")
+        name = str(row.get("name") or key)
+        tags = plot_enum.active_tags(self._payload)
+        if not row.get("visible", True):
+            return name + "   —"
+        parts = []
+        for tag in ("hover", *tags):
+            sample = plot_enum.payload_reading(row, tag)
+            if tag == "hover" and sample.value is None and not sample.label:
+                continue
+            title = i18n.tr("当前") if tag == "hover" else tag.upper()
+            parts.append(f"{title} {sample.legend(row.get('decimals'))}")
+        if "a" in tags and "b" in tags and _finite(row.get("delta")):
+            parts.append("Δ " + _fmt_legend_val(row["delta"], signed=True, decimals=row.get("decimals")))
+        return "   ".join([name, *(parts or ["—"]), str(row.get("unit") or "")]).strip()
+
+    def refresh_summary(self):
+        self.update_payload(self._payload)
+
     def update_payload(self, payload: dict) -> None:
         self._payload = payload or {}
         fields = []
@@ -422,9 +494,11 @@ class LiveReadoutPanel(QFrame):
         if _finite(delta):
             fields.append(f"Δt {_format_delta_time(float(delta))}")
         text = "   ·   ".join(fields) or i18n.tr("移动光标查看各信号数值")
+        if self.is_collapsed() and not self.isHidden():
+            text = self._compact_value()
         if self.summary.text() != text:
             self.summary.setText(text)
-            self.summary.setToolTip(text)
+            self.summary.setToolTip(plot_enum.tooltip_text(text))
         can_capture = _finite(self._payload.get("hover_t"))
         self.capture_a.setEnabled(can_capture)
         self.capture_b.setEnabled(can_capture)

@@ -220,3 +220,20 @@ def test_live_readout_eye_button_toggles_visibility_and_stays_in_sync(app, recor
         ws.set_signal_visible(STANDARD, True)
         _until(app, lambda: STANDARD in ws.canvas.visible_keys() and model.row_visible(row))
         _until(app, lambda: not ws._loading_keys)
+
+def test_live_table_only_repaints_changed_readout_columns(app):
+    from gui.plot_live_readouts import LiveReadoutModel
+
+    model = LiveReadoutModel()
+    row = {"key": "ch1/M/Y", "name": "Y", "val_a": 1.0, "val_b": 4.0, "delta": 3.0}
+    model.update_rows([row])
+    changes = []
+    model.dataChanged.connect(lambda start, end, roles: changes.append((start.column(), end.column())))
+    model.update_rows([dict(row, hover_val=1.0)])
+    assert changes == [(3, 3)]
+    model.update_rows([dict(row, hover_val=1.0, val_a=2.0, delta=2.0)])
+    assert changes[-1] == (5, 7)
+    assert model.data(model.index(0, 7)).startswith("+2")
+    model.update_rows([dict(row, visible=False)])
+    assert changes[-1] == (0, 7)
+    assert model.data(model.index(0, 7)) == "—"

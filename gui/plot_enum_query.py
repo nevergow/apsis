@@ -41,7 +41,7 @@ class _ReadJob(QRunnable):
                                 for t, value in zip(times, row, strict=True):
                                     values[t][key] = value
                     except Exception:
-                        _LOG.exception("Enum readout failed (keys %d–%d, times %s)", i, i + len(keys), times)
+                        _LOG.exception("Signal readout failed (keys %d–%d, times %s)", i, i + len(keys), times)
                         for t in times:
                             for key in keys:
                                 values[t].pop(key, None)
@@ -64,8 +64,9 @@ class EnumSampleQuery(QObject):
     changed = Signal()
     _reply = Signal(object)
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, immediate=False):
         super().__init__(parent)
+        self._immediate = immediate
         self._sample = None
         self._context = None
         self._target = None
@@ -103,7 +104,20 @@ class EnumSampleQuery(QObject):
         self._target = _ReadRequest(self._revision, keys, times, offset)
         self._values = {t: self._values[t] for t in times if t in self._values}
         if times and not self._running and not self._timer.isActive():
-            self._timer.start(0)
+            if self._immediate:
+                # Dispatch before the next event-loop turn so the worker can
+                # overlap cursor motion. _running still limits us to one job.
+                self._start_latest()
+            else:
+                self._timer.start(0)
+
+    @property
+    def has_source(self) -> bool:
+        return self._sample is not None
+
+    @property
+    def pending(self) -> bool:
+        return self._target is not None and any(t not in self._values for t in self._target.times)
 
     def value(self, key, time):
         return self._values.get(time, {}).get(key)

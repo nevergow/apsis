@@ -373,6 +373,7 @@ class CleanLayoutSnapshot:
     events_mode: str = "hidden"
     annotations_mode: str = "hidden"
     readout_expanded: bool = False
+    readout_compact: bool = False
     readout_floating: bool = False
     hud_floating: bool = False
     hud_float_pos: QPoint | None = None
@@ -575,6 +576,7 @@ class WorkspaceLayoutController(QObject):
             annotations_mode=ann_dock.mode() if ann_dock is not None else "hidden",
             readout_expanded=bool(plot.live_readouts.is_expanded()),
             readout_floating=bool(plot.live_readouts.is_floating()),
+            readout_compact=plot.live_readouts.isVisible() and plot.live_readouts.is_collapsed(),
             hud_floating=hud_floating,
             hud_float_pos=hud_pos,
             manager_open=bool(self.ui.manager.isVisible()),
@@ -587,8 +589,9 @@ class WorkspaceLayoutController(QObject):
             events.hide_panel()
         if ann_dock is not None and ann_dock.mode() == "dock":
             ann_dock.hide_panel()
-        if plot.live_readouts.is_expanded() and not plot.live_readouts.is_floating():
+        if not plot.live_readouts.is_floating():
             plot.set_live_readouts_expanded(False)
+            plot.live_readouts.hide()
         if hud_floating:
             plot.floating_hud.hide()
 
@@ -609,6 +612,9 @@ class WorkspaceLayoutController(QObject):
             w._set_preview_sidebar_open(False, animate=False)  # noqa: SLF001
 
         if plot.has_data():
+            if snap.readout_compact:
+                plot.live_readouts.show()
+                plot.live_readouts.refresh_summary()
             if snap.readout_expanded and not snap.readout_floating:
                 plot.set_live_readouts_expanded(True)
             if events is not None and snap.events_mode == "dock":
@@ -623,7 +629,7 @@ class WorkspaceLayoutController(QObject):
                         min_h=34,
                     )
                     plot.floating_hud.move(clamped.topLeft())
-                plot.floating_hud.show()
+                plot.floating_hud.setVisible("hide:bar" not in plot.hud_visible_tools())
 
     # ------------------------------------------------- Load / Save / Reset --
     def load_prefs(self, raw_prefs: dict[str, Any] | None = None) -> dict[str, Any]:

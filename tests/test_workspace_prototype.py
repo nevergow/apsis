@@ -837,6 +837,10 @@ def test_signal_row_tooltips_drop_action_instructions_across_modes_and_popout(pl
     ws.btn_single_cursor.click()
     ws.btn_ab.click()
     QApplication.processEvents()
+    # The comparison header responds immediately. The delta requires two
+    # independent numeric samples, which arrive via the Qt worker reply.
+    assert panel.list.property("compareRows")
+    _wait(lambda: "ΔY" in panel._items_by_key[keys[0]].toolTip())
     assert "ΔY" in panel._items_by_key[keys[0]].toolTip()
     assert_clean_tips()
 
@@ -967,3 +971,59 @@ def test_double_click_axis_and_lane_border_targets_only_that_object(plotted):
     assert restored[0][2].height() == pytest.approx(original[0][2].height())
     assert restored[1][2].height() == pytest.approx(enlarged[1][2].height())
     assert not ws._lane_popups
+
+
+def test_cursor_clock_and_selected_compact_value(plotted):
+    _, ws, keys = plotted
+    panel = ws.selected_panel
+    data = dict(time_format="absolute", t_min_str="2026-12-29 08:00:00.000",
+                ab_enabled=True, cursor_a=10.5, cursor_b=31.5, dt=21,
+                single_enabled=True, cursor_c=4.125)
+    panel.update_cursor_readout(data)
+    assert "2026" not in panel._lbl_cursor_x.text()
+    for clock in ("08:00:10.500", "08:00:31.500", "08:00:04.125"):
+        assert clock in panel._lbl_cursor_x.text()
+    assert "2026-12-29" in panel._lbl_cursor_x.toolTip()
+    panel.update_cursor_readout(dict(data, cursor_b=90000))
+    assert "12-30" in panel._lbl_cursor_x.text()
+    bar = ws.live_readouts
+    ws.set_live_readouts_expanded(True)
+    bar.toggle.click()
+    bar.update_payload(dict(data, selected_key=keys[1], rows=[
+        dict(key=keys[0], name="Other", val_a=777), dict(key=keys[1], name="Picked", val_a=-1.51,
+        val_b=-4.54, delta=-3.03, unit="V", decimals=2)]))
+    assert not bar.isHidden() and bar.is_collapsed()
+    assert all(token in bar.summary.text() for token in ("Picked", "-1.51", "-4.54", "-3.03"))
+    assert "Other" not in bar.summary.text()
+    bar.btn_close.click()
+    assert bar.isHidden()
+
+
+def test_axis_group_and_toolbar_settings_roundtrip(plotted, monkeypatch):
+    from PySide6.QtWidgets import QInputDialog
+    w, ws, keys = plotted
+    ws.configure_toolbar(set())
+    dlg = PlotSettingsDialog(ws, selected_keys=keys[:2])
+    dlg.show()
+    QApplication.processEvents()
+    monkeypatch.setattr(QInputDialog, "getText", lambda *args: ("Pair", True))
+    dlg.btn_group.click()
+    assert "Pair" not in ws.canvas.axis_groups()
+    assert dlg.apply_changes() and set(ws.canvas.axis_groups()["Pair"]) == set(keys[:2])
+    dlg.nav_list.setCurrentRow(3)
+    dlg.toolbar_page.controls["hide:bar"][0].click()
+    assert not ws.floating_hud.isHidden()
+    assert dlg.apply_changes() and ws.floating_hud.isHidden()
+    assert "hide:bar" in ws.plot_settings()["hud_tools"]
+    dlg.toolbar_page.reset()
+    assert dlg.apply_changes()
+    assert not ws.floating_hud.isHidden()
+    assert "hide:bar" not in ws.hud_visible_tools()
+    dlg.accept()
+    ui = w.workspace_prototype
+    ws.popout_legend_panel()
+    QApplication.processEvents()
+    assert ws.legend_popover.isVisible() and w.preview_sidebar.isHidden()
+    ws.legend_popover.close()
+    QApplication.processEvents()
+    assert ui.panel.parentWidget() is w.preview_sidebar and not w.preview_sidebar.isHidden()

@@ -106,6 +106,7 @@ a = Analysis(
         "workspace_signal_sort",
         "workspace_controls",
         "workspace_plot_settings",
+        "plot_toolbar",
         "workspace_menus",
         "workspace_property_widgets",
         "workspace_property_rows",

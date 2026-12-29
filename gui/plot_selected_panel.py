@@ -793,6 +793,9 @@ class SelectedSignalsPanel(QFrame):
         shown = next((s for s in options if fm.horizontalAdvance(s) <= width), None)
         if shown is None:
             shown = fm.elidedText(options[-1], Qt.TextElideMode.ElideRight, width)
+        clocks = [line for line in self._cursor_lines if line.startswith(("A:", "B:", "C:"))]
+        if shown.endswith("…") and any(":" in line[3:] for line in clocks):
+            shown = "\n".join(compact)
         self._lbl_cursor_x.setWordWrap(False)
         self._lbl_cursor_x.setText(shown)
 
@@ -1308,7 +1311,12 @@ class SelectedSignalsPanel(QFrame):
         tf = str(payload.get("time_format") or "relative_s")
         t_min_str = str(payload.get("t_min_str") or "") or None
         raw_min = float(payload.get("raw_min") or 0.0)
-        cross_day = bool(payload.get("cross_day"))
+        active_times = (ca, cb) if ab_on else ()
+        if single_on:
+            active_times += (cc,)
+        dates = {format_axis_time(t, tf, t_min_str).split(" ")[0]
+                 for t in active_times if t is not None} if tf == "absolute" else set()
+        cross_day = len(dates) > 1
 
         def _fmt_x(t_val: float | None) -> str:
             if t_val is None:
@@ -1316,7 +1324,7 @@ class SelectedSignalsPanel(QFrame):
             if tf == "absolute" and t_min_str:
                 return format_tick_time(
                     t_val, tf, t_min_str, decimals=3, raw_min=raw_min,
-                    include_year=not cross_day, include_date=True,
+                    include_year=False, include_date=cross_day,
                 )
             return format_axis_time(t_val, tf, t_min_str, raw_min=raw_min)
 
@@ -1339,7 +1347,14 @@ class SelectedSignalsPanel(QFrame):
             if self._workspace_columns:
                 self._cursor_lines = lines
                 self._fit_cursor_text()
-                self._lbl_cursor_x.setToolTip("\n".join(lines))
+                full = list(lines)
+                if tf == "absolute":
+                    for idx, line in enumerate(lines):
+                        tag = line.split(":")[0]
+                        stamp = {"A": ca, "B": cb, "C": cc}.get(tag)
+                        if stamp is not None:
+                            full[idx] = tag + ": " + format_axis_time(stamp, tf, t_min_str)
+                self._lbl_cursor_x.setToolTip("\n".join(full))
             else:
                 self._lbl_cursor_x.setWordWrap(True)
                 self._lbl_cursor_x.setText("\n".join(lines))

@@ -375,10 +375,12 @@ class WorkspacePrototype(QObject):
         elif obj is self.plot.legend_popover and event.type() == QEvent.Type.Show:
             self.window.btn_pin_sidebar.hide()
             self.panel.btn_collapse.hide()
-            self.return_panel.show()
+            if self.window._preview_sidebar_open:
+                self._restore_signal_bar = True
+            self.window._set_preview_sidebar_open(False, animate=False)
         elif obj is self.plot and event.type() in (QEvent.Type.Hide, QEvent.Type.Show):
             self.plot.floating_hud.setVisible(event.type() == QEvent.Type.Show
-                                              and self.plot.has_data() and not self.clean)
+                                              and self.plot.has_data() and not self.clean and "hide:bar" not in self.plot.hud_visible_tools())
         return super().eventFilter(obj, event)
 
     def _make_current(self) -> None:
@@ -416,13 +418,11 @@ class WorkspacePrototype(QObject):
 
         self.plot.legend_popover._title_key = "信号"  # noqa: SLF001
         self.plot.live_readouts.expanded_changed.connect(self._sync_detail)
+        self.plot.live_readouts.btn_close.show()
+        self.plot.live_readouts.close_requested.connect(lambda: self._show_detail(False))
         panel.list.library_signal_info = w.signal_drop_info
         panel.cross_lane_drop_requested.connect(self.apply_lane_drop)
 
-        self.return_panel = QPushButton(self.window.preview_sidebar)
-        self.return_panel.clicked.connect(self.plot.legend_popover.close)
-        self.return_panel.hide()
-        self.window.preview_sidebar.layout().insertWidget(0, self.return_panel)
         self.plot.legend_popover.installEventFilter(self)
         self.dock_current()
 
@@ -431,7 +431,9 @@ class WorkspacePrototype(QObject):
         if self.panel.parentWidget() is not side:
             side.layout().insertWidget(0, self.panel, 1)
             self.panel.show()
-        self.return_panel.hide()
+        if getattr(self, "_restore_signal_bar", False):
+            self._restore_signal_bar = False
+            self.window._set_preview_sidebar_open(True, animate=False)
         self.panel.set_pin_visible(False)
         self.panel.set_popout_button_visible(True)
         self.window.btn_pin_sidebar.show()
@@ -564,17 +566,17 @@ class WorkspacePrototype(QObject):
         if self.plot.live_readouts.is_floating():
             self.plot.readout_popover.close()
         self.plot.set_live_readouts_expanded(checked)
+        if not checked:
+            self.plot.live_readouts.hide()
         self._sync_detail()
 
     def _sync_detail(self, *_args) -> None:
         table = self.plot.live_readouts
         has_plot = self.plot.has_data()
         self.detail.setEnabled(has_plot and not self.clean)
-        self.detail.setChecked((table.is_expanded() or table.is_floating()) and has_plot)
-        if not table.is_floating() and not table.is_expanded():
-            if table.isVisible():
-                table.hide()
-                self.plot.bottom_dock_changed()
+        self.detail.setChecked((not table.isHidden() or table.is_floating()) and has_plot)
+        if not table.is_floating() and table.isVisible():
+            self.plot.bottom_dock_changed()
 
     def _make_guide(self) -> None:
         w = self.window
@@ -646,7 +648,7 @@ class WorkspacePrototype(QObject):
         self._sync_detail()
         active = self.plot.has_data()
         preview = w.workspace_stack.currentWidget() is w.preview_page
-        self.plot.floating_hud.setVisible(active and preview and not self.clean)
+        self.plot.floating_hud.setVisible(active and preview and not self.clean and "hide:bar" not in self.plot.hud_visible_tools())
         if self.commands:
             self.commands.batch.setEnabled(active and preview and not busy and bool(self.plot.canvas.keys()))
         if active:
@@ -682,7 +684,6 @@ class WorkspacePrototype(QObject):
         self.manager.setWindowTitle(_text("数据源与信号管理", "Data sources and signals"))
         self.parse.setText(_text("解析信号  F5", "Parse signals  F5"))
         self.done.setText(_text("完成", "Done"))
-        self.return_panel.setText(_text("停靠信号栏", "Dock signals"))
         self.add.setToolTip(_text("添加信号… (Ctrl+K)", "Add signals… (Ctrl+K)"))
         w.btn_source_pill.setText(_text("信号", "Signals"))
         w.btn_source_pill.setToolTip(_text("显示或隐藏信号栏 (Ctrl+B)", "Toggle signals sidebar (Ctrl+B)"))

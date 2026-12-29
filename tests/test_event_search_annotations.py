@@ -474,3 +474,27 @@ def test_canvas_context_menu_annotation_entries_and_delete(
             pass
         win.close()
         app.processEvents()
+
+
+def test_annotation_time_sources_round_trip(app):
+    from types import SimpleNamespace
+    from PySide6.QtWidgets import QLabel
+
+    origin = "2026-12-29 23:59:58.000"
+    source = SimpleNamespace(_cursor_a=8.5, _cursor_b=1.5, _cursor_c=3.5, _view=[1, 15],
+                             _t_min_str=origin, _time_format="absolute")
+    dlg = ea.AnnotationEditDialog(start=1, end=2, canvas=source)
+    assert dlg.time_combo.currentIndex() == 1
+    dlg.range_combo.setCurrentIndex(1)
+    assert (dlg.start_spin.value(), dlg.end_spin.value()) == (1.5, 8.5)
+    assert dlg._clock_edits[1].date().day() == 30
+    dlg._clock_edits[1].setDateTime(dlg._clock_edits[1].dateTime().addMSecs(250))
+    dlg.time_combo.setCurrentIndex(0)
+    assert dlg.end_spin.value() == 8.75
+    dlg.range_combo.setCurrentIndex(dlg.range_combo.count() - 1)
+    assert (dlg.start_spin.value(), dlg.end_spin.value()) == (1, 15)
+    dlg.range_combo.setCurrentIndex(2)
+    dlg.label_edit.setText("A")
+    dlg.accept()
+    assert dlg.annotation().start == dlg.annotation().end == 8.5
+    assert not dlg.findChild(QLabel, "annotationHint")

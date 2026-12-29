@@ -900,6 +900,7 @@ class MainWindow(QMainWindow):
             store=lambda: self.annotation_store,
             has_data=lambda: self.preview_workspace.has_data(),
             default_range=self._annotation_default_range,
+            time_canvas=lambda: self.preview_workspace.canvas,
             locate=lambda s, e: self._focus_time_range(s, e, highlight=True),
             highlight=self._highlight_event_span,
             set_ab_range=self._set_ab_range_from_event,
@@ -1072,6 +1073,7 @@ class MainWindow(QMainWindow):
             return str(keys[0]) if keys else None
 
         host = event_search_panel.EventSearchHost(
+            time_canvas=lambda: self.preview_workspace.canvas,
             session=self._active_plot_session,
             signals=lambda: list(_session_info().get("signals") or []),
             time_bounds=_bounds,
@@ -1230,7 +1232,7 @@ class MainWindow(QMainWindow):
         annotation = self.annotation_store.get(annotation_id)
         if annotation is None or self.quiet_dialogs:
             return
-        dlg = event_annotations.AnnotationEditDialog(self, annotation=annotation)
+        dlg = event_annotations.AnnotationEditDialog(self, annotation=annotation, canvas=self.preview_workspace.canvas)
         try:
             if dlg.exec() != QDialog.DialogCode.Accepted:
                 return
@@ -1270,7 +1272,7 @@ class MainWindow(QMainWindow):
         if self.quiet_dialogs:
             return
         start, end = self._annotation_default_range()
-        dlg = event_annotations.AnnotationEditDialog(self, start=start, end=end)
+        dlg = event_annotations.AnnotationEditDialog(self, start=start, end=end, canvas=ws.canvas)
         if dlg.exec() != QDialog.DialogCode.Accepted:
             return
         annotation = dlg.annotation()
@@ -1626,6 +1628,7 @@ class MainWindow(QMainWindow):
         )
 
         self._menu_panels = view_menu.addMenu("面板显示")
+        self._menu_panels.setProperty("multiSelect", True)
         self._menu_sidebar = command(
             self._menu_panels, "左侧数据源栏", self._toggle_preview_sidebar, ("Ctrl+B",)
         )
@@ -4786,7 +4789,9 @@ class MainWindow(QMainWindow):
     def _on_dbc_tree_expansion_changed(self, *_args) -> None:
         timer = getattr(self, "_dbc_expand_state_timer", None)
         if timer is not None:
-            timer.start(20)
+            # expandAll emits once per message. Arm one refresh per burst.
+            if not timer.isActive():
+                timer.start(20)
         else:
             self._update_dbc_expand_button()
 
@@ -8078,6 +8083,9 @@ class MainWindow(QMainWindow):
                 sig_label, NODE_SIGNAL, sig_match,
                 "\n".join(tip_lines),
                 channel=channel, message=name, signal=sig_name)
+            # Signal rows are terminal. Qt can skip descendant discovery
+            # and proxy mapping for each one during a bulk expansion.
+            sig_item.setFlags(sig_item.flags() | Qt.ItemFlag.ItemNeverHasChildren)
             sig_item.setData(unit, UNIT_ROLE)
             sig_item.setData(bool(enum_values), workspace_library.ENUM_ROLE)
             sig_item.setData("mdf" if channel == MDF_VIRTUAL_CHANNEL else "can", SOURCE_KIND_ROLE)
@@ -8360,8 +8368,15 @@ class MainWindow(QMainWindow):
                 mname = str(msg_item.data(MSG_ROLE) or "")
                 obs = counts_by_msg.get((ch_int, mname), 0)
                 if obs > 0 and int(msg_item.data(MSG_FRAMES_ROLE) or 0) <= 0:
-                    msg_item.setData(obs, MSG_FRAMES_ROLE)
-                    msg_item.setData(f"{obs:,}", RIGHT_FRAMES_ROLE)
+                    # Updating frame counts emits itemChanged for each role.
+                    # Keep the proxy notifications without replaying a checkbox edit.
+                    previous = self._checks_guard
+                    self._checks_guard = True
+                    try:
+                        msg_item.setData(obs, MSG_FRAMES_ROLE)
+                        msg_item.setData(f"{obs:,}", RIGHT_FRAMES_ROLE)
+                    finally:
+                        self._checks_guard = previous
                     updated = True
         for (ch_int, mname), obs in counts_by_msg.items():
             ch_info = self.channel_summary.get(str(ch_int))

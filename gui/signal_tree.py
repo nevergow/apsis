@@ -83,8 +83,10 @@ class SignalFilterProxy(QSortFilterProxyModel):
         self._filter_mode = DbcFilterMode.ALL
         self._source_filter = ""
         self._unit_filter = ""
+        self._filtering = False
 
     def _refilter(self) -> None:
+        self._filtering = self.has_active_filter()
         if hasattr(self, "beginFilterChange") and hasattr(self, "endFilterChange"):
             self.beginFilterChange()
             self.endFilterChange()
@@ -163,13 +165,15 @@ class SignalFilterProxy(QSortFilterProxyModel):
     def _matches_with_ancestors(self, index: QModelIndex) -> bool:
         if not self._query:
             return True
-        if self._matches_text(index):
-            return True
+        # Plain terms can span levels. Only anchored wildcards also
+        # require matching individual full labels before concatenation.
         parts = [str(index.data(TEXT_ROLE) or "")]
+        if self._query.has_wildcard and self._query.matches(parts[0]):
+            return True
         parent = index.parent()
         while parent.isValid():
             p_text = str(parent.data(TEXT_ROLE) or "")
-            if self._query.matches(p_text):
+            if self._query.has_wildcard and self._query.matches(p_text):
                 return True
             if p_text:
                 parts.append(p_text)
@@ -247,7 +251,7 @@ class SignalFilterProxy(QSortFilterProxyModel):
         return True
 
     def filterAcceptsRow(self, source_row: int, source_parent: QModelIndex) -> bool:  # noqa: N802
-        if not self.has_active_filter():
+        if not self._filtering:
             return True
         model = self.sourceModel()
         if model is None:
@@ -255,7 +259,8 @@ class SignalFilterProxy(QSortFilterProxyModel):
         index = model.index(source_row, 0, source_parent)
         if not index.isValid():
             return False
-        if not self._passes_node_filters(index):
+        scoped = self._source_filter or self._unit_filter or self._filter_mode is not DbcFilterMode.ALL
+        if scoped and not self._passes_node_filters(index):
             return False
         kind = index.data(NODE_ROLE)
         row_count = model.rowCount(index)

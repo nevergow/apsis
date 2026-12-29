@@ -1,14 +1,15 @@
 """Workspace actions, terminology and floating toolbar grip."""
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QSize, Qt, QTimer
-from PySide6.QtGui import QAction, QCursor, QKeySequence
+from PySide6.QtCore import QRectF, QEvent, QObject, QPoint, QRect, QSize, Qt, QTimer
+from PySide6.QtGui import QAction, QCursor, QKeySequence, QPainterPath, QRegion
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QAbstractSpinBox,
     QApplication,
     QComboBox,
     QHBoxLayout,
+    QLayout,
     QLineEdit,
     QMenu,
     QPlainTextEdit,
@@ -297,12 +298,17 @@ class ToolbarGrip(QToolButton):
         self.setStyleSheet("QToolButton#hudQuickBtn {font-size:18px; padding:0; border:none;}")
         self.setFixedSize(22, 26)
         self.setCursor(Qt.CursorShape.OpenHandCursor)
+        # A top-level layout would clamp a resize to yesterday's visible
+        # tools before the Resize handler can remove any of them.
+        self.bar.layout().setSizeConstraint(QLayout.SizeConstraint.SetNoConstraint)
         self.bar.layout().insertWidget(0, self)
         self.anchor: QPoint | None = None
         self.dragging = False
         self.bar.installEventFilter(self)
 
     def eventFilter(self, watched, event) -> bool:  # noqa: N802
+        if event.type() == QEvent.Type.Resize and self.bar.isWindow():
+            self.plot._fit_detached_toolbar(event.size().width())
         if event.type() == QEvent.Type.Close and self.bar.isWindow():
             event.ignore()
             self.dock()
@@ -312,7 +318,7 @@ class ToolbarGrip(QToolButton):
     def dock(self) -> None:
         if self.bar.isWindow():
             self.bar.setWindowFlags(Qt.WindowType.Widget)
-            self.bar.show()
+            self.bar.setVisible("hide:bar" not in self.plot.hud_visible_tools())
             self.bar.raise_()
             self.plot.bottom_dock_changed()
             if hasattr(self.plot, "_sync_prototype_padding"):
@@ -342,6 +348,7 @@ class ToolbarGrip(QToolButton):
                     | Qt.WindowType.FramelessWindowHint
                     | Qt.WindowType.WindowDoesNotAcceptFocus
                 )
+                self.plot._fit_detached_toolbar(self.bar.screen().availableGeometry().width() - 24)
                 self.bar.resize(self.bar.sizeHint())
                 self.bar.show()
                 if hasattr(self.plot, "_sync_prototype_padding"):
@@ -487,6 +494,10 @@ class WorkspaceCommands(WorkspaceMenus, QObject):
         )
         analysis_menu.addSeparator()
         analysis_menu.addAction(self.batch)
+        self.restore_hud = self._command("显示浮动工具栏", "Show floating toolbar",
+                                         lambda: ui.plot.set_hud_tool_visible("hide:bar", False))
+        view_menu.addAction(self.restore_hud)
+        view_menu.aboutToShow.connect(self._sync_toolbar_action)
 
         first = view_menu.actions()[0]
         self.menu_bar = self._command("显示菜单栏", "Show menu bar", ui.set_menu_visible, "F10")
@@ -541,6 +552,9 @@ class WorkspaceCommands(WorkspaceMenus, QObject):
         self.window.menuBar().actions()[1].setText(text("预设", "Presets"))
         self.retranslate()
         QApplication.instance().installEventFilter(self)
+
+    def _sync_toolbar_action(self):
+        self.restore_hud.setVisible("hide:bar" in self.ui.plot.hud_visible_tools())
 
     def populate_hud_more_menu(self, menu: QMenu) -> None:
         """Populate analysis tool entries inside the floating HUD's existing three-dot (⋮) menu."""
@@ -677,11 +691,26 @@ class WorkspaceCommands(WorkspaceMenus, QObject):
                     if et == QEvent.Type.KeyPress:
                         self.ui.set_clean(False)
                     return True
-        if et == QEvent.Type.Show and isinstance(obj, QMenu):
+        if isinstance(obj, QMenu) and et in (QEvent.Type.MouseButtonRelease, QEvent.Type.KeyPress):
+            action = obj.actionAt(event.position().toPoint()) if et == QEvent.Type.MouseButtonRelease else obj.activeAction()
+            toggle = (event.button() == Qt.MouseButton.LeftButton if et == QEvent.Type.MouseButtonRelease
+                      else event.key() in (Qt.Key.Key_Space, Qt.Key.Key_Return, Qt.Key.Key_Enter))
+            if (toggle and action and action.isEnabled() and action.isCheckable()
+                    and (action.property("keepOpen") or obj.property("multiSelect"))):
+                action.trigger()
+                return True
+        if et in (QEvent.Type.Show, QEvent.Type.Resize) and isinstance(obj, QMenu):
             owner = obj.parentWidget()
             while owner is not None and owner is not self.window:
                 owner = owner.parentWidget()
             if owner is None:
+                return False
+            # QSS rounds the border but the native popup can still paint
+            # opaque corners. Clip the actual popup after its final layout.
+            shape = QPainterPath()
+            shape.addRoundedRect(QRectF(obj.rect()), 7, 7)
+            obj.setMask(QRegion(shape.toFillPolygon().toPolygon()))
+            if et == QEvent.Type.Resize:
                 return False
             if obj.property("prototypeCheckStyle") != self.check_style:
                 obj.setProperty("prototypeCheckStyle", self.check_style)

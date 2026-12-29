@@ -67,6 +67,7 @@ try:
     import plot_lane_popup  # type: ignore
     import plot_resolution  # type: ignore
     import plot_transport  # type: ignore
+    import plot_toolbar
     import plot_viewport  # type: ignore
     import plot_session_range  # type: ignore
     import plot_signal_menu  # type: ignore
@@ -91,6 +92,7 @@ except ImportError:
     from gui import plot_lane_popup  # type: ignore
     from gui import plot_resolution  # type: ignore
     from gui import plot_transport  # type: ignore
+    from gui import plot_toolbar
     from gui import plot_viewport  # type: ignore
     from gui import plot_session_range  # type: ignore
     from gui import plot_signal_menu  # type: ignore
@@ -381,8 +383,8 @@ class PlotCanvas(QWidget):
     view_refreshed = Signal()
     #: 固定读数条：光标处的 ``t`` 与各轴数值（只读缓存，不取数）。
     readout_changed = Signal(str)
-    #: 结构化游标读数（供右侧 A/B 读数抽屉使用，只读缓存，不取数）。
-    cursor_data_changed = Signal(dict)
+    #: 只读游标快照。各面板共享同一 Python 对象，避免逐槽复制 QVariantMap。
+    cursor_data_changed = Signal(object)
     #: 视口范围变更信号：(full_t0, full_t1, view_t0, view_t1)（供 MinimapScrubber 同步）。
     viewport_changed = Signal(float, float, float, float)
     #: 车道/曲线左键点击选中信号（仅点击无拖动且非 A/B 模式时触发）。
@@ -411,10 +413,13 @@ class PlotCanvas(QWidget):
 
         self._session = None
         self._enum_query = EnumSampleQuery(self)
-        self._enum_query.changed.connect(self._enum_samples_ready)
-        self._point_readouts = EnumSampleQuery(self)
-        # Offscreen readouts refresh panels only; they cannot change painted lanes.
-        self._point_readouts.changed.connect(self._emit_readout)
+        self._enum_query.changed.connect(self._samples_ready)
+        self._point_readouts = EnumSampleQuery(self, immediate=True)
+        self._point_readouts.changed.connect(self._samples_ready)
+        self._position_frame = QTimer(self)
+        self._position_frame.setSingleShot(True)
+        self._position_frame.setTimerType(Qt.TimerType.PreciseTimer)
+        self._position_frame.timeout.connect(self.update)
         self._enum_buckets = plot_enum.AggregateEnumBuckets()
         self._info: dict = {}
         self._config: dict = {}
@@ -597,6 +602,7 @@ class PlotCanvas(QWidget):
             cleaned = None
         if cleaned != self._selected_key:
             self._selected_key = cleaned
+            self._emit_readout()
             self._backing_pixmap = None
             self.update()
 
@@ -747,6 +753,7 @@ class PlotCanvas(QWidget):
         self._layout_version += 1
         self._apply_settings_to_style(settings or {})
         self.restore_lane_heights(settings or {})
+        self._reset_point_readouts()
         self._update_min_height()
         self._request_view(self._actual_width(), force=True)
 
@@ -1182,7 +1189,6 @@ class PlotCanvas(QWidget):
         if not vis_active:
             self._cache = {}
             self._viewport_requested.clear()
-            self._reset_point_readouts()
             self._geometry.clear()
             self._backing_pixmap = None
             self._publish_readout()
@@ -1205,7 +1211,6 @@ class PlotCanvas(QWidget):
         self._last_fetch_width = width_px
         self._cache = restored
         self._viewport_requested = set(vis_active)
-        self._reset_point_readouts()
         self._data_version += 1
         self._geometry.clear()
         self._layout_version += 1
@@ -1249,7 +1254,6 @@ class PlotCanvas(QWidget):
         self._last_fetch_width = width_px
         self._cache = self._cache_from_view(result)
         self._viewport_requested = set(keys) if result else set()
-        self._reset_point_readouts()
         vp_sig = self._view_cache_sig(width_px)
         for k in keys:
             self._tab_cache_store[k] = (vp_sig, self._cache.get(k))
@@ -1306,8 +1310,7 @@ class PlotCanvas(QWidget):
             self._point_readouts.set_source(None)
             return
         self._point_readouts.set_source(plot_viewport.point_sampler(
-            self._session, self._display_range(), max(1, self._last_fetch_width),
-            {key: self.style(key).line_style for key in self._keys}, self._sample_at_time,
+            self._session, {key: self.style(key).line_style for key in self._keys}, self._sample_at_time,
         ))
 
     def full_window_caches(self) -> dict[str, SeriesCache]:
@@ -1619,7 +1622,7 @@ class PlotCanvas(QWidget):
             self._external_hover = True
             self._hover_t = self._hover_pos = None
             self._readout_t = float(value)
-            self._publish_readout()
+            self._publish_readout(moving=True)
 
     def reset_pointer_readout(self) -> None:
         self._external_hover = False
@@ -2248,6 +2251,7 @@ class PlotCanvas(QWidget):
                 self._outlier_filters[key] = saved
             if plot_enum.has_enum(self._signal_meta.get(key)):
                 self._enum_query.invalidate()
+            self._point_readouts.invalidate()
             self._invalidate_layout()
             self._request_view(self._actual_width(), force=True)
             return res
@@ -2385,6 +2389,7 @@ class PlotCanvas(QWidget):
         }
 
     def refresh_view(self) -> None:
+        self._reset_point_readouts()
         self._request_view(self._actual_width(), force=True)
 
     def _invalidate_layout(self) -> None:
@@ -4732,9 +4737,9 @@ class PlotCanvas(QWidget):
                 return plot_enum.real_reading(self._enum_query.value(key, t), meta)
             tolerance = (self._view[1] - self._view[0]) / max(1.0, self._time_rect().width()) * 0.51
             return self._enum_buckets.reading(key, t, meta, tolerance)
-        cache = self._cache.get(key)
-        value = (self._point_readouts.value(key, t) if cache is None else
-                 self._sample_at_time(cache, t, line_style=self.style(key).line_style))
+        if self._point_readouts.has_source:
+            return plot_enum.Reading(self._point_readouts.value(key, t))
+        value = self._sample_at_time(self._cache.get(key), t, line_style=self.style(key).line_style)
         return plot_enum.Reading(value)
 
     def _hover_reading(self, key: str) -> plot_enum.Reading:
@@ -4903,18 +4908,19 @@ class PlotCanvas(QWidget):
             "raw_min": float(self._raw_min),
             "cross_day": self._view_is_cross_day(),
             "rows": rows,
+            "selected_key": self._selected_key,
             "live_rows": live_rows,
         }
 
-    def _publish_readout(self) -> None:
+    def _publish_readout(self, *, moving: bool = False) -> None:
         if self._session is not None:
             readout_keys = self.readout_keys()
             keys = [key for key in readout_keys if self._is_enum(key)]
             point_keys = [key for key in readout_keys if key in self._active_keys
-                          and key not in self._cache and not self._is_enum(key)]
+                          and not self._is_enum(key)]
             self._point_readouts.request(
                 point_keys, (self._readout_t, self._cursor_c, self._cursor_a, self._cursor_b),
-                mode=(self._data_version, self._time_format),
+                mode=self._time_format,
                 offset=self._raw_min if self._time_format == "unix_s" else 0.0,
             )
             self._enum_query.request(
@@ -4924,6 +4930,10 @@ class PlotCanvas(QWidget):
                       frozenset(key for key in keys if not self._signal_meta[key].get("cached", True))),
                 offset=self._raw_min if self._time_format == "unix_s" else 0.0,
             )
+            # Coalesce transient movements only. Mode, visibility and capture
+            # changes must reach the export actions and the panels immediately.
+            if moving and not keys and self._point_readouts.pending:
+                return
         self._emit_readout()
 
     def reset_enum_tab(self) -> None:
@@ -4932,7 +4942,8 @@ class PlotCanvas(QWidget):
             self._hover_t = self._hover_pos = None
             self._emit_readout()
 
-    def _enum_samples_ready(self) -> None:
+    def _samples_ready(self) -> None:
+        self._position_frame.stop()
         self._emit_readout()
         self.update()
 
@@ -5256,7 +5267,7 @@ class PlotCanvas(QWidget):
                 if self._has_visible_enum():
                     self._hover_pos = position
                     self._hover_t = t_val
-                self._publish_readout()
+                self._publish_readout(moving=True)
                 self.update()
             event.accept()
             return
@@ -5310,12 +5321,18 @@ class PlotCanvas(QWidget):
                 self._view[1] - self._view[0])
             self._hover_pos = position
             self._readout_t = self._hover_t
-            self._publish_readout()
+            self._publish_readout(moving=True)
+            # Share a paint with fast point replies. Keep the original
+            # deadline on successive moves so a slow query cannot starve input.
+            if self._point_readouts.pending and not self._has_visible_enum():
+                if not self._position_frame.isActive():
+                    self._position_frame.start(3)
+                return
         else:
             self._hover_t = None
             self._hover_pos = None
             if self._has_visible_enum():
-                self._publish_readout()
+                self._publish_readout(moving=True)
         self.update()
 
     def mouseReleaseEvent(self, event) -> None:  # noqa: N802 - Qt 命名
@@ -5338,7 +5355,7 @@ class PlotCanvas(QWidget):
                 Qt.CursorShape.SplitHCursor if hit is not None
                 else Qt.CursorShape.ArrowCursor
             )
-            self._publish_readout()
+            self._publish_readout(moving=True)
             self.update()
             event.accept()
             return
@@ -7744,7 +7761,7 @@ class PreviewWorkspace(QWidget):
         if not self._readout_enabled and hasattr(self, "readout_popover") and self.readout_popover.isVisible():
             self.readout_popover.hide()
         if self.live_readouts.parentWidget() is getattr(self, "_main_col", None):
-            show_bar = not hasattr(self, "workspace_prototype") or self.live_readouts.is_expanded()
+            show_bar = not hasattr(self, "workspace_prototype") or self.live_readouts.is_expanded() or not self.live_readouts.isHidden()
             self.live_readouts.setVisible(self._readout_enabled and show_bar)
 
     # --------------------------------------------------- v1.0 悬浮控件与泳道联动 ----
@@ -7869,6 +7886,7 @@ class PreviewWorkspace(QWidget):
 
         if hasattr(self, "floating_hud") and not self.floating_hud.isWindow():
             hud_h = 34 if is_proto else 36
+            plot_toolbar.fit(self, w - 24)
             hud_w = min(w - 24, self.floating_hud.sizeHint().width())
             if has_qp and qp_w + 14 + 12 + hud_w + 12 <= w:
                 # 宽度足够容纳左右两枚胶囊时，优先居中；若左侧胶囊变宽（如出现隐藏计数）则轻微右让，避免隐藏左下快捷胶囊
@@ -8082,6 +8100,14 @@ class PreviewWorkspace(QWidget):
     def set_right_sidebar_pinned(self, pinned: bool, *, emit: bool = False) -> None:
         self.selected_panel.set_pinned(bool(pinned), emit=emit)
 
+    def configure_toolbar(self, tools):
+        self._hud_optional_tools = set(tools)
+        self._apply_hud_tool_visibility()
+        self._emit_settings()
+
+    def _fit_detached_toolbar(self, width):
+        plot_toolbar.fit(self, width)
+
     def hud_visible_tools(self) -> set[str]:
         return set(self._hud_optional_tools)
 
@@ -8100,30 +8126,16 @@ class PreviewWorkspace(QWidget):
         is_proto = hasattr(self, "workspace_prototype")
         if is_proto:
             opts.discard("legend_popover")
-        show_ur = "undo_redo" in opts
-        self.btn_undo.setVisible(show_ur)
-        self.btn_redo.setVisible(show_ur)
-        self.btn_ref_lines.setVisible("ref_lines" in opts)
-        self.btn_style.setVisible("view_popover" in opts)
-        self.btn_hud_legend_popout.setVisible("legend_popover" in opts and not is_proto)
-        self.btn_hud_copy_img.setVisible("screenshot" in opts)
-        show_eq = bool(
-            self.has_data()
-            and self._x_mode == "time"
-            and (self.canvas.has_custom_lane_heights() or "equal_lanes" in opts)
-        )
-        self.btn_equal_lanes.setVisible(show_eq)
-        has_tail = any(
-            not btn.isHidden()
-            for btn in (
-                self.btn_hud_legend_popout,
-                self.btn_hud_copy_img,
-                self.btn_style,
-                self.btn_maximize,
-                self.btn_hud_customize,
-            )
-        )
-        self._hud_sep_ext.setVisible(has_tail)
+        width = self.floating_hud.width() if self.floating_hud.isWindow() else self._stage_container.width() - 24
+        self._hud_fit_key = None
+        plot_toolbar.fit(self, width)
+        if "hide:bar" in opts:
+            self.floating_hud.hide()
+        elif is_proto:
+            self.floating_hud.setVisible(self.isVisible() and self.has_data()
+                                         and not self.workspace_prototype.clean)
+        else:
+            self.floating_hud.setVisible(not getattr(self, "_clean_presentation", False))
         self._position_floating_overlays()
 
     def _show_hud_customize_menu(self) -> None:
@@ -8135,20 +8147,13 @@ class PreviewWorkspace(QWidget):
             cust_host = menu.addMenu(i18n.tr("自定义底部工具栏图标"))
         else:
             cust_host = menu
-        defs = [
-            ("undo_redo", i18n.tr("撤销 / 重做缩放")),
-            ("ref_lines", i18n.tr("参考线快捷浮窗")),
-            ("view_popover", i18n.tr("坐标轴与视图浮窗")),
-            *([] if is_proto else [("legend_popover", i18n.tr("图例独立浮窗"))]),
-            ("equal_lanes", i18n.tr("恢复等高泳道")),
-            ("screenshot", i18n.tr("一键复制截图")),
-        ]
-        acts: dict = {}
-        for tid, lbl in defs:
-            act = cust_host.addAction(lbl)
+        for tid, label, default in plot_toolbar.choices(self):
+            act = cust_host.addAction(label)
             act.setCheckable(True)
-            act.setChecked(tid in self._hud_optional_tools)
-            acts[act] = tid
+            act.setChecked((tid in self._hud_optional_tools) != default)
+            act.setProperty("keepOpen", True)
+            act.toggled.connect(lambda on, tool=tid, invert=default:
+                                self.set_hud_tool_visible(tool, on != invert))
         cust_host.addSeparator()
         act_pop_legend = (
             None
@@ -8157,15 +8162,14 @@ class PreviewWorkspace(QWidget):
         )
         act_pop_axis = cust_host.addAction(ui_icons.icon("popout", size=13), i18n.tr("立即弹出坐标轴与视图浮窗"))
         cust_host.addSeparator()
+        cust_host.addAction(i18n.tr("隐藏工具栏")).triggered.connect(
+            lambda: self.set_hud_tool_visible("hide:bar", True))
         act_reset = cust_host.addAction(i18n.tr("恢复极简默认"))
         gpos = self.btn_hud_customize.mapToGlobal(QPoint(0, -menu.sizeHint().height()))
         chosen = menu.exec(gpos)
         if chosen is None:
             return
-        if chosen in acts:
-            tid = acts[chosen]
-            self.set_hud_tool_visible(tid, tid not in self._hud_optional_tools)
-        elif act_pop_legend is not None and chosen is act_pop_legend:
+        if act_pop_legend is not None and chosen is act_pop_legend:
             self.popout_legend_panel()
         elif chosen is act_pop_axis:
             self.popout_axis_panel()
@@ -8283,15 +8287,7 @@ class PreviewWorkspace(QWidget):
 
     def _sync_equal_lanes_button(self) -> None:
         if hasattr(self, "btn_equal_lanes"):
-            opts = getattr(self, "_hud_optional_tools", set())
-            show = bool(
-                self.has_data()
-                and self._x_mode == "time"
-                and (self.canvas.has_custom_lane_heights() or "equal_lanes" in opts)
-            )
-            if self.btn_equal_lanes.isVisible() != show:
-                self.btn_equal_lanes.setVisible(show)
-                self._position_floating_overlays()
+            self._position_floating_overlays()
 
     def _on_lane_color_requested(self, key: str) -> None:
         if not key:
@@ -8407,6 +8403,11 @@ class PreviewWorkspace(QWidget):
             self._qp_hidden_sep.setVisible(has_h)
         show_strip = bool(self.has_data() and keys and not hasattr(self, "workspace_prototype"))
         self.signal_chip_strip.setVisible(show_strip)
+        # The workbench owns the selected list. Building the hidden legacy
+        # strip here also triggers a layout pass for every added batch.
+        if hasattr(self, "workspace_prototype"):
+            self._position_floating_overlays()
+            return
         if not self.has_data() or not keys:
             # 清空全部后不能保留旧卡片：标签条内部仍有 _chip_frames/_items 状态
             self.signal_chip_strip.set_items([], selected_key=None)
@@ -9889,7 +9890,7 @@ class PreviewWorkspace(QWidget):
     def set_live_readouts_expanded(self, expanded: bool) -> None:
         if not self.has_data():
             return
-        self.live_readouts.setVisible(True)
+        self.live_readouts.setVisible(bool(expanded) or not hasattr(self, "workspace_prototype"))
         self.live_readouts.set_expanded(bool(expanded))
         self._position_floating_overlays()
 
@@ -11712,7 +11713,7 @@ class PreviewWorkspace(QWidget):
             result["decimals_overrides"] = dec_ov
         if self._computed_specs:
             result["computed_signals"] = [s.to_dict() for s in self._computed_specs.values()]
-        if getattr(self, "_hud_optional_tools", None):
+        if hasattr(self, "_hud_optional_tools"):
             result["hud_tools"] = sorted(self._hud_optional_tools)
         return result
 
