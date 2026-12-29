@@ -1,11 +1,16 @@
 # cargo-deny configuration for Fast BLF Converter
 # Run: cargo deny check licenses
 #
-# In cargo-deny v2, `allow` is a strict allowlist: any license not listed
-# below (including GPL-2.0, GPL-3.0, AGPL-3.0, LGPL-2.1, LGPL-3.0, MPL-2.0,
-# etc.) is automatically denied. Note that dual/multi-licensed crates such as
-# `r-efi` ("MIT OR Apache-2.0 OR LGPL-2.1-or-later") satisfy this policy via
-# their MIT / Apache-2.0 option.
+# Fast BLF Converter itself (workspace crate `fast_blf_core`, `publish = false`)
+# is licensed under GPL-3.0-only. All third-party Rust dependencies remain
+# strictly restricted to permissive licenses below so that dual / commercial
+# licensing stays clean.
+#
+# In cargo-deny v2, `allow` is a strict allowlist: any third-party license not
+# listed below (including GPL-2.0, GPL-3.0, AGPL-3.0, LGPL-2.1, LGPL-3.0,
+# MPL-2.0, etc.) is automatically denied. Note that dual/multi-licensed crates
+# such as `r-efi` ("MIT OR Apache-2.0 OR LGPL-2.1-or-later") satisfy this
+# policy via their MIT / Apache-2.0 option.
 
 [graph]
 all-features = false
@@ -29,3 +34,8 @@ allow = [
     "CC0-1.0",
     "MIT-0",
 ]
+
+[licenses.private]
+# Exempt unpublished workspace crates (`fast_blf_core`, GPL-3.0-only) from the
+# permissive third-party allowlist above.
+ignore = true

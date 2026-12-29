@@ -132,7 +132,7 @@ def render_rust_section(crates: list[dict]) -> str:
         "",
         "- 全部运行时与构建期 Rust 依赖均采用宽松开源许可（`MIT`、`Apache-2.0`、`Apache-2.0 WITH LLVM-exception`、`BSD-2-Clause`、`BSD-3-Clause`、`Zlib`、`Unicode-3.0`、`ISC`、`BSL-1.0`、`Unlicense`、`0BSD`、`CC0-1.0`、`MIT-0`）。",
         "- 注：`r-efi` 为三选一许可 `MIT OR Apache-2.0 OR LGPL-2.1-or-later`，本项目按 `MIT` / `Apache-2.0` 选用。",
-        "- 对应许可全文保存在本仓库与发行目录的 `LICENSES/` 目录下（项目自身 MIT 许可位于根目录 `LICENSE`）。",
+        "- 对应许可全文保存在本仓库与发行目录的 `LICENSES/` 目录下（项目自身 GPL-3.0-only 许可位于根目录 `LICENSE`）。",
         "",
         "| Crate | Version | License | Repository |",
         "| --- | --- | --- | --- |",

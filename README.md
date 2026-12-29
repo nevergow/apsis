@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/nevergow/fast-blf-converter/releases/latest"><img src="https://img.shields.io/github/v/release/nevergow/fast-blf-converter?style=flat-square" alt="Latest release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-brightgreen.svg?style=flat-square" alt="MIT Licensed"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-blue.svg?style=flat-square" alt="GPL-3.0-only Licensed"></a>
   <a href="https://github.com/nevergow/fast-blf-converter/actions/workflows/ci.yml"><img src="https://github.com/nevergow/fast-blf-converter/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 </p>
 
@@ -357,6 +357,6 @@ CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs each `tests/tes
 
 ## License and third-party notices
 
-Fast BLF Converter is licensed under the [MIT License](LICENSE). Desktop distributions and source builds bundle third-party open-source components including PySide6 / shiboken6 / Qt (`LGPL-3.0-only`, dynamically linked; GPLv3-only `QtVirtualKeyboard` excluded), Apache ECharts (`Apache-2.0`), CPython (`PSF-2.0`), and permissive Rust crates. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [`LICENSES/`](LICENSES/) for full license texts and attribution.
+Fast BLF Converter is licensed under the [GNU General Public License v3.0 (`GPL-3.0-only`)](LICENSE). For closed-source integration or commercial licensing, please contact the author. Desktop distributions and source builds bundle third-party open-source components including PySide6 / shiboken6 / Qt (`LGPL-3.0-only`, dynamically linked; GPLv3-only `QtVirtualKeyboard` excluded), Apache ECharts (`Apache-2.0`), CPython (`PSF-2.0`), and permissive Rust crates. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [`LICENSES/`](LICENSES/) for full license texts and attribution.
 
 [Rust / Python API Reference](docs/INTERFACE.md) · [AI & MCP Guide](docs/AI_MCP_GUIDE.md) · [Third-Party Notices](THIRD_PARTY_NOTICES.md)
