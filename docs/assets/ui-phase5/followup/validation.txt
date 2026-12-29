@@ -1,0 +1,474 @@
+## verify-toolbar.log
+logs=./tmp/ui-phase1/sol-p5-toolbar/run-oc25xi0y
+core-release: existing .venv PASS rc=0
+build-debug: wheels=1 PASS rc=0
+install-debug: PASS rc=0
+core-debug: isolated wheel PASS rc=0
+rust [cargo dev/test]: 228/228 default_ignored=4/4 skips=0 PASS rc=0
+rust-ignored [release]: 4/4 ignored_remaining=0 normal_filtered=228 skips=0 PASS rc=0
+  ./tests/test_workspace_phase2_workbench.py:606: DeprecationWarning: Function: 'QDragEnterEvent.QDragEnterEvent(const QPoint &pos, QFlags<Qt.DropAction> actions, const QMimeData *data, QFlags<Qt.MouseButton> buttons, QFlags<Qt.KeyboardModifier> modifiers)' is marked as deprecated, please check the documentation for more information.
+    enter_ev = QDragEnterEvent(r_temp.center(), Qt.DropAction.MoveAction, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_plot_lane_heights.py::test_gui_lane_separator_drag_persists_across_resize_and_cursor_and_resets
+FAILED tests/test_u5_live_readouts.py::test_live_readout_all_columns_resizable_and_persisted
+2 failed, 387 passed, 11 warnings in 226.49s (0:03:46)
+pytest [release]: 387/389 skipped=0 FAIL rc=1
+acceptance [release]: 56/56 skipped=0 PASS rc=0
+selftest [release]: 1/1 skipped=0 PASS rc=0
+selftest-deep [release]: 1/1 skipped=0 PASS rc=0
+selftest-config [release]: 1/1 skipped=0 PASS rc=0
+selftest-fill [release]: 1/1 skipped=0 PASS rc=0
+selftest-parse [release]: 1/1 skipped=0 PASS rc=0
+selftest-progress [debug]: 1/1 skipped=0 PASS rc=0
+selftest-progress-monotonic [release]: 1/1 skipped=0 PASS rc=0
+selftest-plot [release]: 1/1 skipped=0 PASS rc=0
+selftest-plot-perf [release]: 1/1 skipped=0 PASS rc=0
+Git guard: porcelain + worktree/HEAD diffs unchanged PASS rc=0
+
+
+## toolbar-final-focused.log
+..................................................                       [100%]
+50 passed in 28.65s
+
+
+## verify-toolbar2.log
+logs=./tmp/ui-phase1/sol-p5-toolbar2/run-urrgxdlg
+core-release: existing .venv PASS rc=0
+build-debug: wheels=1 PASS rc=0
+install-debug: PASS rc=0
+core-debug: isolated wheel PASS rc=0
+rust [cargo dev/test]: 228/228 default_ignored=4/4 skips=0 PASS rc=0
+rust-ignored [release]: 4/4 ignored_remaining=0 normal_filtered=228 skips=0 PASS rc=0
+pytest [release]: 389/389 skipped=0 PASS rc=0
+acceptance [release]: 56/56 skipped=0 PASS rc=0
+selftest [release]: 1/1 skipped=0 PASS rc=0
+selftest-deep [release]: 1/1 skipped=0 PASS rc=0
+selftest-config [release]: 1/1 skipped=0 PASS rc=0
+selftest-fill [release]: 1/1 skipped=0 PASS rc=0
+selftest-parse [release]: 1/1 skipped=0 PASS rc=0
+selftest-progress [debug]: 1/1 skipped=0 PASS rc=0
+selftest-progress-monotonic [release]: 1/1 skipped=0 PASS rc=0
+selftest-plot [release]: 1/1 skipped=0 PASS rc=0
+selftest-plot-perf [release]: 1/1 skipped=0 PASS rc=0
+Git guard: porcelain + worktree/HEAD diffs unchanged PASS rc=0
+
+
+## pack-toolbar2.log
+64 WARNING: Assuming this is not an Anaconda environment or an additional venv/pipenv/... environment manager is being used on top, because the conda-meta folder ./.venv/conda-meta does not exist.
+34 WARNING: Assuming this is not an Anaconda environment or an additional venv/pipenv/... environment manager is being used on top, because the conda-meta folder ./.venv/conda-meta does not exist.
+504 INFO: Building Analysis because Analysis-00.toc is non existent
+30 WARNING: Assuming this is not an Anaconda environment or an additional venv/pipenv/... environment manager is being used on top, because the conda-meta folder ./.venv/conda-meta does not exist.
+30 WARNING: Assuming this is not an Anaconda environment or an additional venv/pipenv/... environment manager is being used on top, because the conda-meta folder ./.venv/conda-meta does not exist.
+29 WARNING: Assuming this is not an Anaconda environment or an additional venv/pipenv/... environment manager is being used on top, because the conda-meta folder ./.venv/conda-meta does not exist.
+27 WARNING: Assuming this is not an Anaconda environment or an additional venv/pipenv/... environment manager is being used on top, because the conda-meta folder ./.venv/conda-meta does not exist.
+10351 INFO: Warnings written to ./tmp/p5fix/toolbar2-work/FastBLFConverter/warn-FastBLFConverter.txt
+10516 INFO: Building PYZ because PYZ-00.toc is non existent
+10516 INFO: Building PYZ (ZlibArchive) ./tmp/p5fix/toolbar2-work/FastBLFConverter/PYZ-00.pyz
+10989 INFO: Building PYZ (ZlibArchive) ./tmp/p5fix/toolbar2-work/FastBLFConverter/PYZ-00.pyz completed successfully.
+39 WARNING: Assuming this is not an Anaconda environment or an additional venv/pipenv/... environment manager is being used on top, because the conda-meta folder ./.venv/conda-meta does not exist.
+11383 INFO: Building Analysis because Analysis-01.toc is non existent
+29 WARNING: Assuming this is not an Anaconda environment or an additional venv/pipenv/... environment manager is being used on top, because the conda-meta folder ./.venv/conda-meta does not exist.
+28 WARNING: Assuming this is not an Anaconda environment or an additional venv/pipenv/... environment manager is being used on top, because the conda-meta folder ./.venv/conda-meta does not exist.
+28 WARNING: Assuming this is not an Anaconda environment or an additional venv/pipenv/... environment manager is being used on top, because the conda-meta folder ./.venv/conda-meta does not exist.
+28 WARNING: Assuming this is not an Anaconda environment or an additional venv/pipenv/... environment manager is being used on top, because the conda-meta folder ./.venv/conda-meta does not exist.
+14623 INFO: Warnings written to ./tmp/p5fix/toolbar2-work/FastBLFConverter/warn-FastBLFConverter.txt
+14680 INFO: Building PYZ because PYZ-01.toc is non existent
+14680 INFO: Building PYZ (ZlibArchive) ./tmp/p5fix/toolbar2-work/FastBLFConverter/PYZ-01.pyz
+14866 INFO: Building PYZ (ZlibArchive) ./tmp/p5fix/toolbar2-work/FastBLFConverter/PYZ-01.pyz completed successfully.
+14868 INFO: Building PKG because PKG-00.toc is non existent
+14868 INFO: Building PKG (CArchive) FastBLFConverter.pkg
+15104 INFO: Building PKG (CArchive) FastBLFConverter.pkg completed successfully.
+15104 INFO: Building EXE because EXE-00.toc is non existent
+15104 INFO: Building EXE from EXE-00.toc
+15208 INFO: Building EXE from EXE-00.toc completed successfully.
+15210 INFO: Building PKG because PKG-01.toc is non existent
+15210 INFO: Building PKG (CArchive) fast-blf-cli.pkg
+15219 INFO: Building PKG (CArchive) fast-blf-cli.pkg completed successfully.
+15220 INFO: Building EXE because EXE-01.toc is non existent
+15220 INFO: Building EXE from EXE-01.toc
+15305 INFO: Building EXE from EXE-01.toc completed successfully.
+15308 INFO: Building COLLECT because COLLECT-00.toc is non existent
+15308 INFO: Building COLLECT COLLECT-00.toc
+20806 INFO: Building COLLECT COLLECT-00.toc completed successfully.
+20810 INFO: Building BUNDLE because BUNDLE-00.toc is non existent
+20810 INFO: Building BUNDLE BUNDLE-00.toc
+23748 INFO: Building BUNDLE BUNDLE-00.toc completed successfully.
+23764 INFO: Build complete! The results are available in: ./tmp/p5fix/toolbar2-dist
+
+## toolbar2-portable.log
+qt.qpa.fonts: Populating font family aliases took 34 ms. Replace uses of missing font family "JetBrains Mono" with one that exists to avoid this cost.
+SELFTEST_OK version=2.0.7 kernel=yes
+
+
+## toolbar2-bundle.log
+qt.qpa.fonts: Populating font family aliases took 34 ms. Replace uses of missing font family "JetBrains Mono" with one that exists to avoid this cost.
+SELFTEST_OK version=2.0.7 kernel=yes
+
+
+## nextship-ui.log
+qt.qpa.fonts: Populating font family aliases took 116 ms. Replace uses of missing font family "JetBrains Mono" with one that exists to avoid this cost.
+screen cocoa PySide6.QtCore.QRect(0, 30, 2560, 960) 1.0 PySide6.QtCore.QSize(1920, 900) PySide6.QtCore.QSize(850, 465)
+01-empty {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 0, 'width': 316, 'sidebar': [31, 31], 'current': 814, 'canvas': [0.0, 0.0, 0.0, 0.0], 'mode': 'lanes', 'buttons': 18, 'fields': 1, 'lane_count': 0, 'widget_pct': 0.0, 'lanes_pct': 0.0, 'ink_pct': 0.0}
+['信号', 'viewTabAddBtn', 'viewTabLinkBtn', '开始预览', '导出 ▾', '纯净模式', 'topIconBtn', '打开工程', '数据源与信号管理', '导入外部数据', '信号', 'panelActionBtn', 'panelActionBtn', 'panelActionBtn', '详细读数', 'pinDrawerBtn', '⇅', 'topIconBtn']
+2026-12-29 23:16:50.027 python[23966:47035464] error messaging the mach port for IMKCFRunLoopWakeUpReliable
+03-signals {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 316, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1599.0, 786.0], 'mode': 'lanes', 'buttons': 26, 'fields': 1, 'lane_count': 3, 'widget_pct': 72.73, 'lanes_pct': 63.69, 'ink_pct': 55.96}
+readout 1599 1599
+compact Voltage   A -1.510   B -4.540   Δ -3.030   V True
+compact {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 316, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1599.0, 756.0], 'mode': 'lanes', 'buttons': 29, 'fields': 1, 'lane_count': 3, 'widget_pct': 69.96, 'lanes_pct': 61.03, 'ink_pct': 53.3}
+sidebar False True 1920
+signal-float {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 0, 'sidebar': [299, 262], 'current': 392, 'canvas': [0.0, 0.0, 1920.0, 786.0], 'mode': 'lanes', 'buttons': 20, 'fields': 0, 'lane_count': 3, 'widget_pct': 87.33, 'lanes_pct': 77.01, 'ink_pct': 67.67}
+absolute 2 ['2026-12-29 08:00:10.500', '2026-12-29 08:00:31.500']
+settings 4 4 PySide6.QtCore.QSize(1150, 590) PySide6.QtCore.QSize(732, 411)
+new group {'电压对比': ['ch1/Message_180/Voltage', 'ch1/Message_180/AuxVoltage'], '双电流': ['ch1/Message_180/Current', 'ch1/Message_180/AuxCurrent']}
+cursor A 08:00:10.500  B 08:00:31.500  Δt +21s A: 2026-12-29 08:00:10.500000
+B: 2026-12-29 08:00:31.500000
+Δt: +21.0000 s  (0.05 Hz)
+clocks {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 316, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1599.0, 786.0], 'mode': 'lanes', 'buttons': 26, 'fields': 1, 'lane_count': 2, 'widget_pct': 72.73, 'lanes_pct': 63.78, 'ink_pct': 58.63}
+min 0 PySide6.QtCore.QSize(596, 30)
+fit 550 541 ['车道', '同单位', '叠加', '单轴']
+fit 390 364 ['车道']
+fit 280 269 []
+fit 180 141 []
+fit 900 596 ['车道', '同单位', '叠加', '单轴']
+mask False False
+multi {'screenshot', 'equal_lanes'}
+UI_OK
+
+
+## nextship-table.log
+qt.qpa.fonts: Populating font family aliases took 108 ms. Replace uses of missing font family "JetBrains Mono" with one that exists to avoid this cost.
+screen cocoa PySide6.QtCore.QRect(0, 30, 2560, 960) 1.0 PySide6.QtCore.QSize(1920, 900) PySide6.QtCore.QSize(850, 465)
+01-empty {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 0, 'width': 316, 'sidebar': [31, 31], 'current': 814, 'canvas': [0.0, 0.0, 0.0, 0.0], 'mode': 'lanes', 'buttons': 18, 'fields': 1, 'lane_count': 0, 'widget_pct': 0.0, 'lanes_pct': 0.0, 'ink_pct': 0.0}
+['信号', 'viewTabAddBtn', 'viewTabLinkBtn', '开始预览', '导出 ▾', '纯净模式', 'topIconBtn', '打开工程', '数据源与信号管理', '导入外部数据', '信号', 'panelActionBtn', 'panelActionBtn', 'panelActionBtn', '详细读数', 'pinDrawerBtn', '⇅', 'topIconBtn']
+2026-12-29 23:22:40.104 python[29007:47054886] error messaging the mach port for IMKCFRunLoopWakeUpReliable
+03-signals {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 316, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1599.0, 786.0], 'mode': 'lanes', 'buttons': 26, 'fields': 1, 'lane_count': 3, 'widget_pct': 72.73, 'lanes_pct': 63.69, 'ink_pct': 55.96}
+events 566
+width LiveReadoutPanel 1920 1589 1589
+width EventSearchPanel 1920 1589 1589
+width LiveReadoutPanel 1366 1035 1035
+width EventSearchPanel 1366 1035 1035
+width LiveReadoutPanel 1920 1589 1589
+width EventSearchPanel 1920 1589 1589
+both-tables {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 316, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1599.0, 400.0], 'mode': 'lanes', 'buttons': 40, 'fields': 2, 'lane_count': 3, 'widget_pct': 37.01, 'lanes_pct': 29.4, 'ink_pct': 21.67}
+both tables pass
+
+
+## nextship-accuracy.log
+qt.qpa.fonts: Populating font family aliases took 113 ms. Replace uses of missing font family "JetBrains Mono" with one that exists to avoid this cost.
+screen cocoa PySide6.QtCore.QRect(0, 30, 2560, 960) 1.0 PySide6.QtCore.QSize(1920, 900) PySide6.QtCore.QSize(850, 465)
+01-empty {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 0, 'width': 316, 'sidebar': [31, 31], 'current': 814, 'canvas': [0.0, 0.0, 0.0, 0.0], 'mode': 'lanes', 'buttons': 18, 'fields': 1, 'lane_count': 0, 'widget_pct': 0.0, 'lanes_pct': 0.0, 'ink_pct': 0.0}
+['信号', 'viewTabAddBtn', 'viewTabLinkBtn', '开始预览', '导出 ▾', '纯净模式', 'topIconBtn', '打开工程', '数据源与信号管理', '导入外部数据', '信号', 'panelActionBtn', 'panelActionBtn', 'panelActionBtn', '详细读数', 'pinDrawerBtn', '⇅', 'topIconBtn']
+2026-12-29 23:16:20.746 python[23621:47034152] error messaging the mach port for IMKCFRunLoopWakeUpReliable
+03-signals {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 316, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1599.0, 786.0], 'mode': 'lanes', 'buttons': 26, 'fields': 1, 'lane_count': 3, 'widget_pct': 72.73, 'lanes_pct': 63.69, 'ink_pct': 55.96}
+max {'client': [2560, 932], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': True, 'selected': 4, 'width': 316, 'sidebar': [299, 262], 'current': 846, 'canvas': [0.0, 0.0, 2239.0, 818.0], 'mode': 'lanes', 'buttons': 26, 'fields': 1, 'lane_count': 3, 'widget_pct': 76.76, 'lanes_pct': 68.28, 'ink_pct': 60.35}
+w316-42 {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 316, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1599.0, 786.0], 'mode': 'lanes', 'buttons': 26, 'fields': 1, 'lane_count': 3, 'widget_pct': 72.73, 'lanes_pct': 63.69, 'ink_pct': 55.96}
+pending after wait w316-42 side False False
+w316-42 side {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': -1.51, 'val_b': -4.54, 'delta': -3.0300000000000002, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[-1.51], [-4.54]] [-1.51, -4.54]
+pending after wait w316-42 wide False False
+w316-42-detail {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 316, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1599.0, 625.0], 'mode': 'lanes', 'buttons': 31, 'fields': 1, 'lane_count': 3, 'widget_pct': 57.83, 'lanes_pct': 49.39, 'ink_pct': 41.66}
+w316-42 wide {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': -1.51, 'val_b': -4.54, 'delta': -3.0300000000000002, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[-1.51], [-4.54]] [-1.51, -4.54]
+pending after wait w316-42 float False False
+w316-42 float {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': -1.51, 'val_b': -4.54, 'delta': -3.0300000000000002, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[-1.51], [-4.54]] [-1.51, -4.54]
+w316-10 {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 316, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1599.0, 786.0], 'mode': 'lanes', 'buttons': 26, 'fields': 1, 'lane_count': 3, 'widget_pct': 72.73, 'lanes_pct': 63.69, 'ink_pct': 55.96}
+pending after wait w316-10 side False False
+w316-10 side {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': 33.5, 'val_b': -35.51, 'delta': -69.00999999999999, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[33.5], [-35.51]] [33.5, -35.51]
+pending after wait w316-10 wide False False
+w316-10-detail {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 316, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1599.0, 625.0], 'mode': 'lanes', 'buttons': 31, 'fields': 1, 'lane_count': 3, 'widget_pct': 57.83, 'lanes_pct': 49.39, 'ink_pct': 41.66}
+w316-10 wide {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': 33.5, 'val_b': -35.51, 'delta': -69.00999999999999, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[33.5], [-35.51]] [33.5, -35.51]
+pending after wait w316-10 float False False
+w316-10 float {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': 33.5, 'val_b': -35.51, 'delta': -69.00999999999999, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[33.5], [-35.51]] [33.5, -35.51]
+w252-42 {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 252, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1663.0, 786.0], 'mode': 'lanes', 'buttons': 26, 'fields': 1, 'lane_count': 3, 'widget_pct': 75.64, 'lanes_pct': 66.35, 'ink_pct': 58.3}
+pending after wait w252-42 side False False
+w252-42 side {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': -1.51, 'val_b': -4.54, 'delta': -3.0300000000000002, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[-1.51], [-4.54]] [-1.51, -4.54]
+pending after wait w252-42 wide False False
+w252-42-detail {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 252, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1663.0, 625.0], 'mode': 'lanes', 'buttons': 31, 'fields': 1, 'lane_count': 3, 'widget_pct': 60.15, 'lanes_pct': 51.45, 'ink_pct': 43.4}
+w252-42 wide {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': -1.51, 'val_b': -4.54, 'delta': -3.0300000000000002, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[-1.51], [-4.54]] [-1.51, -4.54]
+pending after wait w252-42 float False False
+w252-42 float {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': -1.51, 'val_b': -4.54, 'delta': -3.0300000000000002, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[-1.51], [-4.54]] [-1.51, -4.54]
+w252-10 {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 252, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1663.0, 786.0], 'mode': 'lanes', 'buttons': 26, 'fields': 1, 'lane_count': 3, 'widget_pct': 75.64, 'lanes_pct': 66.35, 'ink_pct': 58.3}
+pending after wait w252-10 side False False
+w252-10 side {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': 33.5, 'val_b': -35.51, 'delta': -69.00999999999999, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[33.5], [-35.51]] [33.5, -35.51]
+pending after wait w252-10 wide False False
+w252-10-detail {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 252, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1663.0, 625.0], 'mode': 'lanes', 'buttons': 31, 'fields': 1, 'lane_count': 3, 'widget_pct': 60.15, 'lanes_pct': 51.45, 'ink_pct': 43.4}
+w252-10 wide {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': 33.5, 'val_b': -35.51, 'delta': -69.00999999999999, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[33.5], [-35.51]] [33.5, -35.51]
+pending after wait w252-10 float False False
+w252-10 float {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': 33.5, 'val_b': -35.51, 'delta': -69.00999999999999, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[33.5], [-35.51]] [33.5, -35.51]
+[fast_blf_core] 警告：未重采样：宽表会因周期不同产生空值
+A/B before copy (5.5, 8.5) {'1': {'Message_180': ['Voltage', 'Current', 'AuxVoltage', 'AuxCurrent']}} {'ch1/Message_180/AuxCurrent', 'ch1/Message_180/Current', 'ch1/Message_180/Voltage', 'ch1/Message_180/AuxVoltage'}
+A/B copied (5.5, 8.5) {'1': {'Message_180': ['Voltage', 'Current', 'AuxVoltage', 'AuxCurrent']}}
+computed [ComputedSignalSpec(key='calc/1798557405132_493f30', name='DoubleVoltage', unit='V', expr='A * 2', vars={'A': 'ch1/Message_180/Voltage', 'B': 'ch1/Message_180/AuxVoltage'}, align_mode='union', trigger_key='', fixed_hz=100.0)] ['ch1/Message_180/Voltage', 'ch1/Message_180/AuxVoltage', 'ch1/Message_180/Current', 'ch1/Message_180/AuxCurrent', 'calc/1798557405132_493f30']
+formula check {'key': 'calc/1798557405132_493f30', 'name': 'DoubleVoltage', 'unit': 'V', 'decimals': None, 'color': '#B58428', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': 67.0, 'val_b': -71.02, 'delta': -138.01999999999998, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None}
+[fast_blf_core] 警告：未重采样：宽表会因周期不同产生空值
+exported 301 {'timestamp': '5.5', 'Voltage': '33.5', 'Current': '3.6630000000000003', 'AuxVoltage': '39.76', 'AuxCurrent': '4.289'} {'timestamp': '8.5', 'Voltage': '-35.51', 'Current': '-3.238', 'AuxVoltage': '-29.25', 'AuxCurrent': '-2.612'}
+verified 1050 3150 2101
+verified 550 850 301
+
+
+## nextprevalid-hundred.log
+qt.qpa.fonts: Populating font family aliases took 113 ms. Replace uses of missing font family "JetBrains Mono" with one that exists to avoid this cost.
+2026-12-29 19:17:02.940 python[23950:46471515] error messaging the mach port for IMKCFRunLoopWakeUpReliable
+pre source ./tmp/p5fix/ui-pre/gui/plot_view.py
+screen cocoa PySide6.QtCore.QRect(0, 30, 2560, 960) 1.0 PySide6.QtCore.QSize(1920, 900) PySide6.QtCore.QSize(850, 465)
+active 100 100 set() {'open': 1, 'add': 3}
+left drag/readout/hover [6.1, 26.22] [13.95, 15.46] [0.59, 7.74] {'open': 1, 'add': 3}
+wide drag/readout/hover [5.35, 9.76] [13.55, 14.83] [0.62, 9.65] {'open': 1, 'add': 3}
+float drag/readout/hover [6.08, 8.26] [14.41, 15.42] [0.63, 8.35] {'open': 1, 'add': 3}
+Visible 252 {'complete': 17, 'row': 40, 'height': 698}
+Visible 316 {'complete': 17, 'row': 40, 'height': 698}
+Visible 520 {'complete': 24, 'row': 28, 'height': 698}
+
+
+## nextprevalid-settle-pin.log
+qt.qpa.fonts: Populating font family aliases took 107 ms. Replace uses of missing font family "JetBrains Mono" with one that exists to avoid this cost.
+2026-12-29 19:17:10.574 python[24102:46472117] error messaging the mach port for IMKCFRunLoopWakeUpReliable
+pre source ./tmp/p5fix/ui-pre/gui/plot_view.py
+canvas source ./tmp/p5fix/ui-pre/gui/plot_view.py
+screen cocoa PySide6.QtCore.QRect(0, 30, 2560, 960) 1.0 PySide6.QtCore.QSize(1920, 900) PySide6.QtCore.QSize(850, 465)
+active 100 100 set() {'open': 1, 'add': 3}
+left drag/readout/hover [20.74, 31.85] [35.34, 37.06] [16.2, 16.88] {'open': 1, 'add': 3}
+wide drag/readout/hover [22.55, 25.77] [40.47, 46.03] [16.2, 16.57] {'open': 1, 'add': 3}
+float drag/readout/hover [24.47, 27.33] [43.01, 45.27] [17.81, 18.52] {'open': 1, 'add': 3}
+Visible 252 {'complete': 17, 'row': 40, 'height': 698}
+Visible 316 {'complete': 17, 'row': 40, 'height': 698}
+Visible 520 {'complete': 24, 'row': 28, 'height': 698}
+
+
+## nextship-hundred.log
+qt.qpa.fonts: Populating font family aliases took 124 ms. Replace uses of missing font family "JetBrains Mono" with one that exists to avoid this cost.
+screen cocoa PySide6.QtCore.QRect(0, 30, 2560, 960) 1.0 PySide6.QtCore.QSize(1920, 900) PySide6.QtCore.QSize(850, 465)
+2026-12-29 23:16:02.859 python[23396:47032959] error messaging the mach port for IMKCFRunLoopWakeUpReliable
+active 100 100 set() {'open': 1, 'add': 3}
+left drag/readout/hover [6.28, 24.23] [13.94, 15.85] [6.7, 9.59] {'open': 1, 'add': 3}
+wide drag/readout/hover [5.42, 10.05] [13.77, 16.04] [5.94, 8.35] {'open': 1, 'add': 3}
+float drag/readout/hover [6.38, 15.2] [14.78, 17.65] [6.98, 8.17] {'open': 1, 'add': 3}
+Visible 252 {'complete': 17, 'row': 40, 'height': 698}
+Visible 316 {'complete': 17, 'row': 40, 'height': 698}
+Visible 520 {'complete': 24, 'row': 28, 'height': 698}
+
+
+## nextship-settle-pin.log
+qt.qpa.fonts: Populating font family aliases took 121 ms. Replace uses of missing font family "JetBrains Mono" with one that exists to avoid this cost.
+canvas source ./gui/plot_view.py
+screen cocoa PySide6.QtCore.QRect(0, 30, 2560, 960) 1.0 PySide6.QtCore.QSize(1920, 900) PySide6.QtCore.QSize(850, 465)
+2026-12-29 23:16:10.853 python[23479:47033550] error messaging the mach port for IMKCFRunLoopWakeUpReliable
+active 100 100 set() {'open': 1, 'add': 3}
+left drag/readout/hover [21.39, 31.76] [36.16, 37.97] [16.36, 16.76] {'open': 1, 'add': 3}
+wide drag/readout/hover [23.11, 27.3] [39.66, 42.16] [16.77, 26.71] {'open': 1, 'add': 3}
+float drag/readout/hover [25.62, 28.81] [44.58, 46.59] [17.83, 19.99] {'open': 1, 'add': 3}
+Visible 252 {'complete': 17, 'row': 40, 'height': 698}
+Visible 316 {'complete': 17, 'row': 40, 'height': 698}
+Visible 520 {'complete': 24, 'row': 28, 'height': 698}
+
+
+## nextpre-catalog1.log
+qt.qpa.fonts: Populating font family aliases took 116 ms. Replace uses of missing font family "JetBrains Mono" with one that exists to avoid this cost.
+2026-12-29 18:35:52.711 python[88670:46365217] error messaging the mach port for IMKCFRunLoopWakeUpReliable
+screen cocoa PySide6.QtCore.QRect(0, 30, 2560, 960) 1.0 PySide6.QtCore.QSize(1920, 900) PySide6.QtCore.QSize(850, 465)
+opening large catalog
+library 10000
+search + debounce/expand/scroll [391.15, 393.83] [86.31, 104.96] [1.79, 3.12]
+
+
+## nextpre-catalog2.log
+qt.qpa.fonts: Populating font family aliases took 109 ms. Replace uses of missing font family "JetBrains Mono" with one that exists to avoid this cost.
+2026-12-29 18:36:00.441 python[88724:46365870] error messaging the mach port for IMKCFRunLoopWakeUpReliable
+screen cocoa PySide6.QtCore.QRect(0, 30, 2560, 960) 1.0 PySide6.QtCore.QSize(1920, 900) PySide6.QtCore.QSize(850, 465)
+opening large catalog
+library 10000
+search + debounce/expand/scroll [400.34, 405.41] [83.82, 91.73] [1.8, 3.2]
+
+
+## nextpre-catalog3.log
+qt.qpa.fonts: Populating font family aliases took 111 ms. Replace uses of missing font family "JetBrains Mono" with one that exists to avoid this cost.
+2026-12-29 18:36:08.116 python[88901:46366410] error messaging the mach port for IMKCFRunLoopWakeUpReliable
+screen cocoa PySide6.QtCore.QRect(0, 30, 2560, 960) 1.0 PySide6.QtCore.QSize(1920, 900) PySide6.QtCore.QSize(850, 465)
+opening large catalog
+library 10000
+search + debounce/expand/scroll [389.41, 402.98] [87.08, 106.61] [1.79, 3.17]
+
+
+## nextpostfinal-catalog1.log
+qt.qpa.fonts: Populating font family aliases took 103 ms. Replace uses of missing font family "JetBrains Mono" with one that exists to avoid this cost.
+2026-12-29 19:14:45.912 python[21947:46464123] error messaging the mach port for IMKCFRunLoopWakeUpReliable
+screen cocoa PySide6.QtCore.QRect(0, 30, 2560, 960) 1.0 PySide6.QtCore.QSize(1920, 900) PySide6.QtCore.QSize(850, 465)
+opening large catalog
+library 10000
+search + debounce/expand/scroll [281.88, 284.24] [15.88, 37.06] [1.68, 2.75]
+
+
+## nextpostfinal-catalog2.log
+qt.qpa.fonts: Populating font family aliases took 107 ms. Replace uses of missing font family "JetBrains Mono" with one that exists to avoid this cost.
+2026-12-29 19:14:52.666 python[22111:46464850] error messaging the mach port for IMKCFRunLoopWakeUpReliable
+screen cocoa PySide6.QtCore.QRect(0, 30, 2560, 960) 1.0 PySide6.QtCore.QSize(1920, 900) PySide6.QtCore.QSize(850, 465)
+opening large catalog
+library 10000
+search + debounce/expand/scroll [284.26, 287.44] [16.51, 17.45] [1.65, 2.75]
+
+
+## nextpostfinal-catalog3.log
+qt.qpa.fonts: Populating font family aliases took 113 ms. Replace uses of missing font family "JetBrains Mono" with one that exists to avoid this cost.
+2026-12-29 19:14:59.369 python[22180:46465215] error messaging the mach port for IMKCFRunLoopWakeUpReliable
+screen cocoa PySide6.QtCore.QRect(0, 30, 2560, 960) 1.0 PySide6.QtCore.QSize(1920, 900) PySide6.QtCore.QSize(850, 465)
+opening large catalog
+library 10000
+search + debounce/expand/scroll [272.53, 283.89] [16.11, 17.06] [1.69, 2.75]
+
+
+## profile-catalog.log
+qt.qpa.fonts: Populating font family aliases took 108 ms. Replace uses of missing font family "JetBrains Mono" with one that exists to avoid this cost.
+2026-12-29 18:58:49.062 python[8759:46426374] error messaging the mach port for IMKCFRunLoopWakeUpReliable
+screen cocoa PySide6.QtCore.QRect(0, 30, 2560, 960) 1.0 PySide6.QtCore.QSize(1920, 900) PySide6.QtCore.QSize(850, 465)
+opening large catalog
+library 10000
+         89882 function calls (88630 primitive calls) in 0.078 seconds
+
+   Ordered by: cumulative time
+   List reduced from 110 to 14 due to restriction <14>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.000    0.000    0.078    0.078 expand_prof.py:14(timed)
+        1    0.000    0.000    0.056    0.056 expand_prof.py:50(<lambda>)
+        1    0.045    0.045    0.052    0.052 {method 'expandAll' of 'PySide6.QtWidgets.QTreeView' objects}
+        1    0.001    0.001    0.022    0.022 {built-in method processEvents}
+        1    0.000    0.000    0.022    0.022 main.py:4778(_update_dbc_expand_button)
+        1    0.000    0.000    0.022    0.022 sidebar_tree_toggle.py:48(proxy_tree_all_expanded)
+   1253/1    0.009    0.000    0.022    0.022 sidebar_tree_toggle.py:55(_walk)
+    11252    0.004    0.000    0.007    0.000 main.py:4789(_on_dbc_tree_expansion_changed)
+    12507    0.005    0.000    0.005    0.000 {method 'rowCount' of 'PySide6.QtCore.QSortFilterProxyModel' objects}
+    11252    0.004    0.000    0.004    0.000 {method 'index' of 'PySide6.QtCore.QSortFilterProxyModel' objects}
+        1    0.001    0.001    0.003    0.003 {method 'repaint' of 'PySide6.QtWidgets.QWidget' objects}
+     1252    0.001    0.000    0.002    0.000 signal_tree.py:325(isExpanded)
+       15    0.000    0.000    0.002    0.000 check_delegate.py:129(paint)
+    11252    0.001    0.000    0.001    0.000 {method 'isActive' of 'PySide6.QtCore.QTimer' objects}
+
+
+search + debounce/expand/scroll [311.55, 319.37] [71.53, 77.97] [1.97, 3.67]
+
+
+## nexteval.log
+.......................F..F...........................F........          [100%]
+=================================== FAILURES ===================================
+______________ test_annotation_edit_dialog_accept_and_validation _______________
+tests/test_event_search_annotations.py:116: in test_annotation_edit_dialog_accept_and_validation
+    assert edited.label_edit.text() == "欠压"
+E   AssertionError: assert '结束时间' == '欠压'
+E     - 欠压
+E     + 结束时间
+________________ test_event_search_state_change_adds_annotation ________________
+tests/test_event_search_annotations.py:269: in test_event_search_state_change_adds_annotation
+    assert panel.annotate_selected() is True
+gui/event_search_panel.py:658: in annotate_selected
+    dialog = AnnotationEditDialog(
+E   TypeError: test_event_search_state_change_adds_annotation.<locals>._FakeEdit.__init__() got an unexpected keyword argument 'canvas'
+____________ test_item2_and_item3_popout_redock_pin_and_minimal_hud ____________
+tests/test_ui_polish_10items.py:129: in test_item2_and_item3_popout_redock_pin_and_minimal_hud
+    assert ws.floating_hud.isVisible()
+E   assert False
+E    +  where False = <built-in method isVisible of PySide6.QtWidgets.QFrame object at 0x12f708ec0>()
+E    +    where <built-in method isVisible of PySide6.QtWidgets.QFrame object at 0x12f708ec0> = <PySide6.QtWidgets.QFrame(0x11ff52730, name="floatingHudBar") at 0x12f708ec0>.isVisible
+E    +      where <PySide6.QtWidgets.QFrame(0x11ff52730, name="floatingHudBar") at 0x12f708ec0> = <gui.plot_view.PreviewWorkspace(0x1296e7d20, name="previewWorkspace") at 0x12934d5c0>.floating_hud
+----------------------------- Captured stderr call -----------------------------
+This plugin does not support propagateSizeHints()
+This plugin does not support raise()
+This plugin does not support raise()
+This plugin does not support raise()
+This plugin does not support raise()
+=============================== warnings summary ===============================
+tests/test_workspace_prototype.py: 8 warnings
+tests/test_workspace_phase3_navigation_aux.py: 3 warnings
+  ./gui/workspace_controls.py:683: DeprecationWarning: Function: 'QMouseEvent.pos() const' is marked as deprecated, please check the documentation for more information.
+    action = obj.actionAt(event.pos()) if et == QEvent.Type.MouseButtonRelease else obj.activeAction()
+
+tests/test_workspace_phase2_workbench.py::test_multi_channel_source_anomalies_and_drop_target_hints
+  ./tests/test_workspace_phase2_workbench.py:204: DeprecationWarning: Function: 'QDragEnterEvent.QDragEnterEvent(const QPoint &pos, QFlags<Qt.DropAction> actions, const QMimeData *data, QFlags<Qt.MouseButton> buttons, QFlags<Qt.KeyboardModifier> modifiers)' is marked as deprecated, please check the documentation for more information.
+    enter = QDragEnterEvent(QPoint(5, 5), Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier)
+
+tests/test_workspace_phase2_workbench.py::test_cross_lane_drag_group_move_incompatibility_and_cancel
+  ./tests/test_workspace_phase2_workbench.py:606: DeprecationWarning: Function: 'QDragEnterEvent.QDragEnterEvent(const QPoint &pos, QFlags<Qt.DropAction> actions, const QMimeData *data, QFlags<Qt.MouseButton> buttons, QFlags<Qt.KeyboardModifier> modifiers)' is marked as deprecated, please check the documentation for more information.
+    enter_ev = QDragEnterEvent(r_temp.center(), Qt.DropAction.MoveAction, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_event_search_annotations.py::test_annotation_edit_dialog_accept_and_validation
+FAILED tests/test_event_search_annotations.py::test_event_search_state_change_adds_annotation
+FAILED tests/test_ui_polish_10items.py::test_item2_and_item3_popout_redock_pin_and_minimal_hud
+3 failed, 60 passed, 13 warnings in 34.91s
+
+
+## nextverify.log
+...............................................................          [100%]
+=============================== warnings summary ===============================
+tests/test_workspace_phase2_workbench.py::test_multi_channel_source_anomalies_and_drop_target_hints
+  ./tests/test_workspace_phase2_workbench.py:204: DeprecationWarning: Function: 'QDragEnterEvent.QDragEnterEvent(const QPoint &pos, QFlags<Qt.DropAction> actions, const QMimeData *data, QFlags<Qt.MouseButton> buttons, QFlags<Qt.KeyboardModifier> modifiers)' is marked as deprecated, please check the documentation for more information.
+    enter = QDragEnterEvent(QPoint(5, 5), Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier)
+
+tests/test_workspace_phase2_workbench.py::test_cross_lane_drag_group_move_incompatibility_and_cancel
+  ./tests/test_workspace_phase2_workbench.py:606: DeprecationWarning: Function: 'QDragEnterEvent.QDragEnterEvent(const QPoint &pos, QFlags<Qt.DropAction> actions, const QMimeData *data, QFlags<Qt.MouseButton> buttons, QFlags<Qt.KeyboardModifier> modifiers)' is marked as deprecated, please check the documentation for more information.
+    enter_ev = QDragEnterEvent(r_temp.center(), Qt.DropAction.MoveAction, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+63 passed, 2 warnings in 34.34s
+
+
+## newcases.log
+...                                                                      [100%]
+3 passed, 25 deselected in 2.49s
+
+
+## checked-ui.log
+qt.qpa.fonts: Populating font family aliases took 115 ms. Replace uses of missing font family "JetBrains Mono" with one that exists to avoid this cost.
+screen cocoa PySide6.QtCore.QRect(0, 30, 2560, 960) 1.0 PySide6.QtCore.QSize(1920, 900) PySide6.QtCore.QSize(850, 465)
+01-empty {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 0, 'width': 316, 'sidebar': [31, 31], 'current': 814, 'canvas': [0.0, 0.0, 0.0, 0.0], 'mode': 'lanes', 'buttons': 18, 'fields': 1, 'lane_count': 0, 'widget_pct': 0.0, 'lanes_pct': 0.0, 'ink_pct': 0.0}
+2026-12-29 18:58:55.487 python[8822:46426822] error messaging the mach port for IMKCFRunLoopWakeUpReliable
+['信号', 'viewTabAddBtn', 'viewTabLinkBtn', '开始预览', '导出 ▾', '纯净模式', 'topIconBtn', '打开工程', '数据源与信号管理', '导入外部数据', '信号', 'panelActionBtn', 'panelActionBtn', 'panelActionBtn', '详细读数', 'pinDrawerBtn', '⇅', 'topIconBtn']
+03-signals {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 316, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1599.0, 786.0], 'mode': 'lanes', 'buttons': 26, 'fields': 1, 'lane_count': 3, 'widget_pct': 72.73, 'lanes_pct': 63.69, 'ink_pct': 55.96}
+readout 1599 1599
+compact Voltage   A -1.510   B -4.540   Δ -3.030   V True
+compact {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 316, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1599.0, 756.0], 'mode': 'lanes', 'buttons': 29, 'fields': 1, 'lane_count': 3, 'widget_pct': 69.96, 'lanes_pct': 61.03, 'ink_pct': 53.3}
+sidebar False True 1920
+signal-float {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 0, 'sidebar': [299, 262], 'current': 392, 'canvas': [0.0, 0.0, 1920.0, 786.0], 'mode': 'lanes', 'buttons': 20, 'fields': 0, 'lane_count': 3, 'widget_pct': 87.33, 'lanes_pct': 77.01, 'ink_pct': 67.67}
+absolute 2 ['2026-12-29 08:00:10.500', '2026-12-29 08:00:31.500']
+settings 4 4 PySide6.QtCore.QSize(1150, 590) PySide6.QtCore.QSize(732, 591)
+cursor A 08:00:10.500  B 08:00:31.500  Δt +21s A: 2026-12-29 08:00:10.500000
+B: 2026-12-29 08:00:31.500000
+Δt: +21.0000 s  (0.05 Hz)
+clocks {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 316, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1599.0, 786.0], 'mode': 'lanes', 'buttons': 26, 'fields': 1, 'lane_count': 3, 'widget_pct': 72.73, 'lanes_pct': 63.69, 'ink_pct': 55.96}
+min 0 PySide6.QtCore.QSize(596, 30)
+fit 550 541 ['车道', '同单位', '叠加', '单轴']
+Traceback (most recent call last):
+  File "./tmp/p5fix/native_next.py", line 126, in <module>
+    assert hud.sizeHint().width() <= width, (width,hud.width(),hud.sizeHint())
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: (390, 541, PySide6.QtCore.QSize(486, 30))
+
+
+## checked-full.log
+qt.qpa.fonts: Populating font family aliases took 109 ms. Replace uses of missing font family "JetBrains Mono" with one that exists to avoid this cost.
+screen cocoa PySide6.QtCore.QRect(0, 30, 2560, 960) 1.0 PySide6.QtCore.QSize(1920, 900) PySide6.QtCore.QSize(850, 465)
+01-empty {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 0, 'width': 316, 'sidebar': [31, 31], 'current': 814, 'canvas': [0.0, 0.0, 0.0, 0.0], 'mode': 'lanes', 'buttons': 18, 'fields': 1, 'lane_count': 0, 'widget_pct': 0.0, 'lanes_pct': 0.0, 'ink_pct': 0.0}
+2026-12-29 19:11:51.530 python[19417:46456662] error messaging the mach port for IMKCFRunLoopWakeUpReliable
+['信号', 'viewTabAddBtn', 'viewTabLinkBtn', '开始预览', '导出 ▾', '纯净模式', 'topIconBtn', '打开工程', '数据源与信号管理', '导入外部数据', '信号', 'panelActionBtn', 'panelActionBtn', 'panelActionBtn', '详细读数', 'pinDrawerBtn', '⇅', 'topIconBtn']
+03-signals {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 316, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1599.0, 786.0], 'mode': 'lanes', 'buttons': 26, 'fields': 1, 'lane_count': 3, 'widget_pct': 72.73, 'lanes_pct': 63.69, 'ink_pct': 55.96}
+readout 1599 1599
+compact Voltage   A -1.510   B -4.540   Δ -3.030   V True
+compact {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 316, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1599.0, 756.0], 'mode': 'lanes', 'buttons': 29, 'fields': 1, 'lane_count': 3, 'widget_pct': 69.96, 'lanes_pct': 61.03, 'ink_pct': 53.3}
+sidebar False True 1920
+signal-float {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 0, 'sidebar': [299, 262], 'current': 392, 'canvas': [0.0, 0.0, 1920.0, 786.0], 'mode': 'lanes', 'buttons': 20, 'fields': 0, 'lane_count': 3, 'widget_pct': 87.33, 'lanes_pct': 77.01, 'ink_pct': 67.67}
+absolute 2 ['2026-12-29 08:00:10.500', '2026-12-29 08:00:31.500']
+settings 4 4 PySide6.QtCore.QSize(1150, 590) PySide6.QtCore.QSize(732, 411)
+new group {'电压对比': ['ch1/Message_180/Voltage', 'ch1/Message_180/AuxVoltage'], '双电流': ['ch1/Message_180/Current', 'ch1/Message_180/AuxCurrent']}
+cursor A 08:00:10.500  B 08:00:31.500  Δt +21s A: 2026-12-29 08:00:10.500000
+B: 2026-12-29 08:00:31.500000
+Δt: +21.0000 s  (0.05 Hz)
+clocks {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 316, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1599.0, 786.0], 'mode': 'lanes', 'buttons': 26, 'fields': 1, 'lane_count': 2, 'widget_pct': 72.73, 'lanes_pct': 63.78, 'ink_pct': 58.63}
+min 0 PySide6.QtCore.QSize(596, 30)
+fit 550 541 ['车道', '同单位', '叠加', '单轴']
+fit 390 364 ['车道']
+fit 280 269 []
+fit 180 141 []
+fit 900 596 ['车道', '同单位', '叠加', '单轴']
+mask False False
+multi {'equal_lanes', 'screenshot'}
+UI_OK

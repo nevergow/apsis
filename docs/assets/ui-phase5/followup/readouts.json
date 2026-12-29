@@ -1,0 +1,4078 @@
+{
+ "before": [
+  {
+   "width": 316,
+   "view": [
+    0.0,
+    42.0
+   ],
+   "t": [
+    10.5,
+    31.5
+   ],
+   "panel": "side",
+   "canvas": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": -1.51,
+    "val_b": -4.54,
+    "delta": -3.0300000000000002,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "side": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": -1.51,
+    "val_b": -4.54,
+    "delta": -3.0300000000000002,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "model": null,
+   "raw": [
+    [
+     -1.51
+    ],
+    [
+     -4.54
+    ]
+   ],
+   "expected": [
+    -1.51,
+    -4.54
+   ],
+   "expected_delta": -3.0300000000000002,
+   "text": "Δt(A→B) = +21.0000 s (0.05 Hz)   ΔVoltage = -3   ΔAuxVoltage = -3   ΔCurrent = -0.3   ΔAuxCurrent = -0.3"
+  },
+  {
+   "width": 316,
+   "view": [
+    0.0,
+    42.0
+   ],
+   "t": [
+    10.5,
+    31.5
+   ],
+   "panel": "wide",
+   "canvas": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": -1.51,
+    "val_b": -4.54,
+    "delta": -3.0300000000000002,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "side": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": -1.51,
+    "val_b": -4.54,
+    "delta": -3.0300000000000002,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "model": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": -1.51,
+    "val_b": -4.54,
+    "delta": -3.0300000000000002,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "raw": [
+    [
+     -1.51
+    ],
+    [
+     -4.54
+    ]
+   ],
+   "expected": [
+    -1.51,
+    -4.54
+   ],
+   "expected_delta": -3.0300000000000002,
+   "text": "Δt(A→B) = +21.0000 s (0.05 Hz)   ΔVoltage = -3   ΔAuxVoltage = -3   ΔCurrent = -0.3   ΔAuxCurrent = -0.3"
+  },
+  {
+   "width": 316,
+   "view": [
+    0.0,
+    42.0
+   ],
+   "t": [
+    10.5,
+    31.5
+   ],
+   "panel": "float",
+   "canvas": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": -1.51,
+    "val_b": -4.54,
+    "delta": -3.0300000000000002,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "side": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": -1.51,
+    "val_b": -4.54,
+    "delta": -3.0300000000000002,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "model": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": -1.51,
+    "val_b": -4.54,
+    "delta": -3.0300000000000002,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "raw": [
+    [
+     -1.51
+    ],
+    [
+     -4.54
+    ]
+   ],
+   "expected": [
+    -1.51,
+    -4.54
+   ],
+   "expected_delta": -3.0300000000000002,
+   "text": "Δt(A→B) = +21.0000 s (0.05 Hz)   ΔVoltage = -3   ΔAuxVoltage = -3   ΔCurrent = -0.3   ΔAuxCurrent = -0.3"
+  },
+  {
+   "width": 316,
+   "view": [
+    4.0,
+    10.0
+   ],
+   "t": [
+    5.5,
+    8.5
+   ],
+   "panel": "side",
+   "canvas": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": 33.5,
+    "val_b": -35.51,
+    "delta": -69.00999999999999,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "side": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": 33.5,
+    "val_b": -35.51,
+    "delta": -69.00999999999999,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "model": null,
+   "raw": [
+    [
+     33.5
+    ],
+    [
+     -35.51
+    ]
+   ],
+   "expected": [
+    33.5,
+    -35.51
+   ],
+   "expected_delta": -69.00999999999999,
+   "text": "Δt(A→B) = +3.0000 s (0.33 Hz)   ΔVoltage = -69   ΔAuxVoltage = -69   ΔCurrent = -6.9   ΔAuxCurrent = -6.9"
+  },
+  {
+   "width": 316,
+   "view": [
+    4.0,
+    10.0
+   ],
+   "t": [
+    5.5,
+    8.5
+   ],
+   "panel": "wide",
+   "canvas": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": 33.5,
+    "val_b": -35.51,
+    "delta": -69.00999999999999,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "side": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": 33.5,
+    "val_b": -35.51,
+    "delta": -69.00999999999999,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "model": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": 33.5,
+    "val_b": -35.51,
+    "delta": -69.00999999999999,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "raw": [
+    [
+     33.5
+    ],
+    [
+     -35.51
+    ]
+   ],
+   "expected": [
+    33.5,
+    -35.51
+   ],
+   "expected_delta": -69.00999999999999,
+   "text": "Δt(A→B) = +3.0000 s (0.33 Hz)   ΔVoltage = -69   ΔAuxVoltage = -69   ΔCurrent = -6.9   ΔAuxCurrent = -6.9"
+  },
+  {
+   "width": 316,
+   "view": [
+    4.0,
+    10.0
+   ],
+   "t": [
+    5.5,
+    8.5
+   ],
+   "panel": "float",
+   "canvas": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": 33.5,
+    "val_b": -35.51,
+    "delta": -69.00999999999999,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "side": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": 33.5,
+    "val_b": -35.51,
+    "delta": -69.00999999999999,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "model": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": 33.5,
+    "val_b": -35.51,
+    "delta": -69.00999999999999,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "raw": [
+    [
+     33.5
+    ],
+    [
+     -35.51
+    ]
+   ],
+   "expected": [
+    33.5,
+    -35.51
+   ],
+   "expected_delta": -69.00999999999999,
+   "text": "Δt(A→B) = +3.0000 s (0.33 Hz)   ΔVoltage = -69   ΔAuxVoltage = -69   ΔCurrent = -6.9   ΔAuxCurrent = -6.9"
+  },
+  {
+   "width": 252,
+   "view": [
+    0.0,
+    42.0
+   ],
+   "t": [
+    10.5,
+    31.5
+   ],
+   "panel": "side",
+   "canvas": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": -1.51,
+    "val_b": -4.54,
+    "delta": -3.0300000000000002,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "side": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": -1.51,
+    "val_b": -4.54,
+    "delta": -3.0300000000000002,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "model": null,
+   "raw": [
+    [
+     -1.51
+    ],
+    [
+     -4.54
+    ]
+   ],
+   "expected": [
+    -1.51,
+    -4.54
+   ],
+   "expected_delta": -3.0300000000000002,
+   "text": "Δt(A→B) = +21.0000 s (0.05 Hz)   ΔVoltage = -3   ΔAuxVoltage = -3   ΔCurrent = -0.3   ΔAuxCurrent = -0.3"
+  },
+  {
+   "width": 252,
+   "view": [
+    0.0,
+    42.0
+   ],
+   "t": [
+    10.5,
+    31.5
+   ],
+   "panel": "wide",
+   "canvas": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": -1.51,
+    "val_b": -4.54,
+    "delta": -3.0300000000000002,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "side": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": -1.51,
+    "val_b": -4.54,
+    "delta": -3.0300000000000002,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "model": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": -1.51,
+    "val_b": -4.54,
+    "delta": -3.0300000000000002,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "raw": [
+    [
+     -1.51
+    ],
+    [
+     -4.54
+    ]
+   ],
+   "expected": [
+    -1.51,
+    -4.54
+   ],
+   "expected_delta": -3.0300000000000002,
+   "text": "Δt(A→B) = +21.0000 s (0.05 Hz)   ΔVoltage = -3   ΔAuxVoltage = -3   ΔCurrent = -0.3   ΔAuxCurrent = -0.3"
+  },
+  {
+   "width": 252,
+   "view": [
+    0.0,
+    42.0
+   ],
+   "t": [
+    10.5,
+    31.5
+   ],
+   "panel": "float",
+   "canvas": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": -1.51,
+    "val_b": -4.54,
+    "delta": -3.0300000000000002,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "side": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": -1.51,
+    "val_b": -4.54,
+    "delta": -3.0300000000000002,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "model": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": -1.51,
+    "val_b": -4.54,
+    "delta": -3.0300000000000002,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "raw": [
+    [
+     -1.51
+    ],
+    [
+     -4.54
+    ]
+   ],
+   "expected": [
+    -1.51,
+    -4.54
+   ],
+   "expected_delta": -3.0300000000000002,
+   "text": "Δt(A→B) = +21.0000 s (0.05 Hz)   ΔVoltage = -3   ΔAuxVoltage = -3   ΔCurrent = -0.3   ΔAuxCurrent = -0.3"
+  },
+  {
+   "width": 252,
+   "view": [
+    4.0,
+    10.0
+   ],
+   "t": [
+    5.5,
+    8.5
+   ],
+   "panel": "side",
+   "canvas": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": 33.5,
+    "val_b": -35.51,
+    "delta": -69.00999999999999,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "side": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": 33.5,
+    "val_b": -35.51,
+    "delta": -69.00999999999999,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "model": null,
+   "raw": [
+    [
+     33.5
+    ],
+    [
+     -35.51
+    ]
+   ],
+   "expected": [
+    33.5,
+    -35.51
+   ],
+   "expected_delta": -69.00999999999999,
+   "text": "Δt(A→B) = +3.0000 s (0.33 Hz)   ΔVoltage = -69   ΔAuxVoltage = -69   ΔCurrent = -6.9   ΔAuxCurrent = -6.9"
+  },
+  {
+   "width": 252,
+   "view": [
+    4.0,
+    10.0
+   ],
+   "t": [
+    5.5,
+    8.5
+   ],
+   "panel": "wide",
+   "canvas": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": 33.5,
+    "val_b": -35.51,
+    "delta": -69.00999999999999,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "side": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": 33.5,
+    "val_b": -35.51,
+    "delta": -69.00999999999999,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "model": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": 33.5,
+    "val_b": -35.51,
+    "delta": -69.00999999999999,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "raw": [
+    [
+     33.5
+    ],
+    [
+     -35.51
+    ]
+   ],
+   "expected": [
+    33.5,
+    -35.51
+   ],
+   "expected_delta": -69.00999999999999,
+   "text": "Δt(A→B) = +3.0000 s (0.33 Hz)   ΔVoltage = -69   ΔAuxVoltage = -69   ΔCurrent = -6.9   ΔAuxCurrent = -6.9"
+  },
+  {
+   "width": 252,
+   "view": [
+    4.0,
+    10.0
+   ],
+   "t": [
+    5.5,
+    8.5
+   ],
+   "panel": "float",
+   "canvas": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": 33.5,
+    "val_b": -35.51,
+    "delta": -69.00999999999999,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "side": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": 33.5,
+    "val_b": -35.51,
+    "delta": -69.00999999999999,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "model": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": 33.5,
+    "val_b": -35.51,
+    "delta": -69.00999999999999,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "raw": [
+    [
+     33.5
+    ],
+    [
+     -35.51
+    ]
+   ],
+   "expected": [
+    33.5,
+    -35.51
+   ],
+   "expected_delta": -69.00999999999999,
+   "text": "Δt(A→B) = +3.0000 s (0.33 Hz)   ΔVoltage = -69   ΔAuxVoltage = -69   ΔCurrent = -6.9   ΔAuxCurrent = -6.9"
+  }
+ ],
+ "after": [
+  {
+   "width": 316,
+   "view": [
+    0.0,
+    42.0
+   ],
+   "t": [
+    10.5,
+    31.5
+   ],
+   "panel": "side",
+   "canvas": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": -1.51,
+    "val_b": -4.54,
+    "delta": -3.0300000000000002,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "side": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": -1.51,
+    "val_b": -4.54,
+    "delta": -3.0300000000000002,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "model": null,
+   "raw": [
+    [
+     -1.51
+    ],
+    [
+     -4.54
+    ]
+   ],
+   "expected": [
+    -1.51,
+    -4.54
+   ],
+   "expected_delta": -3.0300000000000002,
+   "text": "Δt(A→B) = +21.0000 s (0.05 Hz)   ΔVoltage = -3   ΔAuxVoltage = -3   ΔCurrent = -0.3   ΔAuxCurrent = -0.3"
+  },
+  {
+   "width": 316,
+   "view": [
+    0.0,
+    42.0
+   ],
+   "t": [
+    10.5,
+    31.5
+   ],
+   "panel": "wide",
+   "canvas": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": -1.51,
+    "val_b": -4.54,
+    "delta": -3.0300000000000002,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "side": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": -1.51,
+    "val_b": -4.54,
+    "delta": -3.0300000000000002,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "model": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": -1.51,
+    "val_b": -4.54,
+    "delta": -3.0300000000000002,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "raw": [
+    [
+     -1.51
+    ],
+    [
+     -4.54
+    ]
+   ],
+   "expected": [
+    -1.51,
+    -4.54
+   ],
+   "expected_delta": -3.0300000000000002,
+   "text": "Δt(A→B) = +21.0000 s (0.05 Hz)   ΔVoltage = -3   ΔAuxVoltage = -3   ΔCurrent = -0.3   ΔAuxCurrent = -0.3"
+  },
+  {
+   "width": 316,
+   "view": [
+    0.0,
+    42.0
+   ],
+   "t": [
+    10.5,
+    31.5
+   ],
+   "panel": "float",
+   "canvas": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": -1.51,
+    "val_b": -4.54,
+    "delta": -3.0300000000000002,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "side": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": -1.51,
+    "val_b": -4.54,
+    "delta": -3.0300000000000002,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "model": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": -1.51,
+    "val_b": -4.54,
+    "delta": -3.0300000000000002,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "raw": [
+    [
+     -1.51
+    ],
+    [
+     -4.54
+    ]
+   ],
+   "expected": [
+    -1.51,
+    -4.54
+   ],
+   "expected_delta": -3.0300000000000002,
+   "text": "Δt(A→B) = +21.0000 s (0.05 Hz)   ΔVoltage = -3   ΔAuxVoltage = -3   ΔCurrent = -0.3   ΔAuxCurrent = -0.3"
+  },
+  {
+   "width": 316,
+   "view": [
+    4.0,
+    10.0
+   ],
+   "t": [
+    5.5,
+    8.5
+   ],
+   "panel": "side",
+   "canvas": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": 33.5,
+    "val_b": -35.51,
+    "delta": -69.00999999999999,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "side": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": 33.5,
+    "val_b": -35.51,
+    "delta": -69.00999999999999,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "model": null,
+   "raw": [
+    [
+     33.5
+    ],
+    [
+     -35.51
+    ]
+   ],
+   "expected": [
+    33.5,
+    -35.51
+   ],
+   "expected_delta": -69.00999999999999,
+   "text": "Δt(A→B) = +3.0000 s (0.33 Hz)   ΔVoltage = -69   ΔAuxVoltage = -69   ΔCurrent = -6.9   ΔAuxCurrent = -6.9"
+  },
+  {
+   "width": 316,
+   "view": [
+    4.0,
+    10.0
+   ],
+   "t": [
+    5.5,
+    8.5
+   ],
+   "panel": "wide",
+   "canvas": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": 33.5,
+    "val_b": -35.51,
+    "delta": -69.00999999999999,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "side": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": 33.5,
+    "val_b": -35.51,
+    "delta": -69.00999999999999,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "model": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": 33.5,
+    "val_b": -35.51,
+    "delta": -69.00999999999999,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "raw": [
+    [
+     33.5
+    ],
+    [
+     -35.51
+    ]
+   ],
+   "expected": [
+    33.5,
+    -35.51
+   ],
+   "expected_delta": -69.00999999999999,
+   "text": "Δt(A→B) = +3.0000 s (0.33 Hz)   ΔVoltage = -69   ΔAuxVoltage = -69   ΔCurrent = -6.9   ΔAuxCurrent = -6.9"
+  },
+  {
+   "width": 316,
+   "view": [
+    4.0,
+    10.0
+   ],
+   "t": [
+    5.5,
+    8.5
+   ],
+   "panel": "float",
+   "canvas": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": 33.5,
+    "val_b": -35.51,
+    "delta": -69.00999999999999,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "side": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": 33.5,
+    "val_b": -35.51,
+    "delta": -69.00999999999999,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "model": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": 33.5,
+    "val_b": -35.51,
+    "delta": -69.00999999999999,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "raw": [
+    [
+     33.5
+    ],
+    [
+     -35.51
+    ]
+   ],
+   "expected": [
+    33.5,
+    -35.51
+   ],
+   "expected_delta": -69.00999999999999,
+   "text": "Δt(A→B) = +3.0000 s (0.33 Hz)   ΔVoltage = -69   ΔAuxVoltage = -69   ΔCurrent = -6.9   ΔAuxCurrent = -6.9"
+  },
+  {
+   "width": 252,
+   "view": [
+    0.0,
+    42.0
+   ],
+   "t": [
+    10.5,
+    31.5
+   ],
+   "panel": "side",
+   "canvas": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": -1.51,
+    "val_b": -4.54,
+    "delta": -3.0300000000000002,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "side": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": -1.51,
+    "val_b": -4.54,
+    "delta": -3.0300000000000002,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "model": null,
+   "raw": [
+    [
+     -1.51
+    ],
+    [
+     -4.54
+    ]
+   ],
+   "expected": [
+    -1.51,
+    -4.54
+   ],
+   "expected_delta": -3.0300000000000002,
+   "text": "Δt(A→B) = +21.0000 s (0.05 Hz)   ΔVoltage = -3   ΔAuxVoltage = -3   ΔCurrent = -0.3   ΔAuxCurrent = -0.3"
+  },
+  {
+   "width": 252,
+   "view": [
+    0.0,
+    42.0
+   ],
+   "t": [
+    10.5,
+    31.5
+   ],
+   "panel": "wide",
+   "canvas": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": -1.51,
+    "val_b": -4.54,
+    "delta": -3.0300000000000002,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "side": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": -1.51,
+    "val_b": -4.54,
+    "delta": -3.0300000000000002,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "model": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": -1.51,
+    "val_b": -4.54,
+    "delta": -3.0300000000000002,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "raw": [
+    [
+     -1.51
+    ],
+    [
+     -4.54
+    ]
+   ],
+   "expected": [
+    -1.51,
+    -4.54
+   ],
+   "expected_delta": -3.0300000000000002,
+   "text": "Δt(A→B) = +21.0000 s (0.05 Hz)   ΔVoltage = -3   ΔAuxVoltage = -3   ΔCurrent = -0.3   ΔAuxCurrent = -0.3"
+  },
+  {
+   "width": 252,
+   "view": [
+    0.0,
+    42.0
+   ],
+   "t": [
+    10.5,
+    31.5
+   ],
+   "panel": "float",
+   "canvas": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": -1.51,
+    "val_b": -4.54,
+    "delta": -3.0300000000000002,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "side": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": -1.51,
+    "val_b": -4.54,
+    "delta": -3.0300000000000002,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "model": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": -1.51,
+    "val_b": -4.54,
+    "delta": -3.0300000000000002,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "raw": [
+    [
+     -1.51
+    ],
+    [
+     -4.54
+    ]
+   ],
+   "expected": [
+    -1.51,
+    -4.54
+   ],
+   "expected_delta": -3.0300000000000002,
+   "text": "Δt(A→B) = +21.0000 s (0.05 Hz)   ΔVoltage = -3   ΔAuxVoltage = -3   ΔCurrent = -0.3   ΔAuxCurrent = -0.3"
+  },
+  {
+   "width": 252,
+   "view": [
+    4.0,
+    10.0
+   ],
+   "t": [
+    5.5,
+    8.5
+   ],
+   "panel": "side",
+   "canvas": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": 33.5,
+    "val_b": -35.51,
+    "delta": -69.00999999999999,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "side": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": 33.5,
+    "val_b": -35.51,
+    "delta": -69.00999999999999,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "model": null,
+   "raw": [
+    [
+     33.5
+    ],
+    [
+     -35.51
+    ]
+   ],
+   "expected": [
+    33.5,
+    -35.51
+   ],
+   "expected_delta": -69.00999999999999,
+   "text": "Δt(A→B) = +3.0000 s (0.33 Hz)   ΔVoltage = -69   ΔAuxVoltage = -69   ΔCurrent = -6.9   ΔAuxCurrent = -6.9"
+  },
+  {
+   "width": 252,
+   "view": [
+    4.0,
+    10.0
+   ],
+   "t": [
+    5.5,
+    8.5
+   ],
+   "panel": "wide",
+   "canvas": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": 33.5,
+    "val_b": -35.51,
+    "delta": -69.00999999999999,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "side": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": 33.5,
+    "val_b": -35.51,
+    "delta": -69.00999999999999,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "model": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": 33.5,
+    "val_b": -35.51,
+    "delta": -69.00999999999999,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "raw": [
+    [
+     33.5
+    ],
+    [
+     -35.51
+    ]
+   ],
+   "expected": [
+    33.5,
+    -35.51
+   ],
+   "expected_delta": -69.00999999999999,
+   "text": "Δt(A→B) = +3.0000 s (0.33 Hz)   ΔVoltage = -69   ΔAuxVoltage = -69   ΔCurrent = -6.9   ΔAuxCurrent = -6.9"
+  },
+  {
+   "width": 252,
+   "view": [
+    4.0,
+    10.0
+   ],
+   "t": [
+    5.5,
+    8.5
+   ],
+   "panel": "float",
+   "canvas": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": 33.5,
+    "val_b": -35.51,
+    "delta": -69.00999999999999,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "side": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": 33.5,
+    "val_b": -35.51,
+    "delta": -69.00999999999999,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "model": {
+    "key": "ch1/Message_180/Voltage",
+    "name": "Voltage",
+    "unit": "V",
+    "decimals": null,
+    "color": "#245B7A",
+    "visible": true,
+    "hover_val": null,
+    "val_c": null,
+    "val_a": 33.5,
+    "val_b": -35.51,
+    "delta": -69.00999999999999,
+    "has_enum": false,
+    "hover_enum": null,
+    "enum_c": null,
+    "enum_a": null,
+    "enum_b": null
+   },
+   "raw": [
+    [
+     33.5
+    ],
+    [
+     -35.51
+    ]
+   ],
+   "expected": [
+    33.5,
+    -35.51
+   ],
+   "expected_delta": -69.00999999999999,
+   "text": "Δt(A→B) = +3.0000 s (0.33 Hz)   ΔVoltage = -69   ΔAuxVoltage = -69   ΔCurrent = -6.9   ΔAuxCurrent = -6.9"
+  }
+ ],
+ "formula": [
+  {
+   "key": "ch1/Message_180/Voltage",
+   "name": "Voltage",
+   "unit": "V",
+   "decimals": null,
+   "color": "#245B7A",
+   "visible": true,
+   "hover_val": null,
+   "val_c": null,
+   "val_a": 33.5,
+   "val_b": -35.51,
+   "delta": -69.00999999999999,
+   "has_enum": false,
+   "hover_enum": null,
+   "enum_c": null,
+   "enum_a": null,
+   "enum_b": null
+  },
+  {
+   "key": "ch1/Message_180/AuxVoltage",
+   "name": "AuxVoltage",
+   "unit": "V",
+   "decimals": null,
+   "color": "#C24D2C",
+   "visible": true,
+   "hover_val": null,
+   "val_c": null,
+   "val_a": 39.76,
+   "val_b": -29.25,
+   "delta": -69.00999999999999,
+   "has_enum": false,
+   "hover_enum": null,
+   "enum_c": null,
+   "enum_a": null,
+   "enum_b": null
+  },
+  {
+   "key": "ch1/Message_180/Current",
+   "name": "Current",
+   "unit": "A",
+   "decimals": null,
+   "color": "#2E6F56",
+   "visible": true,
+   "hover_val": null,
+   "val_c": null,
+   "val_a": 3.6630000000000003,
+   "val_b": -3.238,
+   "delta": -6.901,
+   "has_enum": false,
+   "hover_enum": null,
+   "enum_c": null,
+   "enum_a": null,
+   "enum_b": null
+  },
+  {
+   "key": "ch1/Message_180/AuxCurrent",
+   "name": "AuxCurrent",
+   "unit": "A",
+   "decimals": null,
+   "color": "#73486E",
+   "visible": true,
+   "hover_val": null,
+   "val_c": null,
+   "val_a": 4.289,
+   "val_b": -2.612,
+   "delta": -6.901,
+   "has_enum": false,
+   "hover_enum": null,
+   "enum_c": null,
+   "enum_a": null,
+   "enum_b": null
+  },
+  {
+   "key": "calc/1798557405132_493f30",
+   "name": "DoubleVoltage",
+   "unit": "V",
+   "decimals": null,
+   "color": "#B58428",
+   "visible": true,
+   "hover_val": null,
+   "val_c": null,
+   "val_a": 67.0,
+   "val_b": -71.02,
+   "delta": -138.01999999999998,
+   "has_enum": false,
+   "hover_enum": null,
+   "enum_c": null,
+   "enum_a": null,
+   "enum_b": null
+  }
+ ],
+ "csv": [
+  {
+   "range": [
+    10.5,
+    31.5
+   ],
+   "rows": 2101,
+   "first": {
+    "timestamp": "10.5",
+    "Voltage": "-1.51",
+    "Current": "0.162",
+    "AuxVoltage": "4.75",
+    "AuxCurrent": "0.788"
+   },
+   "last": {
+    "timestamp": "31.5",
+    "Voltage": "-4.54",
+    "Current": "-0.14100000000000001",
+    "AuxVoltage": "1.72",
+    "AuxCurrent": "0.485"
+   },
+   "max_voltage_error": 7.105427357601002e-15,
+   "sha256": "a526724be6f6d9d969c0a5b4b20b90a5741265c5f01702567d263af99fc4dc19"
+  },
+  {
+   "range": [
+    5.5,
+    8.5
+   ],
+   "rows": 301,
+   "first": {
+    "timestamp": "5.5",
+    "Voltage": "33.5",
+    "Current": "3.6630000000000003",
+    "AuxVoltage": "39.76",
+    "AuxCurrent": "4.289"
+   },
+   "last": {
+    "timestamp": "8.5",
+    "Voltage": "-35.51",
+    "Current": "-3.238",
+    "AuxVoltage": "-29.25",
+    "AuxCurrent": "-2.612"
+   },
+   "max_voltage_error": 7.105427357601002e-15,
+   "sha256": "f713468cf083c3f408a3e1ec4d81c1e38ffcbc90f4eed52bb59897c79359b52f"
+  }
+ ],
+ "geometry": {
+  "nextpre-accuracy": {
+   "01-empty": {
+    "client": [
+     1920,
+     900
+    ],
+    "dpr": 1.0,
+    "theme": "light",
+    "platform": "cocoa",
+    "maximized": false,
+    "selected": 0,
+    "width": 316,
+    "sidebar": [
+     31,
+     31
+    ],
+    "current": 814,
+    "canvas": [
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "mode": "lanes",
+    "buttons": 18,
+    "fields": 1,
+    "lane_count": 0,
+    "widget_pct": 0.0,
+    "lanes_pct": 0.0,
+    "ink_pct": 0.0,
+    "samples": []
+   },
+   "03-signals": {
+    "client": [
+     1920,
+     900
+    ],
+    "dpr": 1.0,
+    "theme": "light",
+    "platform": "cocoa",
+    "maximized": false,
+    "selected": 4,
+    "width": 316,
+    "sidebar": [
+     299,
+     262
+    ],
+    "current": 814,
+    "canvas": [
+     0.0,
+     0.0,
+     1599.0,
+     786.0
+    ],
+    "mode": "lanes",
+    "buttons": 26,
+    "fields": 1,
+    "lane_count": 3,
+    "widget_pct": 72.73,
+    "lanes_pct": 63.69,
+    "ink_pct": 55.96,
+    "samples": [
+     {
+      "key": "ch1/Message_180/Voltage",
+      "name": "Voltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#245B7A",
+      "visible": true,
+      "hover_val": null,
+      "val_c": 56.980000000000004,
+      "val_a": null,
+      "val_b": null,
+      "delta": null,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxVoltage",
+      "name": "AuxVoltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#C24D2C",
+      "visible": true,
+      "hover_val": null,
+      "val_c": -56.77,
+      "val_a": null,
+      "val_b": null,
+      "delta": null,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/Current",
+      "name": "Current",
+      "unit": "A",
+      "decimals": null,
+      "color": "#2E6F56",
+      "visible": true,
+      "hover_val": null,
+      "val_c": -5.99,
+      "val_a": null,
+      "val_b": null,
+      "delta": null,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxCurrent",
+      "name": "AuxCurrent",
+      "unit": "A",
+      "decimals": null,
+      "color": "#73486E",
+      "visible": true,
+      "hover_val": null,
+      "val_c": -5.364,
+      "val_a": null,
+      "val_b": null,
+      "delta": null,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     }
+    ]
+   },
+   "max": {
+    "client": [
+     2560,
+     932
+    ],
+    "dpr": 1.0,
+    "theme": "light",
+    "platform": "cocoa",
+    "maximized": true,
+    "selected": 4,
+    "width": 316,
+    "sidebar": [
+     299,
+     262
+    ],
+    "current": 846,
+    "canvas": [
+     0.0,
+     0.0,
+     2239.0,
+     818.0
+    ],
+    "mode": "lanes",
+    "buttons": 26,
+    "fields": 1,
+    "lane_count": 3,
+    "widget_pct": 76.76,
+    "lanes_pct": 68.28,
+    "ink_pct": 60.35,
+    "samples": [
+     {
+      "key": "ch1/Message_180/Voltage",
+      "name": "Voltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#245B7A",
+      "visible": true,
+      "hover_val": null,
+      "val_c": 56.980000000000004,
+      "val_a": null,
+      "val_b": null,
+      "delta": null,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxVoltage",
+      "name": "AuxVoltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#C24D2C",
+      "visible": true,
+      "hover_val": null,
+      "val_c": -56.77,
+      "val_a": null,
+      "val_b": null,
+      "delta": null,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/Current",
+      "name": "Current",
+      "unit": "A",
+      "decimals": null,
+      "color": "#2E6F56",
+      "visible": true,
+      "hover_val": null,
+      "val_c": -5.99,
+      "val_a": null,
+      "val_b": null,
+      "delta": null,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxCurrent",
+      "name": "AuxCurrent",
+      "unit": "A",
+      "decimals": null,
+      "color": "#73486E",
+      "visible": true,
+      "hover_val": null,
+      "val_c": -5.364,
+      "val_a": null,
+      "val_b": null,
+      "delta": null,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     }
+    ]
+   },
+   "w316-42": {
+    "client": [
+     1920,
+     900
+    ],
+    "dpr": 1.0,
+    "theme": "light",
+    "platform": "cocoa",
+    "maximized": false,
+    "selected": 4,
+    "width": 316,
+    "sidebar": [
+     299,
+     262
+    ],
+    "current": 814,
+    "canvas": [
+     0.0,
+     0.0,
+     1599.0,
+     786.0
+    ],
+    "mode": "lanes",
+    "buttons": 26,
+    "fields": 1,
+    "lane_count": 3,
+    "widget_pct": 72.73,
+    "lanes_pct": 63.69,
+    "ink_pct": 55.96,
+    "samples": [
+     {
+      "key": "ch1/Message_180/Voltage",
+      "name": "Voltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#245B7A",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": -1.51,
+      "val_b": -4.54,
+      "delta": -3.0300000000000002,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxVoltage",
+      "name": "AuxVoltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#C24D2C",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 4.75,
+      "val_b": 1.72,
+      "delta": -3.0300000000000002,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/Current",
+      "name": "Current",
+      "unit": "A",
+      "decimals": null,
+      "color": "#2E6F56",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 0.162,
+      "val_b": -0.14100000000000001,
+      "delta": -0.30300000000000005,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxCurrent",
+      "name": "AuxCurrent",
+      "unit": "A",
+      "decimals": null,
+      "color": "#73486E",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 0.788,
+      "val_b": 0.485,
+      "delta": -0.30300000000000005,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     }
+    ]
+   },
+   "w316-42-detail": {
+    "client": [
+     1920,
+     900
+    ],
+    "dpr": 1.0,
+    "theme": "light",
+    "platform": "cocoa",
+    "maximized": false,
+    "selected": 4,
+    "width": 316,
+    "sidebar": [
+     299,
+     262
+    ],
+    "current": 814,
+    "canvas": [
+     0.0,
+     0.0,
+     1599.0,
+     625.0
+    ],
+    "mode": "lanes",
+    "buttons": 30,
+    "fields": 1,
+    "lane_count": 3,
+    "widget_pct": 57.83,
+    "lanes_pct": 49.39,
+    "ink_pct": 41.66,
+    "samples": [
+     {
+      "key": "ch1/Message_180/Voltage",
+      "name": "Voltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#245B7A",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": -1.51,
+      "val_b": -4.54,
+      "delta": -3.0300000000000002,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxVoltage",
+      "name": "AuxVoltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#C24D2C",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 4.75,
+      "val_b": 1.72,
+      "delta": -3.0300000000000002,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/Current",
+      "name": "Current",
+      "unit": "A",
+      "decimals": null,
+      "color": "#2E6F56",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 0.162,
+      "val_b": -0.14100000000000001,
+      "delta": -0.30300000000000005,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxCurrent",
+      "name": "AuxCurrent",
+      "unit": "A",
+      "decimals": null,
+      "color": "#73486E",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 0.788,
+      "val_b": 0.485,
+      "delta": -0.30300000000000005,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     }
+    ]
+   },
+   "w316-10": {
+    "client": [
+     1920,
+     900
+    ],
+    "dpr": 1.0,
+    "theme": "light",
+    "platform": "cocoa",
+    "maximized": false,
+    "selected": 4,
+    "width": 316,
+    "sidebar": [
+     299,
+     262
+    ],
+    "current": 814,
+    "canvas": [
+     0.0,
+     0.0,
+     1599.0,
+     786.0
+    ],
+    "mode": "lanes",
+    "buttons": 26,
+    "fields": 1,
+    "lane_count": 3,
+    "widget_pct": 72.73,
+    "lanes_pct": 63.69,
+    "ink_pct": 55.96,
+    "samples": [
+     {
+      "key": "ch1/Message_180/Voltage",
+      "name": "Voltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#245B7A",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 33.5,
+      "val_b": -35.51,
+      "delta": -69.00999999999999,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxVoltage",
+      "name": "AuxVoltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#C24D2C",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 39.76,
+      "val_b": -29.25,
+      "delta": -69.00999999999999,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/Current",
+      "name": "Current",
+      "unit": "A",
+      "decimals": null,
+      "color": "#2E6F56",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 3.6630000000000003,
+      "val_b": -3.238,
+      "delta": -6.901,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxCurrent",
+      "name": "AuxCurrent",
+      "unit": "A",
+      "decimals": null,
+      "color": "#73486E",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 4.289,
+      "val_b": -2.612,
+      "delta": -6.901,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     }
+    ]
+   },
+   "w316-10-detail": {
+    "client": [
+     1920,
+     900
+    ],
+    "dpr": 1.0,
+    "theme": "light",
+    "platform": "cocoa",
+    "maximized": false,
+    "selected": 4,
+    "width": 316,
+    "sidebar": [
+     299,
+     262
+    ],
+    "current": 814,
+    "canvas": [
+     0.0,
+     0.0,
+     1599.0,
+     625.0
+    ],
+    "mode": "lanes",
+    "buttons": 30,
+    "fields": 1,
+    "lane_count": 3,
+    "widget_pct": 57.83,
+    "lanes_pct": 49.39,
+    "ink_pct": 41.66,
+    "samples": [
+     {
+      "key": "ch1/Message_180/Voltage",
+      "name": "Voltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#245B7A",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 33.5,
+      "val_b": -35.51,
+      "delta": -69.00999999999999,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxVoltage",
+      "name": "AuxVoltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#C24D2C",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 39.76,
+      "val_b": -29.25,
+      "delta": -69.00999999999999,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/Current",
+      "name": "Current",
+      "unit": "A",
+      "decimals": null,
+      "color": "#2E6F56",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 3.6630000000000003,
+      "val_b": -3.238,
+      "delta": -6.901,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxCurrent",
+      "name": "AuxCurrent",
+      "unit": "A",
+      "decimals": null,
+      "color": "#73486E",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 4.289,
+      "val_b": -2.612,
+      "delta": -6.901,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     }
+    ]
+   },
+   "w252-42": {
+    "client": [
+     1920,
+     900
+    ],
+    "dpr": 1.0,
+    "theme": "light",
+    "platform": "cocoa",
+    "maximized": false,
+    "selected": 4,
+    "width": 252,
+    "sidebar": [
+     299,
+     262
+    ],
+    "current": 814,
+    "canvas": [
+     0.0,
+     0.0,
+     1663.0,
+     786.0
+    ],
+    "mode": "lanes",
+    "buttons": 26,
+    "fields": 1,
+    "lane_count": 3,
+    "widget_pct": 75.64,
+    "lanes_pct": 66.35,
+    "ink_pct": 58.3,
+    "samples": [
+     {
+      "key": "ch1/Message_180/Voltage",
+      "name": "Voltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#245B7A",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": -1.51,
+      "val_b": -4.54,
+      "delta": -3.0300000000000002,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxVoltage",
+      "name": "AuxVoltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#C24D2C",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 4.75,
+      "val_b": 1.72,
+      "delta": -3.0300000000000002,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/Current",
+      "name": "Current",
+      "unit": "A",
+      "decimals": null,
+      "color": "#2E6F56",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 0.162,
+      "val_b": -0.14100000000000001,
+      "delta": -0.30300000000000005,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxCurrent",
+      "name": "AuxCurrent",
+      "unit": "A",
+      "decimals": null,
+      "color": "#73486E",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 0.788,
+      "val_b": 0.485,
+      "delta": -0.30300000000000005,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     }
+    ]
+   },
+   "w252-42-detail": {
+    "client": [
+     1920,
+     900
+    ],
+    "dpr": 1.0,
+    "theme": "light",
+    "platform": "cocoa",
+    "maximized": false,
+    "selected": 4,
+    "width": 252,
+    "sidebar": [
+     299,
+     262
+    ],
+    "current": 814,
+    "canvas": [
+     0.0,
+     0.0,
+     1663.0,
+     625.0
+    ],
+    "mode": "lanes",
+    "buttons": 30,
+    "fields": 1,
+    "lane_count": 3,
+    "widget_pct": 60.15,
+    "lanes_pct": 51.45,
+    "ink_pct": 43.4,
+    "samples": [
+     {
+      "key": "ch1/Message_180/Voltage",
+      "name": "Voltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#245B7A",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": -1.51,
+      "val_b": -4.54,
+      "delta": -3.0300000000000002,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxVoltage",
+      "name": "AuxVoltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#C24D2C",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 4.75,
+      "val_b": 1.72,
+      "delta": -3.0300000000000002,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/Current",
+      "name": "Current",
+      "unit": "A",
+      "decimals": null,
+      "color": "#2E6F56",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 0.162,
+      "val_b": -0.14100000000000001,
+      "delta": -0.30300000000000005,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxCurrent",
+      "name": "AuxCurrent",
+      "unit": "A",
+      "decimals": null,
+      "color": "#73486E",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 0.788,
+      "val_b": 0.485,
+      "delta": -0.30300000000000005,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     }
+    ]
+   },
+   "w252-10": {
+    "client": [
+     1920,
+     900
+    ],
+    "dpr": 1.0,
+    "theme": "light",
+    "platform": "cocoa",
+    "maximized": false,
+    "selected": 4,
+    "width": 252,
+    "sidebar": [
+     299,
+     262
+    ],
+    "current": 814,
+    "canvas": [
+     0.0,
+     0.0,
+     1663.0,
+     786.0
+    ],
+    "mode": "lanes",
+    "buttons": 26,
+    "fields": 1,
+    "lane_count": 3,
+    "widget_pct": 75.64,
+    "lanes_pct": 66.35,
+    "ink_pct": 58.3,
+    "samples": [
+     {
+      "key": "ch1/Message_180/Voltage",
+      "name": "Voltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#245B7A",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 33.5,
+      "val_b": -35.51,
+      "delta": -69.00999999999999,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxVoltage",
+      "name": "AuxVoltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#C24D2C",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 39.76,
+      "val_b": -29.25,
+      "delta": -69.00999999999999,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/Current",
+      "name": "Current",
+      "unit": "A",
+      "decimals": null,
+      "color": "#2E6F56",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 3.6630000000000003,
+      "val_b": -3.238,
+      "delta": -6.901,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxCurrent",
+      "name": "AuxCurrent",
+      "unit": "A",
+      "decimals": null,
+      "color": "#73486E",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 4.289,
+      "val_b": -2.612,
+      "delta": -6.901,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     }
+    ]
+   },
+   "w252-10-detail": {
+    "client": [
+     1920,
+     900
+    ],
+    "dpr": 1.0,
+    "theme": "light",
+    "platform": "cocoa",
+    "maximized": false,
+    "selected": 4,
+    "width": 252,
+    "sidebar": [
+     299,
+     262
+    ],
+    "current": 814,
+    "canvas": [
+     0.0,
+     0.0,
+     1663.0,
+     625.0
+    ],
+    "mode": "lanes",
+    "buttons": 30,
+    "fields": 1,
+    "lane_count": 3,
+    "widget_pct": 60.15,
+    "lanes_pct": 51.45,
+    "ink_pct": 43.4,
+    "samples": [
+     {
+      "key": "ch1/Message_180/Voltage",
+      "name": "Voltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#245B7A",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 33.5,
+      "val_b": -35.51,
+      "delta": -69.00999999999999,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxVoltage",
+      "name": "AuxVoltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#C24D2C",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 39.76,
+      "val_b": -29.25,
+      "delta": -69.00999999999999,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/Current",
+      "name": "Current",
+      "unit": "A",
+      "decimals": null,
+      "color": "#2E6F56",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 3.6630000000000003,
+      "val_b": -3.238,
+      "delta": -6.901,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxCurrent",
+      "name": "AuxCurrent",
+      "unit": "A",
+      "decimals": null,
+      "color": "#73486E",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 4.289,
+      "val_b": -2.612,
+      "delta": -6.901,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     }
+    ]
+   }
+  },
+  "nextship-accuracy": {
+   "01-empty": {
+    "client": [
+     1920,
+     900
+    ],
+    "dpr": 1.0,
+    "theme": "light",
+    "platform": "cocoa",
+    "maximized": false,
+    "selected": 0,
+    "width": 316,
+    "sidebar": [
+     31,
+     31
+    ],
+    "current": 814,
+    "canvas": [
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "mode": "lanes",
+    "buttons": 18,
+    "fields": 1,
+    "lane_count": 0,
+    "widget_pct": 0.0,
+    "lanes_pct": 0.0,
+    "ink_pct": 0.0,
+    "samples": []
+   },
+   "03-signals": {
+    "client": [
+     1920,
+     900
+    ],
+    "dpr": 1.0,
+    "theme": "light",
+    "platform": "cocoa",
+    "maximized": false,
+    "selected": 4,
+    "width": 316,
+    "sidebar": [
+     299,
+     262
+    ],
+    "current": 814,
+    "canvas": [
+     0.0,
+     0.0,
+     1599.0,
+     786.0
+    ],
+    "mode": "lanes",
+    "buttons": 26,
+    "fields": 1,
+    "lane_count": 3,
+    "widget_pct": 72.73,
+    "lanes_pct": 63.69,
+    "ink_pct": 55.96,
+    "samples": [
+     {
+      "key": "ch1/Message_180/Voltage",
+      "name": "Voltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#245B7A",
+      "visible": true,
+      "hover_val": null,
+      "val_c": 56.980000000000004,
+      "val_a": null,
+      "val_b": null,
+      "delta": null,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxVoltage",
+      "name": "AuxVoltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#C24D2C",
+      "visible": true,
+      "hover_val": null,
+      "val_c": -56.77,
+      "val_a": null,
+      "val_b": null,
+      "delta": null,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/Current",
+      "name": "Current",
+      "unit": "A",
+      "decimals": null,
+      "color": "#2E6F56",
+      "visible": true,
+      "hover_val": null,
+      "val_c": -5.99,
+      "val_a": null,
+      "val_b": null,
+      "delta": null,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxCurrent",
+      "name": "AuxCurrent",
+      "unit": "A",
+      "decimals": null,
+      "color": "#73486E",
+      "visible": true,
+      "hover_val": null,
+      "val_c": -5.364,
+      "val_a": null,
+      "val_b": null,
+      "delta": null,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     }
+    ]
+   },
+   "max": {
+    "client": [
+     2560,
+     932
+    ],
+    "dpr": 1.0,
+    "theme": "light",
+    "platform": "cocoa",
+    "maximized": true,
+    "selected": 4,
+    "width": 316,
+    "sidebar": [
+     299,
+     262
+    ],
+    "current": 846,
+    "canvas": [
+     0.0,
+     0.0,
+     2239.0,
+     818.0
+    ],
+    "mode": "lanes",
+    "buttons": 26,
+    "fields": 1,
+    "lane_count": 3,
+    "widget_pct": 76.76,
+    "lanes_pct": 68.28,
+    "ink_pct": 60.35,
+    "samples": [
+     {
+      "key": "ch1/Message_180/Voltage",
+      "name": "Voltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#245B7A",
+      "visible": true,
+      "hover_val": null,
+      "val_c": 56.980000000000004,
+      "val_a": null,
+      "val_b": null,
+      "delta": null,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxVoltage",
+      "name": "AuxVoltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#C24D2C",
+      "visible": true,
+      "hover_val": null,
+      "val_c": -56.77,
+      "val_a": null,
+      "val_b": null,
+      "delta": null,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/Current",
+      "name": "Current",
+      "unit": "A",
+      "decimals": null,
+      "color": "#2E6F56",
+      "visible": true,
+      "hover_val": null,
+      "val_c": -5.99,
+      "val_a": null,
+      "val_b": null,
+      "delta": null,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxCurrent",
+      "name": "AuxCurrent",
+      "unit": "A",
+      "decimals": null,
+      "color": "#73486E",
+      "visible": true,
+      "hover_val": null,
+      "val_c": -5.364,
+      "val_a": null,
+      "val_b": null,
+      "delta": null,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     }
+    ]
+   },
+   "w316-42": {
+    "client": [
+     1920,
+     900
+    ],
+    "dpr": 1.0,
+    "theme": "light",
+    "platform": "cocoa",
+    "maximized": false,
+    "selected": 4,
+    "width": 316,
+    "sidebar": [
+     299,
+     262
+    ],
+    "current": 814,
+    "canvas": [
+     0.0,
+     0.0,
+     1599.0,
+     786.0
+    ],
+    "mode": "lanes",
+    "buttons": 26,
+    "fields": 1,
+    "lane_count": 3,
+    "widget_pct": 72.73,
+    "lanes_pct": 63.69,
+    "ink_pct": 55.96,
+    "samples": [
+     {
+      "key": "ch1/Message_180/Voltage",
+      "name": "Voltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#245B7A",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": -1.51,
+      "val_b": -4.54,
+      "delta": -3.0300000000000002,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxVoltage",
+      "name": "AuxVoltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#C24D2C",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 4.75,
+      "val_b": 1.72,
+      "delta": -3.0300000000000002,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/Current",
+      "name": "Current",
+      "unit": "A",
+      "decimals": null,
+      "color": "#2E6F56",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 0.162,
+      "val_b": -0.14100000000000001,
+      "delta": -0.30300000000000005,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxCurrent",
+      "name": "AuxCurrent",
+      "unit": "A",
+      "decimals": null,
+      "color": "#73486E",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 0.788,
+      "val_b": 0.485,
+      "delta": -0.30300000000000005,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     }
+    ]
+   },
+   "w316-42-detail": {
+    "client": [
+     1920,
+     900
+    ],
+    "dpr": 1.0,
+    "theme": "light",
+    "platform": "cocoa",
+    "maximized": false,
+    "selected": 4,
+    "width": 316,
+    "sidebar": [
+     299,
+     262
+    ],
+    "current": 814,
+    "canvas": [
+     0.0,
+     0.0,
+     1599.0,
+     625.0
+    ],
+    "mode": "lanes",
+    "buttons": 31,
+    "fields": 1,
+    "lane_count": 3,
+    "widget_pct": 57.83,
+    "lanes_pct": 49.39,
+    "ink_pct": 41.66,
+    "samples": [
+     {
+      "key": "ch1/Message_180/Voltage",
+      "name": "Voltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#245B7A",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": -1.51,
+      "val_b": -4.54,
+      "delta": -3.0300000000000002,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxVoltage",
+      "name": "AuxVoltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#C24D2C",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 4.75,
+      "val_b": 1.72,
+      "delta": -3.0300000000000002,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/Current",
+      "name": "Current",
+      "unit": "A",
+      "decimals": null,
+      "color": "#2E6F56",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 0.162,
+      "val_b": -0.14100000000000001,
+      "delta": -0.30300000000000005,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxCurrent",
+      "name": "AuxCurrent",
+      "unit": "A",
+      "decimals": null,
+      "color": "#73486E",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 0.788,
+      "val_b": 0.485,
+      "delta": -0.30300000000000005,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     }
+    ]
+   },
+   "w316-10": {
+    "client": [
+     1920,
+     900
+    ],
+    "dpr": 1.0,
+    "theme": "light",
+    "platform": "cocoa",
+    "maximized": false,
+    "selected": 4,
+    "width": 316,
+    "sidebar": [
+     299,
+     262
+    ],
+    "current": 814,
+    "canvas": [
+     0.0,
+     0.0,
+     1599.0,
+     786.0
+    ],
+    "mode": "lanes",
+    "buttons": 26,
+    "fields": 1,
+    "lane_count": 3,
+    "widget_pct": 72.73,
+    "lanes_pct": 63.69,
+    "ink_pct": 55.96,
+    "samples": [
+     {
+      "key": "ch1/Message_180/Voltage",
+      "name": "Voltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#245B7A",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 33.5,
+      "val_b": -35.51,
+      "delta": -69.00999999999999,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxVoltage",
+      "name": "AuxVoltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#C24D2C",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 39.76,
+      "val_b": -29.25,
+      "delta": -69.00999999999999,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/Current",
+      "name": "Current",
+      "unit": "A",
+      "decimals": null,
+      "color": "#2E6F56",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 3.6630000000000003,
+      "val_b": -3.238,
+      "delta": -6.901,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxCurrent",
+      "name": "AuxCurrent",
+      "unit": "A",
+      "decimals": null,
+      "color": "#73486E",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 4.289,
+      "val_b": -2.612,
+      "delta": -6.901,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     }
+    ]
+   },
+   "w316-10-detail": {
+    "client": [
+     1920,
+     900
+    ],
+    "dpr": 1.0,
+    "theme": "light",
+    "platform": "cocoa",
+    "maximized": false,
+    "selected": 4,
+    "width": 316,
+    "sidebar": [
+     299,
+     262
+    ],
+    "current": 814,
+    "canvas": [
+     0.0,
+     0.0,
+     1599.0,
+     625.0
+    ],
+    "mode": "lanes",
+    "buttons": 31,
+    "fields": 1,
+    "lane_count": 3,
+    "widget_pct": 57.83,
+    "lanes_pct": 49.39,
+    "ink_pct": 41.66,
+    "samples": [
+     {
+      "key": "ch1/Message_180/Voltage",
+      "name": "Voltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#245B7A",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 33.5,
+      "val_b": -35.51,
+      "delta": -69.00999999999999,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxVoltage",
+      "name": "AuxVoltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#C24D2C",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 39.76,
+      "val_b": -29.25,
+      "delta": -69.00999999999999,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/Current",
+      "name": "Current",
+      "unit": "A",
+      "decimals": null,
+      "color": "#2E6F56",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 3.6630000000000003,
+      "val_b": -3.238,
+      "delta": -6.901,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxCurrent",
+      "name": "AuxCurrent",
+      "unit": "A",
+      "decimals": null,
+      "color": "#73486E",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 4.289,
+      "val_b": -2.612,
+      "delta": -6.901,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     }
+    ]
+   },
+   "w252-42": {
+    "client": [
+     1920,
+     900
+    ],
+    "dpr": 1.0,
+    "theme": "light",
+    "platform": "cocoa",
+    "maximized": false,
+    "selected": 4,
+    "width": 252,
+    "sidebar": [
+     299,
+     262
+    ],
+    "current": 814,
+    "canvas": [
+     0.0,
+     0.0,
+     1663.0,
+     786.0
+    ],
+    "mode": "lanes",
+    "buttons": 26,
+    "fields": 1,
+    "lane_count": 3,
+    "widget_pct": 75.64,
+    "lanes_pct": 66.35,
+    "ink_pct": 58.3,
+    "samples": [
+     {
+      "key": "ch1/Message_180/Voltage",
+      "name": "Voltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#245B7A",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": null,
+      "val_b": null,
+      "delta": null,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxVoltage",
+      "name": "AuxVoltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#C24D2C",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": null,
+      "val_b": null,
+      "delta": null,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/Current",
+      "name": "Current",
+      "unit": "A",
+      "decimals": null,
+      "color": "#2E6F56",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": null,
+      "val_b": null,
+      "delta": null,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxCurrent",
+      "name": "AuxCurrent",
+      "unit": "A",
+      "decimals": null,
+      "color": "#73486E",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": null,
+      "val_b": null,
+      "delta": null,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     }
+    ]
+   },
+   "w252-42-detail": {
+    "client": [
+     1920,
+     900
+    ],
+    "dpr": 1.0,
+    "theme": "light",
+    "platform": "cocoa",
+    "maximized": false,
+    "selected": 4,
+    "width": 252,
+    "sidebar": [
+     299,
+     262
+    ],
+    "current": 814,
+    "canvas": [
+     0.0,
+     0.0,
+     1663.0,
+     625.0
+    ],
+    "mode": "lanes",
+    "buttons": 31,
+    "fields": 1,
+    "lane_count": 3,
+    "widget_pct": 60.15,
+    "lanes_pct": 51.45,
+    "ink_pct": 43.4,
+    "samples": [
+     {
+      "key": "ch1/Message_180/Voltage",
+      "name": "Voltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#245B7A",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": -1.51,
+      "val_b": -4.54,
+      "delta": -3.0300000000000002,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxVoltage",
+      "name": "AuxVoltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#C24D2C",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 4.75,
+      "val_b": 1.72,
+      "delta": -3.0300000000000002,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/Current",
+      "name": "Current",
+      "unit": "A",
+      "decimals": null,
+      "color": "#2E6F56",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 0.162,
+      "val_b": -0.14100000000000001,
+      "delta": -0.30300000000000005,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxCurrent",
+      "name": "AuxCurrent",
+      "unit": "A",
+      "decimals": null,
+      "color": "#73486E",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 0.788,
+      "val_b": 0.485,
+      "delta": -0.30300000000000005,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     }
+    ]
+   },
+   "w252-10": {
+    "client": [
+     1920,
+     900
+    ],
+    "dpr": 1.0,
+    "theme": "light",
+    "platform": "cocoa",
+    "maximized": false,
+    "selected": 4,
+    "width": 252,
+    "sidebar": [
+     299,
+     262
+    ],
+    "current": 814,
+    "canvas": [
+     0.0,
+     0.0,
+     1663.0,
+     786.0
+    ],
+    "mode": "lanes",
+    "buttons": 26,
+    "fields": 1,
+    "lane_count": 3,
+    "widget_pct": 75.64,
+    "lanes_pct": 66.35,
+    "ink_pct": 58.3,
+    "samples": [
+     {
+      "key": "ch1/Message_180/Voltage",
+      "name": "Voltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#245B7A",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": null,
+      "val_b": null,
+      "delta": null,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxVoltage",
+      "name": "AuxVoltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#C24D2C",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": null,
+      "val_b": null,
+      "delta": null,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/Current",
+      "name": "Current",
+      "unit": "A",
+      "decimals": null,
+      "color": "#2E6F56",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": null,
+      "val_b": null,
+      "delta": null,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxCurrent",
+      "name": "AuxCurrent",
+      "unit": "A",
+      "decimals": null,
+      "color": "#73486E",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": null,
+      "val_b": null,
+      "delta": null,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     }
+    ]
+   },
+   "w252-10-detail": {
+    "client": [
+     1920,
+     900
+    ],
+    "dpr": 1.0,
+    "theme": "light",
+    "platform": "cocoa",
+    "maximized": false,
+    "selected": 4,
+    "width": 252,
+    "sidebar": [
+     299,
+     262
+    ],
+    "current": 814,
+    "canvas": [
+     0.0,
+     0.0,
+     1663.0,
+     625.0
+    ],
+    "mode": "lanes",
+    "buttons": 31,
+    "fields": 1,
+    "lane_count": 3,
+    "widget_pct": 60.15,
+    "lanes_pct": 51.45,
+    "ink_pct": 43.4,
+    "samples": [
+     {
+      "key": "ch1/Message_180/Voltage",
+      "name": "Voltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#245B7A",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 33.5,
+      "val_b": -35.51,
+      "delta": -69.00999999999999,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxVoltage",
+      "name": "AuxVoltage",
+      "unit": "V",
+      "decimals": null,
+      "color": "#C24D2C",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 39.76,
+      "val_b": -29.25,
+      "delta": -69.00999999999999,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/Current",
+      "name": "Current",
+      "unit": "A",
+      "decimals": null,
+      "color": "#2E6F56",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 3.6630000000000003,
+      "val_b": -3.238,
+      "delta": -6.901,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     },
+     {
+      "key": "ch1/Message_180/AuxCurrent",
+      "name": "AuxCurrent",
+      "unit": "A",
+      "decimals": null,
+      "color": "#73486E",
+      "visible": true,
+      "hover_val": null,
+      "val_c": null,
+      "val_a": 4.289,
+      "val_b": -2.612,
+      "delta": -6.901,
+      "has_enum": false,
+      "hover_enum": null,
+      "enum_c": null,
+      "enum_a": null,
+      "enum_b": null
+     }
+    ]
+   }
+  }
+ }
+}

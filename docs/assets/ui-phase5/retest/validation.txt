@@ -1,0 +1,815 @@
+## verify-ship.log
+logs=./tmp/ui-phase1/sol-p5fix-ship/run-ueilr08l
+core-release: existing .venv PASS rc=0
+build-debug: wheels=1 PASS rc=0
+install-debug: PASS rc=0
+core-debug: isolated wheel PASS rc=0
+rust [cargo dev/test]: 228/228 default_ignored=4/4 skips=0 PASS rc=0
+rust-ignored [release]: 4/4 ignored_remaining=0 normal_filtered=228 skips=0 PASS rc=0
+pytest [release]: 386/386 skipped=0 PASS rc=0
+acceptance [release]: 56/56 skipped=0 PASS rc=0
+selftest [release]: 1/1 skipped=0 PASS rc=0
+selftest-deep [release]: 1/1 skipped=0 PASS rc=0
+selftest-config [release]: 1/1 skipped=0 PASS rc=0
+selftest-fill [release]: 1/1 skipped=0 PASS rc=0
+selftest-parse [release]: 1/1 skipped=0 PASS rc=0
+selftest-progress [debug]: 1/1 skipped=0 PASS rc=0
+selftest-progress-monotonic [release]: 1/1 skipped=0 PASS rc=0
+selftest-plot [release]: 1/1 skipped=0 PASS rc=0
+selftest-plot-perf [release]: 1/1 skipped=0 PASS rc=0
+Git guard: porcelain + worktree/HEAD diffs unchanged PASS rc=0
+
+## focus-ship.log
+........................................................................ [ 92%]
+......                                                                   [100%]
+=============================== warnings summary ===============================
+tests/test_workspace_phase2_workbench.py::test_multi_channel_source_anomalies_and_drop_target_hints
+  ./tests/test_workspace_phase2_workbench.py:204: DeprecationWarning: Function: 'QDragEnterEvent.QDragEnterEvent(const QPoint &pos, QFlags<Qt.DropAction> actions, const QMimeData *data, QFlags<Qt.MouseButton> buttons, QFlags<Qt.KeyboardModifier> modifiers)' is marked as deprecated, please check the documentation for more information.
+    enter = QDragEnterEvent(QPoint(5, 5), Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier)
+
+tests/test_workspace_phase2_workbench.py::test_cross_lane_drag_group_move_incompatibility_and_cancel
+  ./tests/test_workspace_phase2_workbench.py:606: DeprecationWarning: Function: 'QDragEnterEvent.QDragEnterEvent(const QPoint &pos, QFlags<Qt.DropAction> actions, const QMimeData *data, QFlags<Qt.MouseButton> buttons, QFlags<Qt.KeyboardModifier> modifiers)' is marked as deprecated, please check the documentation for more information.
+    enter_ev = QDragEnterEvent(r_temp.center(), Qt.DropAction.MoveAction, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+78 passed, 2 warnings in 77.95s (0:01:17)
+
+## regression.log
+verify-ship
+verify-ship 0
+pack-ship
+pack-ship 0
+ship-portable
+ship-portable 0
+ship-bundle
+ship-bundle 0
+all done
+
+## ship-portable.log
+qt.qpa.fonts: Populating font family aliases took 35 ms. Replace uses of missing font family "JetBrains Mono" with one that exists to avoid this cost.
+SELFTEST_OK version=2.0.7 kernel=yes
+
+## ship-bundle.log
+qt.qpa.fonts: Populating font family aliases took 35 ms. Replace uses of missing font family "JetBrains Mono" with one that exists to avoid this cost.
+SELFTEST_OK version=2.0.7 kernel=yes
+
+## measure-confirmed.log
+stress confirmed-hundred
+0
+stress confirmed-catalog
+0
+wave after-confirmed1
+0
+wave after-confirmed2
+0
+wave after-confirmed3
+0
+wave after-confirmed4
+0
+wave after-confirmed5
+0
+settle confirmed-settle-pin
+0
+check confirmed-accuracy
+0
+stress before-settle-catalog2
+0
+stress after-catalog2
+0
+stress after-catalog3
+0
+stress before-settle-catalog3
+0
+
+## confirmed-hundred.log
+qt.qpa.fonts: Populating font family aliases took 109 ms. Replace uses of missing font family "JetBrains Mono" with one that exists to avoid this cost.
+screen cocoa PySide6.QtCore.QRect(0, 30, 2560, 960) 1.0 PySide6.QtCore.QSize(1920, 900) PySide6.QtCore.QSize(850, 465)
+2026-12-29 12:59:22.927 python[14474:45528199] error messaging the mach port for IMKCFRunLoopWakeUpReliable
+active 100 100 set() {'open': 1, 'add': 3}
+left drag/readout/hover [6.15, 43.36] [13.91, 14.33] [0.54, 8.17] {'open': 1, 'add': 3}
+wide drag/readout/hover [5.66, 10.58] [13.67, 14.38] [0.63, 8.5] {'open': 1, 'add': 3}
+float drag/readout/hover [6.0, 6.61] [14.13, 21.11] [0.58, 7.79] {'open': 1, 'add': 3}
+Visible 252 {'complete': 17, 'row': 40, 'height': 698}
+Visible 316 {'complete': 17, 'row': 40, 'height': 698}
+Visible 520 {'complete': 24, 'row': 28, 'height': 698}
+
+## verified-ui.log
+qt.qpa.fonts: Populating font family aliases took 111 ms. Replace uses of missing font family "JetBrains Mono" with one that exists to avoid this cost.
+screen cocoa PySide6.QtCore.QRect(0, 30, 2560, 960) 1.0 PySide6.QtCore.QSize(1920, 900) PySide6.QtCore.QSize(850, 465)
+01-empty {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 0, 'width': 316, 'sidebar': [31, 31], 'current': 814, 'canvas': [0.0, 0.0, 0.0, 0.0], 'mode': 'lanes', 'buttons': 18, 'fields': 1, 'lane_count': 0, 'widget_pct': 0.0, 'lanes_pct': 0.0, 'ink_pct': 0.0}
+['信号', 'viewTabAddBtn', 'viewTabLinkBtn', '开始预览', '导出 ▾', '纯净模式', 'topIconBtn', '打开工程', '数据源与信号管理', '导入外部数据', '信号', 'panelActionBtn', 'panelActionBtn', 'panelActionBtn', '详细读数', 'pinDrawerBtn', '⇅', 'topIconBtn']
+2026-12-29 13:02:28.755 python[17136:45537894] error messaging the mach port for IMKCFRunLoopWakeUpReliable
+03-signals {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 316, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1599.0, 786.0], 'mode': 'lanes', 'buttons': 26, 'fields': 1, 'lane_count': 3, 'widget_pct': 72.73, 'lanes_pct': 63.69, 'ink_pct': 55.96}
+max {'client': [2560, 932], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': True, 'selected': 4, 'width': 316, 'sidebar': [299, 262], 'current': 846, 'canvas': [0.0, 0.0, 2239.0, 818.0], 'mode': 'lanes', 'buttons': 26, 'fields': 1, 'lane_count': 3, 'widget_pct': 76.76, 'lanes_pct': 68.28, 'ink_pct': 60.35}
+w316-42 {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 316, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1599.0, 786.0], 'mode': 'lanes', 'buttons': 26, 'fields': 1, 'lane_count': 3, 'widget_pct': 72.73, 'lanes_pct': 63.69, 'ink_pct': 55.96}
+pending after wait w316-42 side False False
+surfaces w316-42 side [-1.51, -1.51, -4.54, -3.0300000000000002] [] [-1.51, -4.54]
+w316-42 side {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': -1.51, 'val_b': -4.54, 'delta': -3.0300000000000002, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[-1.51], [-4.54]] [-1.51, -4.54]
+pending after wait w316-42 wide False False
+w316-42-detail {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 316, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1599.0, 625.0], 'mode': 'lanes', 'buttons': 30, 'fields': 1, 'lane_count': 3, 'widget_pct': 57.83, 'lanes_pct': 49.39, 'ink_pct': 41.66}
+surfaces w316-42 wide [-1.51, -1.51, -4.54, -3.0300000000000002] ['-1.510', '-4.540', '-3.030'] [-1.51, -4.54]
+w316-42 wide {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': -1.51, 'val_b': -4.54, 'delta': -3.0300000000000002, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[-1.51], [-4.54]] [-1.51, -4.54]
+pending after wait w316-42 float False False
+surfaces w316-42 float [-1.51, -1.51, -4.54, -3.0300000000000002] ['-1.510', '-4.540', '-3.030'] [-1.51, -4.54]
+w316-42 float {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': -1.51, 'val_b': -4.54, 'delta': -3.0300000000000002, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[-1.51], [-4.54]] [-1.51, -4.54]
+w316-10 {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 316, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1599.0, 786.0], 'mode': 'lanes', 'buttons': 26, 'fields': 1, 'lane_count': 3, 'widget_pct': 72.73, 'lanes_pct': 63.69, 'ink_pct': 55.96}
+pending after wait w316-10 side False False
+surfaces w316-10 side [33.5, 33.5, -35.51, -69.00999999999999] [] [33.5, -35.51]
+w316-10 side {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': 33.5, 'val_b': -35.51, 'delta': -69.00999999999999, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[33.5], [-35.51]] [33.5, -35.51]
+pending after wait w316-10 wide False False
+w316-10-detail {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 316, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1599.0, 625.0], 'mode': 'lanes', 'buttons': 30, 'fields': 1, 'lane_count': 3, 'widget_pct': 57.83, 'lanes_pct': 49.39, 'ink_pct': 41.66}
+surfaces w316-10 wide [33.5, 33.5, -35.51, -69.00999999999999] ['33.500', '-35.510', '-69.010'] [33.5, -35.51]
+w316-10 wide {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': 33.5, 'val_b': -35.51, 'delta': -69.00999999999999, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[33.5], [-35.51]] [33.5, -35.51]
+pending after wait w316-10 float False False
+surfaces w316-10 float [33.5, 33.5, -35.51, -69.00999999999999] ['33.500', '-35.510', '-69.010'] [33.5, -35.51]
+w316-10 float {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': 33.5, 'val_b': -35.51, 'delta': -69.00999999999999, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[33.5], [-35.51]] [33.5, -35.51]
+w252-42 {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 252, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1663.0, 786.0], 'mode': 'lanes', 'buttons': 26, 'fields': 1, 'lane_count': 3, 'widget_pct': 75.64, 'lanes_pct': 66.35, 'ink_pct': 58.3}
+pending after wait w252-42 side False False
+surfaces w252-42 side [-1.51, -1.51, -4.54, -3.0300000000000002] [] [-1.51, -4.54]
+w252-42 side {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': -1.51, 'val_b': -4.54, 'delta': -3.0300000000000002, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[-1.51], [-4.54]] [-1.51, -4.54]
+pending after wait w252-42 wide False False
+w252-42-detail {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 252, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1663.0, 625.0], 'mode': 'lanes', 'buttons': 30, 'fields': 1, 'lane_count': 3, 'widget_pct': 60.15, 'lanes_pct': 51.45, 'ink_pct': 43.4}
+surfaces w252-42 wide [-1.51, -1.51, -4.54, -3.0300000000000002] ['-1.510', '-4.540', '-3.030'] [-1.51, -4.54]
+w252-42 wide {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': -1.51, 'val_b': -4.54, 'delta': -3.0300000000000002, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[-1.51], [-4.54]] [-1.51, -4.54]
+pending after wait w252-42 float False False
+surfaces w252-42 float [-1.51, -1.51, -4.54, -3.0300000000000002] ['-1.510', '-4.540', '-3.030'] [-1.51, -4.54]
+w252-42 float {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': -1.51, 'val_b': -4.54, 'delta': -3.0300000000000002, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[-1.51], [-4.54]] [-1.51, -4.54]
+w252-10 {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 252, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1663.0, 786.0], 'mode': 'lanes', 'buttons': 26, 'fields': 1, 'lane_count': 3, 'widget_pct': 75.64, 'lanes_pct': 66.35, 'ink_pct': 58.3}
+pending after wait w252-10 side False False
+surfaces w252-10 side [33.5, 33.5, -35.51, -69.00999999999999] [] [33.5, -35.51]
+w252-10 side {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': 33.5, 'val_b': -35.51, 'delta': -69.00999999999999, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[33.5], [-35.51]] [33.5, -35.51]
+pending after wait w252-10 wide False False
+w252-10-detail {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 252, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1663.0, 625.0], 'mode': 'lanes', 'buttons': 30, 'fields': 1, 'lane_count': 3, 'widget_pct': 60.15, 'lanes_pct': 51.45, 'ink_pct': 43.4}
+surfaces w252-10 wide [33.5, 33.5, -35.51, -69.00999999999999] ['33.500', '-35.510', '-69.010'] [33.5, -35.51]
+w252-10 wide {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': 33.5, 'val_b': -35.51, 'delta': -69.00999999999999, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[33.5], [-35.51]] [33.5, -35.51]
+pending after wait w252-10 float False False
+surfaces w252-10 float [33.5, 33.5, -35.51, -69.00999999999999] ['33.500', '-35.510', '-69.010'] [33.5, -35.51]
+w252-10 float {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': 33.5, 'val_b': -35.51, 'delta': -69.00999999999999, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[33.5], [-35.51]] [33.5, -35.51]
+[fast_blf_core] 警告：未重采样：宽表会因周期不同产生空值
+A/B before copy (5.5, 8.5) {'1': {'Message_180': ['Voltage', 'Current', 'AuxVoltage', 'AuxCurrent']}} {'ch1/Message_180/AuxVoltage', 'ch1/Message_180/AuxCurrent', 'ch1/Message_180/Voltage', 'ch1/Message_180/Current'}
+A/B copied (5.5, 8.5) {'1': {'Message_180': ['Voltage', 'Current', 'AuxVoltage', 'AuxCurrent']}}
+computed [ComputedSignalSpec(key='calc/1798520575383_bd01ca', name='DoubleVoltage', unit='V', expr='A * 2', vars={'A': 'ch1/Message_180/Voltage', 'B': 'ch1/Message_180/AuxVoltage'}, align_mode='union', trigger_key='', fixed_hz=100.0)] ['ch1/Message_180/Voltage', 'ch1/Message_180/AuxVoltage', 'ch1/Message_180/Current', 'ch1/Message_180/AuxCurrent', 'calc/1798520575383_bd01ca']
+formula check {'key': 'calc/1798520575383_bd01ca', 'name': 'DoubleVoltage', 'unit': 'V', 'decimals': None, 'color': '#B58428', 'visible': True, 'hover_val': -9.08, 'val_c': None, 'val_a': 67.0, 'val_b': -71.02, 'delta': -138.01999999999998, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None}
+[fast_blf_core] 警告：未重采样：宽表会因周期不同产生空值
+exported 301 {'timestamp': '5.5', 'Voltage': '33.5', 'Current': '3.6630000000000003', 'AuxVoltage': '39.76', 'AuxCurrent': '4.289'} {'timestamp': '8.5', 'Voltage': '-35.51', 'Current': '-3.238', 'AuxVoltage': '-29.25', 'AuxCurrent': '-2.612'}
+verified 1050 3150 2101
+verified 550 850 301
+
+## cocoa-final.log
+............................F..                                          [100%]
+=================================== FAILURES ===================================
+__________ test_live_readouts_across_all_time_views_and_xy_with_enums __________
+tests/test_plot_live_readouts.py:73: in test_live_readouts_across_all_time_views_and_xy_with_enums
+    _until(
+tests/test_dbc_enum_gui.py:33: in _until
+    assert predicate(), "Qt readout did not settle before the deadline"
+E   AssertionError: Qt readout did not settle before the deadline
+E   assert False
+E    +  where False = <function test_live_readouts_across_all_time_views_and_xy_with_enums.<locals>.<lambda> at 0x335d12980>()
+=========================== short test summary info ============================
+FAILED tests/test_plot_live_readouts.py::test_live_readouts_across_all_time_views_and_xy_with_enums
+1 failed, 30 passed in 32.52s
+
+## cocoa-trace-before.log
+canvas ./tmp/p5fix/old/gui/plot_view.py
+qt.qpa.fonts: Populating font family aliases took 112 ms. Replace uses of missing font family "JetBrains Mono" with one that exists to avoid this cost.
+2026-12-29 13:04:41.265 python[19235:45546848] error messaging the mach port for IMKCFRunLoopWakeUpReliable
+Qt cocoa True True
+hover/abc/time 1.25 0.2999062792877226 1.25 0.5494376757263355 1.25
+enum _ReadRequest(revision=11, keys=('ch1/Twin/State', 'ch1/Twin@80000123/State', 'ch2/Twin/State'), times=(0.2999062792877226, 0.5494376757263355, 1.25), offset=0.0) {0.2999062792877226: {'ch1/Twin/State': 11.0, 'ch1/Twin@80000123/State': 10.0, 'ch2/Twin/State': 10.0}, 0.5494376757263355: {'ch1/Twin/State': 11.0, 'ch1/Twin@80000123/State': 10.0, 'ch2/Twin/State': 10.0}, 1.25: {'ch1/Twin/State': 10.5, 'ch1/Twin@80000123/State': 10.0, 'ch2/Twin/State': 10.0}}
+rows ['', 'State (ch1/Twin)', 'V', '10.500 (RealOne)', '11.000 (Two)', '11.000 (Two)', '10.500 (RealOne)', '-0.5000']
+F
+=================================== FAILURES ===================================
+__________ test_live_readouts_across_all_time_views_and_xy_with_enums __________
+tests/test_plot_live_readouts.py:73: in test_live_readouts_across_all_time_views_and_xy_with_enums
+    _until(
+tmp/p5fix/hover_diag.py:20: in track
+    return prev(app,predicate,*args)
+tests/test_dbc_enum_gui.py:33: in _until
+    assert predicate(), "Qt readout did not settle before the deadline"
+E   AssertionError: Qt readout did not settle before the deadline
+=========================== short test summary info ============================
+FAILED tests/test_plot_live_readouts.py::test_live_readouts_across_all_time_views_and_xy_with_enums
+1 failed, 3 deselected in 3.99s
+
+## cocoa-direct.log
+canvas ./gui/plot_view.py
+qt.qpa.fonts: Populating font family aliases took 107 ms. Replace uses of missing font family "JetBrains Mono" with one that exists to avoid this cost.
+2026-12-29 13:05:11.981 python[19694:45548396] error messaging the mach port for IMKCFRunLoopWakeUpReliable
+Qt cocoa True True
+hover/abc/time 0.8001405810684161 0.2999062792877226 1.25 0.5494376757263355 0.8001405810684161
+enum _ReadRequest(revision=12, keys=('ch1/Twin/State', 'ch1/Twin@80000123/State', 'ch2/Twin/State'), times=(0.2999062792877226, 0.5494376757263355, 0.8001405810684161, 1.25), offset=0.0) {0.2999062792877226: {'ch1/Twin/State': 11.0, 'ch1/Twin@80000123/State': 10.0, 'ch2/Twin/State': 10.0}, 0.5494376757263355: {'ch1/Twin/State': 11.0, 'ch1/Twin@80000123/State': 10.0, 'ch2/Twin/State': 10.0}, 0.8001405810684161: {'ch1/Twin/State': 9.5, 'ch1/Twin@80000123/State': 10.0, 'ch2/Twin/State': 10.0}, 1.25: {'ch1/Twin/State': 10.5, 'ch1/Twin@80000123/State': 10.0, 'ch2/Twin/State': 10.0}}
+rows ['', 'State (ch1/Twin)', 'V', '9.500 (Neg)', '11.000 (Two)', '11.000 (Two)', '10.500 (RealOne)', '-0.5000']
+Qt cocoa True True
+hover/abc/time 0.8001405810684161 0.2999062792877226 1.25 0.5494376757263355 0.8001405810684161
+enum _ReadRequest(revision=12, keys=('ch1/Twin/State', 'ch1/Twin@80000123/State', 'ch2/Twin/State'), times=(0.2999062792877226, 0.5494376757263355, 0.8001405810684161, 1.25), offset=0.0) {0.2999062792877226: {'ch1/Twin/State': 11.0, 'ch1/Twin@80000123/State': 10.0, 'ch2/Twin/State': 10.0}, 0.5494376757263355: {'ch1/Twin/State': 11.0, 'ch1/Twin@80000123/State': 10.0, 'ch2/Twin/State': 10.0}, 0.8001405810684161: {'ch1/Twin/State': 9.5, 'ch1/Twin@80000123/State': 10.0, 'ch2/Twin/State': 10.0}, 1.25: {'ch1/Twin/State': 10.5, 'ch1/Twin@80000123/State': 10.0, 'ch2/Twin/State': 10.0}}
+rows ['', 'State (ch1/Twin)', 'V', '9.500 (Neg)', '11.000 (Two)', '11.000 (Two)', '10.500 (RealOne)', '-0.5000']
+Qt cocoa True True
+hover/abc/time 0.8001405810684161 0.2999062792877226 1.25 0.5494376757263355 0.8001405810684161
+enum _ReadRequest(revision=14, keys=('ch1/Twin/State', 'ch1/Twin@80000123/State', 'ch2/Twin/State'), times=(0.2999062792877226, 0.5494376757263355, 0.8001405810684161, 1.25), offset=0.0) {0.2999062792877226: {'ch1/Twin/State': 11.0, 'ch1/Twin@80000123/State': 10.0, 'ch2/Twin/State': 10.0}, 0.5494376757263355: {'ch1/Twin/State': 11.0, 'ch1/Twin@80000123/State': 10.0, 'ch2/Twin/State': 10.0}, 0.8001405810684161: {'ch1/Twin/State': 9.5, 'ch1/Twin@80000123/State': 10.0, 'ch2/Twin/State': 10.0}, 1.25: {'ch1/Twin/State': 10.5, 'ch1/Twin@80000123/State': 10.0, 'ch2/Twin/State': 10.0}}
+rows ['', 'State (ch1/Twin)', 'V', '9.500 (Neg)', '11.000 (Two)', '11.000 (Two)', '10.500 (RealOne)', '-0.5000']
+Qt cocoa True True
+hover/abc/time 0.8006042296072508 0.2999062792877226 1.25 0.5494376757263355 0.8006042296072508
+enum _ReadRequest(revision=17, keys=('ch1/Twin/State', 'ch1/Twin@80000123/State', 'ch2/Twin/State'), times=(0.2999062792877226, 0.5494376757263355, 0.8006042296072508, 1.25), offset=0.0) {0.2999062792877226: {'ch1/Twin/State': 11.0, 'ch1/Twin@80000123/State': 10.0, 'ch2/Twin/State': 10.0}, 0.5494376757263355: {'ch1/Twin/State': 11.0, 'ch1/Twin@80000123/State': 10.0, 'ch2/Twin/State': 10.0}, 0.8006042296072508: {'ch1/Twin/State': 9.5, 'ch1/Twin@80000123/State': 10.0, 'ch2/Twin/State': 10.0}, 1.25: {'ch1/Twin/State': 10.5, 'ch1/Twin@80000123/State': 10.0, 'ch2/Twin/State': 10.0}}
+rows ['', 'State (ch1/Twin)', 'V', '9.500 (Neg)', '11.000 (Two)', '11.000 (Two)', '10.500 (RealOne)', '-0.5000']
+Qt cocoa True True
+hover/abc/time 0.8002832861189801 0.2999062792877226 1.25 0.5494376757263355 0.8002832861189801
+enum _ReadRequest(revision=20, keys=('ch1/Twin/State', 'ch1/Twin@80000123/State', 'ch2/Twin/State'), times=(0.2999062792877226, 0.5494376757263355, 0.8002832861189801, 1.25), offset=0.0) {0.2999062792877226: {'ch1/Twin/State': 11.0, 'ch1/Twin@80000123/State': 10.0, 'ch2/Twin/State': 10.0}, 0.5494376757263355: {'ch1/Twin/State': 11.0, 'ch1/Twin@80000123/State': 10.0, 'ch2/Twin/State': 10.0}, 0.8002832861189801: {'ch1/Twin/State': 9.5, 'ch1/Twin@80000123/State': 10.0, 'ch2/Twin/State': 10.0}, 1.25: {'ch1/Twin/State': 10.5, 'ch1/Twin@80000123/State': 10.0, 'ch2/Twin/State': 10.0}}
+rows ['', 'State (ch1/Twin)', 'V', '9.500 (Neg)', '11.000 (Two)', '11.000 (Two)', '10.500 (RealOne)', '-0.5000']
+Qt cocoa True True
+hover/abc/time None 0.2999062792877226 1.25 0.5494376757263355 None
+enum _ReadRequest(revision=21, keys=('ch1/Twin/State', 'ch1/Twin@80000123/State', 'ch2/Twin/State'), times=(0.2999062792877226, 0.5494376757263355, 1.25), offset=0.0) {0.2999062792877226: {'ch1/Twin/State': 11.0, 'ch1/Twin@80000123/State': 10.0, 'ch2/Twin/State': 10.0}, 0.5494376757263355: {'ch1/Twin/State': 11.0, 'ch1/Twin@80000123/State': 10.0, 'ch2/Twin/State': 10.0}, 1.25: {'ch1/Twin/State': 10.5, 'ch1/Twin@80000123/State': 10.0, 'ch2/Twin/State': 10.0}}
+rows ['', 'State (ch1/Twin)', 'V', '—', '11.000 (Two)', '11.000 (Two)', '10.500 (RealOne)', '-0.5000']
+F
+=================================== FAILURES ===================================
+__________ test_live_readouts_across_all_time_views_and_xy_with_enums __________
+tests/test_plot_live_readouts.py:132: in test_live_readouts_across_all_time_views_and_xy_with_enums
+    _until(app, lambda: "Zero" in _table_rows(panel).get(STANDARD, [""] * 8)[3])
+tmp/p5fix/hover_diag.py:31: in track
+    return prev(app,predicate,*args)
+tests/test_dbc_enum_gui.py:33: in _until
+    assert predicate(), "Qt readout did not settle before the deadline"
+E   AssertionError: Qt readout did not settle before the deadline
+=========================== short test summary info ============================
+FAILED tests/test_plot_live_readouts.py::test_live_readouts_across_all_time_views_and_xy_with_enums
+1 failed, 3 deselected in 4.13s
+
+## accuracy-before.log
+PasteBoard: Error creating pasteboard: com.apple.pasteboard.clipboard [-4960]
+PasteBoard: Error creating pasteboard: com.apple.pasteboard.find [-4960]
+2026-12-29 11:43:21.518 python[50461:45322249] Connection Invalid error for service com.apple.hiservices-xpcservice.
+2026-12-29 11:43:21.518 python[50461:45322243] Error received in message reply handler: Connection invalid
+2026-12-29 11:43:21.538 python[50461:45322243] Failure on line 688 in function id scheduleApplicationNotification(LSNotificationCode, NSWorkspaceNotificationCenter *): noErr == _LSModifyNotification(notificationID, 1, &code, 0, NULL, NULL, NULL)
+qt.qpa.fonts: Populating font family aliases took 35 ms. Replace uses of missing font family "JetBrains Mono" with one that exists to avoid this cost.
+Traceback (most recent call last):
+  File "./tmp/p5fix/accuracy.py", line 1, in <module>
+    from look import *
+  File "./tmp/p5fix/look.py", line 32, in <module>
+    w=main.build_main_window(prototype=False)
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "./gui/main.py", line 11998, in build_main_window
+    window = MainWindow()
+             ^^^^^^^^^^^^
+  File "./gui/main.py", line 744, in __init__
+    self._build_central()
+  File "./gui/main.py", line 2166, in _build_central
+    self.preview_page = self._build_preview_page(self.workspace_stack)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "./gui/main.py", line 2614, in _build_preview_page
+    self.preview_workspace = PreviewWorkspace(
+                             ^^^^^^^^^^^^^^^^^
+  File "./gui/plot_view.py", line 6828, in __init__
+    self._build_ui()
+  File "./gui/plot_view.py", line 7529, in _build_ui
+    screen_width = self.screen().availableGeometry().width()
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'NoneType' object has no attribute 'availableGeometry'
+
+## exact-check.log
+qt.qpa.fonts: Populating font family aliases took 109 ms. Replace uses of missing font family "JetBrains Mono" with one that exists to avoid this cost.
+screen cocoa PySide6.QtCore.QRect(0, 30, 2560, 960) 1.0 PySide6.QtCore.QSize(1920, 900) PySide6.QtCore.QSize(850, 465)
+01-empty {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 0, 'width': 316, 'sidebar': [31, 31], 'current': 814, 'canvas': [0.0, 0.0, 0.0, 0.0], 'mode': 'lanes', 'buttons': 18, 'fields': 1, 'lane_count': 0, 'widget_pct': 0.0, 'lanes_pct': 0.0, 'ink_pct': 0.0}
+['信号', 'viewTabAddBtn', 'viewTabLinkBtn', '开始预览', '导出 ▾', '纯净模式', 'topIconBtn', '打开工程', '数据源与信号管理', '导入外部数据', '信号', 'panelActionBtn', 'panelActionBtn', 'panelActionBtn', '详细读数', 'pinDrawerBtn', '⇅', 'topIconBtn']
+2026-12-29 11:54:24.084 python[59969:45354570] error messaging the mach port for IMKCFRunLoopWakeUpReliable
+03-signals {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 316, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1599.0, 786.0], 'mode': 'lanes', 'buttons': 26, 'fields': 1, 'lane_count': 3, 'widget_pct': 72.73, 'lanes_pct': 63.69, 'ink_pct': 55.96}
+max {'client': [2560, 932], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': True, 'selected': 4, 'width': 316, 'sidebar': [299, 262], 'current': 846, 'canvas': [0.0, 0.0, 2239.0, 818.0], 'mode': 'lanes', 'buttons': 26, 'fields': 1, 'lane_count': 3, 'widget_pct': 76.76, 'lanes_pct': 68.28, 'ink_pct': 60.35}
+w316-42 {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 316, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1599.0, 786.0], 'mode': 'lanes', 'buttons': 26, 'fields': 1, 'lane_count': 3, 'widget_pct': 72.73, 'lanes_pct': 63.69, 'ink_pct': 55.96}
+w316-42 side {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': -1.51, 'val_b': -4.54, 'delta': -3.0300000000000002, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[-1.51], [-4.54]] [-1.51, -4.54]
+w316-42-detail {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 316, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1599.0, 625.0], 'mode': 'lanes', 'buttons': 30, 'fields': 1, 'lane_count': 3, 'widget_pct': 57.83, 'lanes_pct': 49.39, 'ink_pct': 41.66}
+w316-42 wide {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': -1.51, 'val_b': -4.54, 'delta': -3.0300000000000002, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[-1.51], [-4.54]] [-1.51, -4.54]
+w316-42 float {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': -1.51, 'val_b': -4.54, 'delta': -3.0300000000000002, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[-1.51], [-4.54]] [-1.51, -4.54]
+w316-10 {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 316, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1599.0, 786.0], 'mode': 'lanes', 'buttons': 26, 'fields': 1, 'lane_count': 3, 'widget_pct': 72.73, 'lanes_pct': 63.69, 'ink_pct': 55.96}
+w316-10 side {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': None, 'val_b': None, 'delta': None, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[33.5], [-35.51]] [33.5, -35.51]
+w316-10-detail {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 316, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1599.0, 625.0], 'mode': 'lanes', 'buttons': 30, 'fields': 1, 'lane_count': 3, 'widget_pct': 57.83, 'lanes_pct': 49.39, 'ink_pct': 41.66}
+w316-10 wide {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': 33.5, 'val_b': -35.51, 'delta': -69.00999999999999, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[33.5], [-35.51]] [33.5, -35.51]
+w316-10 float {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': 33.5, 'val_b': -35.51, 'delta': -69.00999999999999, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[33.5], [-35.51]] [33.5, -35.51]
+w252-42 {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 252, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1663.0, 786.0], 'mode': 'lanes', 'buttons': 26, 'fields': 1, 'lane_count': 3, 'widget_pct': 75.64, 'lanes_pct': 66.35, 'ink_pct': 58.3}
+w252-42 side {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': None, 'val_b': None, 'delta': None, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[-1.51], [-4.54]] [-1.51, -4.54]
+w252-42-detail {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 252, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1663.0, 625.0], 'mode': 'lanes', 'buttons': 30, 'fields': 1, 'lane_count': 3, 'widget_pct': 60.15, 'lanes_pct': 51.45, 'ink_pct': 43.4}
+w252-42 wide {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': -1.51, 'val_b': -4.54, 'delta': -3.0300000000000002, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[-1.51], [-4.54]] [-1.51, -4.54]
+w252-42 float {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': -1.51, 'val_b': -4.54, 'delta': -3.0300000000000002, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[-1.51], [-4.54]] [-1.51, -4.54]
+w252-10 {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 252, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1663.0, 786.0], 'mode': 'lanes', 'buttons': 26, 'fields': 1, 'lane_count': 3, 'widget_pct': 75.64, 'lanes_pct': 66.35, 'ink_pct': 58.3}
+w252-10 side {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': 33.5, 'val_b': -35.51, 'delta': -69.00999999999999, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[33.5], [-35.51]] [33.5, -35.51]
+w252-10-detail {'client': [1920, 900], 'dpr': 1.0, 'theme': 'light', 'platform': 'cocoa', 'maximized': False, 'selected': 4, 'width': 252, 'sidebar': [299, 262], 'current': 814, 'canvas': [0.0, 0.0, 1663.0, 625.0], 'mode': 'lanes', 'buttons': 30, 'fields': 1, 'lane_count': 3, 'widget_pct': 60.15, 'lanes_pct': 51.45, 'ink_pct': 43.4}
+w252-10 wide {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': 33.5, 'val_b': -35.51, 'delta': -69.00999999999999, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[33.5], [-35.51]] [33.5, -35.51]
+w252-10 float {'key': 'ch1/Message_180/Voltage', 'name': 'Voltage', 'unit': 'V', 'decimals': None, 'color': '#245B7A', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': 33.5, 'val_b': -35.51, 'delta': -69.00999999999999, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None} [[33.5], [-35.51]] [33.5, -35.51]
+[fast_blf_core] 警告：未重采样：宽表会因周期不同产生空值
+A/B before copy (5.5, 8.5) {'1': {'Message_180': ['Voltage', 'Current', 'AuxVoltage', 'AuxCurrent']}} {'ch1/Message_180/Voltage', 'ch1/Message_180/AuxCurrent', 'ch1/Message_180/AuxVoltage', 'ch1/Message_180/Current'}
+A/B copied (5.5, 8.5) {'1': {'Message_180': ['Voltage', 'Current', 'AuxVoltage', 'AuxCurrent']}}
+computed [ComputedSignalSpec(key='calc/1798516488507_5996ce', name='DoubleVoltage', unit='V', expr='A * 2', vars={'A': 'ch1/Message_180/Voltage', 'B': 'ch1/Message_180/AuxVoltage'}, align_mode='union', trigger_key='', fixed_hz=100.0)] ['ch1/Message_180/Voltage', 'ch1/Message_180/AuxVoltage', 'ch1/Message_180/Current', 'ch1/Message_180/AuxCurrent', 'calc/1798516488507_5996ce']
+formula check {'key': 'calc/1798516488507_5996ce', 'name': 'DoubleVoltage', 'unit': 'V', 'decimals': None, 'color': '#B58428', 'visible': True, 'hover_val': None, 'val_c': None, 'val_a': 67.0, 'val_b': -71.02, 'delta': -138.01999999999998, 'has_enum': False, 'hover_enum': None, 'enum_c': None, 'enum_a': None, 'enum_b': None}
+[fast_blf_core] 警告：未重采样：宽表会因周期不同产生空值
+exported 301 {'timestamp': '5.5', 'Voltage': '33.5', 'Current': '3.6630000000000003', 'AuxVoltage': '39.76', 'AuxCurrent': '4.289'} {'timestamp': '8.5', 'Voltage': '-35.51', 'Current': '-3.238', 'AuxVoltage': '-29.25', 'AuxCurrent': '-2.612'}
+verified 1050 3150 2101
+verified 550 850 301
+Traceback (most recent call last):
+  File "./tmp/p5fix/check.py", line 168, in <module>
+    assert all(abs(source[k]-v)<1e-9 for k,v in zip(('val_a','val_b','delta'),[*r['expected'],r['expected_delta']]))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "./tmp/p5fix/check.py", line 168, in <genexpr>
+    assert all(abs(source[k]-v)<1e-9 for k,v in zip(('val_a','val_b','delta'),[*r['expected'],r['expected_delta']]))
+                   ~~~~~~~~~^~
+TypeError: unsupported operand type(s) for -: 'NoneType' and 'float'
+
+## verify-final.log
+logs=./tmp/ui-phase1/sol-p5fix-final/run-jtd7cv24
+core-release: existing .venv PASS rc=0
+build-debug: wheels=1 PASS rc=0
+install-debug: PASS rc=0
+core-debug: isolated wheel PASS rc=0
+rust [cargo dev/test]: 228/228 default_ignored=4/4 skips=0 PASS rc=0
+rust-ignored [release]: 4/4 ignored_remaining=0 normal_filtered=228 skips=0 PASS rc=0
+FAILED tests/test_plot_perf_benchmark.py::test_benchmark_records_real_queries_paints_and_spikes
+FAILED tests/test_workspace_lifecycle_persistence.py::test_real_entry_state_change_and_reverse_restore
+FAILED tests/test_workspace_phase4_export.py::test_copy_hidden_and_ranges_then_edit_both_pages
+FAILED tests/test_workspace_prototype.py::test_local_search_no_row_tail_icons_compact_readouts_and_popouts
+FAILED tests/test_workspace_prototype.py::test_workspace_menus_dispatch_once_and_keep_keyboard_shortcuts
+FAILED tests/test_workspace_prototype.py::test_y_column_resize_aligns_header_and_expands_negative_enum_and_long_unit_readings
+FAILED tests/test_workspace_prototype.py::test_signal_row_tooltips_drop_action_instructions_across_modes_and_popout
+7 failed, 379 passed, 11 warnings in 223.27s (0:03:43)
+pytest [release]: 379/386 skipped=0 FAIL rc=1
+acceptance [release]: 56/56 skipped=0 PASS rc=0
+selftest [release]: 1/1 skipped=0 PASS rc=0
+selftest-deep [release]: 1/1 skipped=0 PASS rc=0
+selftest-config [release]: 1/1 skipped=0 PASS rc=0
+selftest-fill [release]: 1/1 skipped=0 PASS rc=0
+selftest-parse [release]: 1/1 skipped=0 PASS rc=0
+selftest-progress [debug]: 1/1 skipped=0 PASS rc=0
+selftest-progress-monotonic [release]: 1/1 skipped=0 PASS rc=0
+selftest-plot [release]: 1/1 skipped=0 PASS rc=0
+selftest-plot-perf [release]: 1/1 skipped=0 PASS rc=0
+Git guard: porcelain + worktree/HEAD diffs unchanged PASS rc=0
+
+## focus-sync.log
+.F...................................................................... [ 92%]
+......                                                                   [100%]
+=================================== FAILURES ===================================
+_______________ test_real_entry_state_change_and_reverse_restore _______________
+tests/test_workspace_lifecycle_persistence.py:171: in test_real_entry_state_change_and_reverse_restore
+    assert ws.live_readouts.model.data(ws.live_readouts.model.index(row0, 5)) != "—"
+E   assert '—' != '—'
+E    +  where '—' = <bound method LiveReadoutModel.data of <gui.plot_live_readouts.LiveReadoutModel(0x12fdbbbc0) at 0x128e9afc0>>(<PySide6.QtCore.QModelIndex(0,5,0x0,LiveReadoutModel(0x12fdbbbc0)) at 0x314409040>)
+E    +    where <bound method LiveReadoutModel.data of <gui.plot_live_readouts.LiveReadoutModel(0x12fdbbbc0) at 0x128e9afc0>> = <gui.plot_live_readouts.LiveReadoutModel(0x12fdbbbc0) at 0x128e9afc0>.data
+E    +      where <gui.plot_live_readouts.LiveReadoutModel(0x12fdbbbc0) at 0x128e9afc0> = <gui.plot_live_readouts.LiveReadoutPanel(0x12fd4f800, name="liveReadoutPanel") at 0x128e83680>.model
+E    +        where <gui.plot_live_readouts.LiveReadoutPanel(0x12fd4f800, name="liveReadoutPanel") at 0x128e83680> = <gui.plot_view.PreviewWorkspace(0x12fd7f010, name="previewWorkspace") at 0x128e8f500>.live_readouts
+E    +    and   <PySide6.QtCore.QModelIndex(0,5,0x0,LiveReadoutModel(0x12fdbbbc0)) at 0x314409040> = <built-in method index of LiveReadoutModel object at 0x128e9afc0>(0, 5)
+E    +      where <built-in method index of LiveReadoutModel object at 0x128e9afc0> = <gui.plot_live_readouts.LiveReadoutModel(0x12fdbbbc0) at 0x128e9afc0>.index
+E    +        where <gui.plot_live_readouts.LiveReadoutModel(0x12fdbbbc0) at 0x128e9afc0> = <gui.plot_live_readouts.LiveReadoutPanel(0x12fd4f800, name="liveReadoutPanel") at 0x128e83680>.model
+E    +          where <gui.plot_live_readouts.LiveReadoutPanel(0x12fd4f800, name="liveReadoutPanel") at 0x128e83680> = <gui.plot_view.PreviewWorkspace(0x12fd7f010, name="previewWorkspace") at 0x128e8f500>.live_readouts
+----------------------------- Captured stderr call -----------------------------
+qt.qpa.fonts: Populating font family aliases took 37 ms. Replace uses of missing font family "Sans Serif" with one that exists to avoid this cost.
+=============================== warnings summary ===============================
+tests/test_workspace_phase2_workbench.py::test_multi_channel_source_anomalies_and_drop_target_hints
+  ./tests/test_workspace_phase2_workbench.py:204: DeprecationWarning: Function: 'QDragEnterEvent.QDragEnterEvent(const QPoint &pos, QFlags<Qt.DropAction> actions, const QMimeData *data, QFlags<Qt.MouseButton> buttons, QFlags<Qt.KeyboardModifier> modifiers)' is marked as deprecated, please check the documentation for more information.
+    enter = QDragEnterEvent(QPoint(5, 5), Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier)
+
+tests/test_workspace_phase2_workbench.py::test_cross_lane_drag_group_move_incompatibility_and_cancel
+  ./tests/test_workspace_phase2_workbench.py:606: DeprecationWarning: Function: 'QDragEnterEvent.QDragEnterEvent(const QPoint &pos, QFlags<Qt.DropAction> actions, const QMimeData *data, QFlags<Qt.MouseButton> buttons, QFlags<Qt.KeyboardModifier> modifiers)' is marked as deprecated, please check the documentation for more information.
+    enter_ev = QDragEnterEvent(r_temp.center(), Qt.DropAction.MoveAction, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_workspace_lifecycle_persistence.py::test_real_entry_state_change_and_reverse_restore
+1 failed, 77 passed, 2 warnings in 79.43s (0:01:19)
+
+## focus-restore.log
+.......                                                                  [100%]
+7 passed, 24 deselected in 31.25s
+
+## First complete regression before GUI timing correction
+.venv/bin/python -m pytest tests/ -q
+........................................................................ [ 18%]
+........................................................................ [ 37%]
+........................................................................ [ 55%]
+...........................F............................................ [ 74%]
+...............................................F........................ [ 93%]
+F............F....FF..F...                                               [100%]
+=================================== FAILURES ===================================
+____________ test_benchmark_records_real_queries_paints_and_spikes _____________
+
+tmp_path = PosixPath('./tmp/ui-phase1/sol-p5fix-final/run-jtd7cv24/tmp/pytest-of-wuzeqin/pytest-0/test_benchmark_records_real_qu0')
+
+    def test_benchmark_records_real_queries_paints_and_spikes(tmp_path):
+        fixture = tmp_path / "fixture"
+        generate(fixture, ticks=64)
+        output = tmp_path / "result.json"
+        benchmark = Path(__file__).with_name("bench_plot_perf.py")
+        subprocess.run([sys.executable, str(benchmark), "--fixture-dir", str(fixture),
+                        "--output", str(output), "--repeat", "2", "--smoke", "--stability-cycles", "1"],
+                       check=True, capture_output=True, text=True, timeout=120)
+        result = json.loads(output.read_text())
+        assert (result["frame_count"], result["signal_count"]) == (384, 24)
+        assert len(result["golden_spikes"]) == 24
+        assert result["window"]["mode"] == "lanes"
+        assert result["environment"]["qt_platform"] == "offscreen"
+        assert result["rss_peak_bytes"] > 0
+        stability = result["stability"]
+        assert stability["cache_invariants"] == "passed" and stability["golden_spikes_after_repeats"] == 24
+        assert len(stability["samples"]) == 3 and stability["warmup"]["rss_current_bytes"] > 0
+        assert stability["after_clear_session"]["pyramid_bytes"] == 0
+        assert stability["after_clear_session"]["waveform_caches"] == 0
+        for name in ("zoom", "pan", "hover", "cursor_a", "cursor_b"):
+            operation = result["operations"][name]
+            assert operation["samples"] == 2 and operation["paint_count"] >= 2
+            assert operation["qt_paint_including_path_build"]["p95_ms"] > 0
+            assert operation["qt_paint_per_interaction"]["count"] == 2
+            assert operation["event_dispatch"]["count"] == 2
+>           assert all(q["array_encoding"] == "f64-native" and q["buckets"] <= q["width"]
+                       for q in operation["queries"])
+E           assert False
+E            +  where False = all(<generator object test_benchmark_records_real_queries_paints_and_spikes.<locals>.<genexpr> at 0x172106b50>)
+
+tests/test_plot_perf_benchmark.py:35: AssertionError
+_______________ test_real_entry_state_change_and_reverse_restore _______________
+
+isolated_app = (<PySide6.QtWidgets.QApplication(0x600001fd2850) at 0x135428e00>, PosixPath('~/Projects/fast_blf_converte...ter/tmp/ui-phase1/sol-p5fix-final/run-jtd7cv24/tmp/pytest-of-wuzeqin/pytest-0/test_real_entry_state_change_a0/config'))
+
+    def test_real_entry_state_change_and_reverse_restore(isolated_app) -> None:
+        app, tmp_path, _cfg = isolated_app
+        w = _launch_real_window(tmp_path)
+        try:
+            w.resize(1366, 768)
+            app.processEvents()
+            keys = _load_demo_four_signals(w)
+            ws = w.preview_workspace
+            ui = w.workspace_prototype
+            panel = w.selected_panel
+            session_before = ws.canvas.session
+
+            ws.create_axis_group("车速共轴", keys[:2])
+            ws.btn_ab.setChecked(True)
+            t0, t1 = ws.current_view_window()
+            ws.canvas.set_cursor_time("a", t0 + (t1 - t0) * 0.25)
+            ws.canvas.set_cursor_time("b", t0 + (t1 - t0) * 0.65)
+            ws.set_live_readouts_expanded(True)
+            app.processEvents()
+
+            orig_canonical = list(panel.keys())
+            orig_visual = _visible_signal_row_keys(panel)
+            assert set(orig_visual) == set(keys)
+
+            # (a) Hide signal -> reverse restore show (data & session preserved, readout restores)
+            panel.visibility_toggled.emit(keys[0], False)
+            app.processEvents()
+            assert not ws.canvas.is_key_visible(keys[0])
+            assert keys[0] in panel.keys()
+            assert ws.canvas.session is session_before
+            row0 = next(r for r in range(ws.live_readouts.model.rowCount()) if ws.live_readouts.model.row_key(r) == keys[0])
+            assert ws.live_readouts.model.data(ws.live_readouts.model.index(row0, 5)) == "—"
+
+            panel.visibility_toggled.emit(keys[0], True)
+            app.processEvents()
+            assert ws.canvas.is_key_visible(keys[0])
+>           assert ws.live_readouts.model.data(ws.live_readouts.model.index(row0, 5)) != "—"
+E           assert '—' != '—'
+E            +  where '—' = <bound method LiveReadoutModel.data of <gui.plot_live_readouts.LiveReadoutModel(0x1239e6c10) at 0x16a216c00>>(<PySide6.QtCore.QModelIndex(0,5,0x0,LiveReadoutModel(0x1239e6c10)) at 0x316d4ec80>)
+E            +    where <bound method LiveReadoutModel.data of <gui.plot_live_readouts.LiveReadoutModel(0x1239e6c10) at 0x16a216c00>> = <gui.plot_live_readouts.LiveReadoutModel(0x1239e6c10) at 0x16a216c00>.data
+E            +      where <gui.plot_live_readouts.LiveReadoutModel(0x1239e6c10) at 0x16a216c00> = <gui.plot_live_readouts.LiveReadoutPanel(0x12397a900, name="liveReadoutPanel") at 0x314d7a440>.model
+E            +        where <gui.plot_live_readouts.LiveReadoutPanel(0x12397a900, name="liveReadoutPanel") at 0x314d7a440> = <gui.plot_view.PreviewWorkspace(0x12394efd0, name="previewWorkspace") at 0x172265ac0>.live_readouts
+E            +    and   <PySide6.QtCore.QModelIndex(0,5,0x0,LiveReadoutModel(0x1239e6c10)) at 0x316d4ec80> = <built-in method index of LiveReadoutModel object at 0x16a216c00>(0, 5)
+E            +      where <built-in method index of LiveReadoutModel object at 0x16a216c00> = <gui.plot_live_readouts.LiveReadoutModel(0x1239e6c10) at 0x16a216c00>.index
+E            +        where <gui.plot_live_readouts.LiveReadoutModel(0x1239e6c10) at 0x16a216c00> = <gui.plot_live_readouts.LiveReadoutPanel(0x12397a900, name="liveReadoutPanel") at 0x314d7a440>.model
+E            +          where <gui.plot_live_readouts.LiveReadoutPanel(0x12397a900, name="liveReadoutPanel") at 0x314d7a440> = <gui.plot_view.PreviewWorkspace(0x12394efd0, name="previewWorkspace") at 0x172265ac0>.live_readouts
+
+tests/test_workspace_lifecycle_persistence.py:168: AssertionError
+_______________ test_copy_hidden_and_ranges_then_edit_both_pages _______________
+
+app = <PySide6.QtWidgets.QApplication(0x600001fd2850) at 0x135428e00>
+tmp_path = PosixPath('./tmp/ui-phase1/sol-p5fix-final/run-jtd7cv24/tmp/pytest-of-wuzeqin/pytest-0/test_copy_hidden_and_ranges_th0')
+
+    def test_copy_hidden_and_ranges_then_edit_both_pages(app, tmp_path):
+        with _window(app) as win:
+            win.switch_workspace("preview", animate=False, persist=False)
+            ws = win.preview_workspace
+            win.uncheck_all_items()
+            win._on_signals_dragged_in([SPD], -1)
+            extra = "ch1/VehSpd/SpdValid"
+            win._on_signals_dragged_in([extra], -1)
+            win._on_selected_visibility_toggled(extra, False)
+            win.switch_workspace("convert", animate=False, persist=False)
+            bar = win.batch_bar
+            assert not win.build_selection()
+            assert bar.wave.hidden == 1
+            bar.copy_btn.click()
+            assert bar.keys == {SPD, extra}
+            assert win.build_selection() == {"1": {"VehSpd": ["Spd", "SpdValid"]}}
+            win.switch_workspace("preview", animate=False, persist=False)
+            ws.btn_start_preview.click()
+            _wait(app, lambda: win.plot_worker is None and ws.has_data(), 15, "load wave")
+            ws.canvas.reset_view()
+            ws.canvas.set_cursor_time("a", 3.5)
+            ws.canvas.set_cursor_time("b", 1.5)
+            win.switch_workspace("convert", animate=False, persist=False)
+            assert not win.chk_time_range.isChecked()
+            ws.canvas.clear_ab_cursors()
+            app.processEvents()
+            assert not bar.ab_btn.isEnabled()
+            assert bar.ab_btn.toolTip() and not win._fill_time_range_from_ab()
+            assert not win.chk_time_range.isChecked()
+            ws.canvas.set_cursor_time("a", 3.5)
+            ws.canvas.set_cursor_time("b", 1.5)
+            app.processEvents()
+>           assert bar.ab_btn.isEnabled()
+E           assert False
+E            +  where False = <built-in method isEnabled of PySide6.QtWidgets.QPushButton object at 0x3178ac3c0>()
+E            +    where <built-in method isEnabled of PySide6.QtWidgets.QPushButton object at 0x3178ac3c0> = <PySide6.QtWidgets.QPushButton(0x134fb0d80, name="paramsPill") at 0x3178ac3c0>.isEnabled
+E            +      where <PySide6.QtWidgets.QPushButton(0x134fb0d80, name="paramsPill") at 0x3178ac3c0> = <gui.batch_export.BatchExportBar(0x134fef230, name="convertQueueCard") at 0x172108d00>.ab_btn
+
+tests/test_workspace_phase4_export.py:44: AssertionError
+_______ test_local_search_no_row_tail_icons_compact_readouts_and_popouts _______
+
+review = <gui.main.MainWindow(0x1326bb9e0) at 0x316d11440>
+
+    def test_local_search_no_row_tail_icons_compact_readouts_and_popouts(review) -> None:
+        w = review
+        ui = w.workspace_prototype
+        ws = w.preview_workspace
+        panel = w.selected_panel
+
+        ui.open_manager()
+        w.add_blf_paths([str(FIXTURES / "multi_channel.blf")])
+        _wait(lambda: w.scan_worker is None)
+        assert "待绑定 DBC" in ui.summary.text()
+
+        w.bind_dbc_to_channel(1, str(FIXTURES / "demo.dbc"))
+        w.bind_dbc_to_channel(2, str(FIXTURES / "demo.dbc"))
+        w.start_parse_signals()
+        _wait(lambda: w.scan_worker is None and w.dbc_worker is None)
+        assert "1 份日志" in ui.summary.text() and "2 个 DBC" in ui.summary.text()
+
+        # Select 4 signals including duplicate signal names across Ch1 & Ch2
+        available = ["ch1/VehSpd/Spd", "ch2/VehSpd/Spd", "ch1/VehSpd/SpdValid", "ch1/BattTemp/Temp1"]
+        assert all(w._find_signal_item(k) is not None for k in available)
+        w.uncheck_all_items()
+        for k in available:
+            w._find_signal_item(k).setCheckState(Qt.CheckState.Checked)
+        ui.done.click()
+        ws.btn_start_preview.click()
+        _wait(lambda: w.plot_worker is None and ws.has_data() and available[0] in ws.visible_keys())
+        session = ws.canvas.session
+        assert session is not None
+
+        # Duplicate-named signals retain channel disambiguation context
+        if "ch1/VehSpd/Spd" in available and "ch2/VehSpd/Spd" in available:
+            assert panel._items_by_key["ch1/VehSpd/Spd"].data(_SEL_DISAMBIG_ROLE) == "Ch1"
+            assert panel._items_by_key["ch2/VehSpd/Spd"].data(_SEL_DISAMBIG_ROLE) == "Ch2"
+
+        # Feedback 3: No gear or remove hit zones at row tail
+        first_item = panel._items_by_key[available[0]]
+        r0 = panel.list.visualItemRect(first_item)
+        tail_pt = QPoint(r0.right() - 8, r0.center().y())
+        assert panel.list._hit_part(first_item, tail_pt) == "body"
+
+        # Feedback 12: Co-axis group collapse state restored after local search; Delete in search only deletes text
+        ws.create_axis_group("速度组", available[:2])
+        QApplication.processEvents()
+        hdr_item = next(
+            panel.list.item(i) for i in range(panel.list.count())
+            if panel.list.is_group_header(panel.list.item(i))
+        )
+        panel.list.toggle_group(hdr_item)
+        assert "速度组" in panel.collapsed_groups()
+        assert panel._items_by_key[available[0]].isHidden()
+
+        panel.edit_filter.setFocus()
+        panel.edit_filter.setText("zzzz_nomatch")
+        QApplication.processEvents()
+        assert panel._filter_empty_wrap.isVisible()
+        QTest.keyClick(panel.edit_filter, Qt.Key.Key_Backspace)
+        assert panel.keys() == available  # Backspace/Delete in search box never deletes signals!
+        panel.btn_clear_filter.click()
+        QApplication.processEvents()
+        assert panel.filter_text() == ""
+        assert not panel._filter_empty_wrap.isVisible()
+        assert "速度组" in panel.collapsed_groups()
+        assert panel._items_by_key[available[0]].isHidden()  # Collapsed state restored!
+        panel.list.toggle_group(
+            next(panel.list.item(i) for i in range(panel.list.count()) if panel.list.is_group_header(panel.list.item(i)))
+        )
+
+        # Feedback 3 + 12: Delete after filtering must NEVER delete filtered-out hidden rows
+        for k in available:
+            panel._items_by_key[k].setSelected(True)
+        last_k = available[-1]
+        panel.edit_filter.setText(last_k)
+        QApplication.processEvents()
+        assert panel._items_by_key[available[0]].isHidden()
+        assert not panel._items_by_key[last_k].isHidden()
+        assert panel.highlighted_keys() == [last_k]
+        QTest.keyClick(panel.list, Qt.Key.Key_Delete)
+        _wait(lambda: last_k not in panel.keys())
+        assert available[0] in panel.keys() and available[1] in panel.keys()
+        panel.clear_filter()
+        # Re-add the deleted signal back without re-opening session
+        w._find_signal_item(last_k).setCheckState(Qt.CheckState.Checked)
+        _wait(lambda: w.plot_worker is None and last_k in ws.canvas.keys())
+
+        # Feedback 2 & 11: Compact readouts — narrow 2-line (40px) vs wide single-line 5-column (28px)
+        ws.btn_ab.click()
+        QApplication.processEvents()
+        rows = panel.list
+>       assert rows.property("compareRows")
+E       assert None
+E        +  where None = <built-in method property of _SelectedSignalList object at 0x317809840>('compareRows')
+E        +    where <built-in method property of _SelectedSignalList object at 0x317809840> = <gui.plot_selected_list._SelectedSignalList(0x134f8e7b0, name="selectedSignalsList") at 0x317809840>.property
+
+tests/test_workspace_prototype.py:262: AssertionError
+----------------------------- Captured stderr call -----------------------------
+This plugin does not support raise()
+________ test_workspace_menus_dispatch_once_and_keep_keyboard_shortcuts ________
+
+plotted = (<gui.main.MainWindow(0x31496e690) at 0x3178e30c0>, <gui.plot_view.PreviewWorkspace(0x314234280, name="previewWorkspace") at 0x172183340>, ['ch1/VehSpd/Spd', 'ch2/VehSpd/Spd', 'ch1/VehSpd/SpdValid', 'ch1/BattTemp/Temp1'])
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x1722061b0>
+
+    def test_workspace_menus_dispatch_once_and_keep_keyboard_shortcuts(plotted, monkeypatch):
+        from PySide6.QtCore import QTimer
+        from PySide6.QtWidgets import QMenu
+        w, ws, keys = plotted
+        ui = w.workspace_prototype
+        panel = w.selected_panel
+        calls = []
+        monkeypatch.setattr(ui.commands, "open_plot_settings", lambda **kw: calls.append(kw))
+
+        def pick_settings():
+            menu = QApplication.activePopupWidget()
+            if isinstance(menu, QMenu):
+                labels = [a for a in menu.actions() if not a.isSeparator()]
+                chosen = next((a for a in labels if a.text() == "绘图设置…"), None)
+                if chosen and len(labels) <= 8:
+                    QTest.mouseClick(menu, Qt.MouseButton.LeftButton, pos=menu.actionGeometry(chosen).center())
+                menu.close()
+
+        QTimer.singleShot(20, pick_settings)
+        rect = panel.list.visualItemRect(panel._items_by_key[keys[1]])
+        panel._on_context_menu(rect.center())
+        assert len(calls) == 1 and calls[0]["focus_key"] == keys[1]
+        ws.canvas._last_context_pos = ws.canvas._lane_group_rects()[0][2].center()
+        QTimer.singleShot(20, pick_settings)
+        ws._on_canvas_context_menu(QPoint(100, 100))
+        assert len(calls) == 2 and calls[1]["focus_key"] == keys[0]
+        ui.commands.batch.trigger()
+        assert len(calls) == 3
+        w._set_preview_sidebar_open(False, animate=False)
+        ws.btn_ab.click()
+        QApplication.processEvents()
+>       assert ws.cursor_float_strip.isVisible()
+E       assert False
+E        +  where False = <built-in method isVisible of CursorFloatStrip object at 0x17211f140>()
+E        +    where <built-in method isVisible of CursorFloatStrip object at 0x17211f140> = <gui.plot_minimap.CursorFloatStrip(0x1227d0d60, name="cursorFloatStrip") at 0x17211f140>.isVisible
+E        +      where <gui.plot_minimap.CursorFloatStrip(0x1227d0d60, name="cursorFloatStrip") at 0x17211f140> = <gui.plot_view.PreviewWorkspace(0x314234280, name="previewWorkspace") at 0x172183340>.cursor_float_strip
+
+tests/test_workspace_prototype.py:617: AssertionError
+----------------------------- Captured stderr call -----------------------------
+This plugin does not support raise()
+This plugin does not support grabbing the keyboard
+This plugin does not support raise()
+This plugin does not support grabbing the keyboard
+_ test_y_column_resize_aligns_header_and_expands_negative_enum_and_long_unit_readings _
+
+plotted = (<gui.main.MainWindow(0x134f78c40) at 0x16a230600>, <gui.plot_view.PreviewWorkspace(0x1227a5fb0, name="previewWorkspace") at 0x1720c6480>, ['ch1/VehSpd/Spd', 'ch2/VehSpd/Spd', 'ch1/VehSpd/SpdValid', 'ch1/BattTemp/Temp1'])
+
+    def test_y_column_resize_aligns_header_and_expands_negative_enum_and_long_unit_readings(plotted):
+        from gui import theme_loader
+        from gui.plot_format import _scaled_font
+
+        w, ws, keys = plotted
+        w.show()
+        QApplication.processEvents()
+        panel = w.selected_panel
+
+        long_enum = "DRIVE_SPORT_ACTIVE_LONG"
+        long_unit = "long-display-unit"
+        payload = dict(
+            single_enabled=True,
+            cursor_c=1.0,
+            ab_enabled=False,
+            rows=[
+                dict(key=keys[0], val_c=56.98, decimals=3, unit="V"),
+                dict(key=keys[1], val_c=-123456.7891, decimals=4, unit="V"),
+                dict(key=keys[2], has_enum=True, val_c=1.0, enum_c=long_enum, decimals=0, unit=""),
+                dict(key=keys[3], val_c=-42.125, decimals=3, unit=long_unit),
+            ],
+        )
+        panel.update_cursor_readout(payload)
+
+        # Full user-precision values are retained without pre-truncating enum strings
+        assert panel._items_by_key[keys[1]].data(_SEL_VAL_ROLE) == "-123456.7891"
+        assert panel._items_by_key[keys[2]].data(_SEL_VAL_ROLE) == f"1 ({long_enum})"
+        assert panel._items_by_key[keys[3]].data(_SEL_VAL_ROLE) == "-42.125"
+
+        val_font = _scaled_font(panel.list.font(), -1.5)
+        val_font.setFamily(theme_loader.mono_font_family())
+        val_fm = QFontMetrics(val_font)
+        unit_fm = QFontMetrics(_scaled_font(panel.list.font(), -2.2))
+
+        # Narrow Y column: adaptive compression kicks in for long negative number
+        panel.set_val_col_width(58)
+        QApplication.processEvents()
+        narrow_cell_w = 58 - 9
+        compressed = format_adaptive_value("-123456.7891", -123456.7891, val_fm, narrow_cell_w)
+        assert compressed.startswith("-") and compressed != "-123456.7891"
+
+        # Widen sidebar & drag Y column wider: full negative number, full enum, and full long unit expand,
+        # while header and all rows share one unified right-alignment anchor instead of sticking to far right.
+        w.preview_splitter.setSizes([460, w.width() - 465])
+        panel.set_val_col_width(250)
+        QApplication.processEvents()
+        eff_w = panel._effective_val_col_width()
+        assert eff_w == 250
+        cell_w = eff_w - 9
+        content_w = int(panel.list.property("workspaceValContentWidth") or 0)
+        max_needed = max(
+            val_fm.horizontalAdvance(f"1 ({long_enum})"),
+            val_fm.horizontalAdvance("-42.125") + unit_fm.horizontalAdvance(f" {long_unit}"),
+            val_fm.horizontalAdvance("-123456.7891") + unit_fm.horizontalAdvance(" V"),
+        )
+        assert content_w == max_needed < cell_w
+        assert panel._lbl_val_col.contentsMargins().right() == 5 + (cell_w - content_w)
+        assert format_adaptive_value("-123456.7891", -123456.7891, val_fm, content_w) == "-123456.7891"
+        assert not panel.list.grab().isNull()
+
+        # Wide 4-column A/B mode also persists & resets dragged total numeric width cleanly
+        ws.btn_ab.click()
+        QApplication.processEvents()
+>       assert panel._wide_compare is True
+E       assert False is True
+E        +  where False = <gui.plot_selected_panel.SelectedSignalsPanel(0x1227848f0, name="selectedSignalsPanel") at 0x317830e80>._wide_compare
+
+tests/test_workspace_prototype.py:685: AssertionError
+__ test_signal_row_tooltips_drop_action_instructions_across_modes_and_popout ___
+
+plotted = (<gui.main.MainWindow(0x1326ade20) at 0x316d07840>, <gui.plot_view.PreviewWorkspace(0x3142139b0, name="previewWorkspace") at 0x172178b80>, ['ch1/VehSpd/Spd', 'ch2/VehSpd/Spd', 'ch1/VehSpd/SpdValid', 'ch1/BattTemp/Temp1'])
+
+    def test_signal_row_tooltips_drop_action_instructions_across_modes_and_popout(plotted):
+        from PySide6.QtGui import QHelpEvent
+
+        w, ws, keys = plotted
+        w.show()
+        QApplication.processEvents()
+        panel = w.selected_panel
+        banned = ("点击勾选框", "点击色标", "双击独奏", "右键打开绘图设置", "Delete 移除")
+
+        def assert_clean_tips():
+            for k in keys:
+                tip = panel._items_by_key[k].toolTip()
+                assert tip
+                for phrase in banned:
+                    assert phrase not in tip
+
+        # Normal state + duplicate-name source disambiguation
+        assert_clean_tips()
+        assert "Spd (Ch1)" in panel._items_by_key[keys[0]].toolTip()
+        assert "Spd (Ch2)" in panel._items_by_key[keys[1]].toolTip()
+
+        # Checkbox and color swatch each retain short dedicated tooltips
+        r0 = panel.list.visualItemRect(panel._items_by_key[keys[0]])
+        chk_pt = _SelectedSignalDelegate.check_rect(r0).center()
+        dot_pt = _SelectedSignalDelegate.dot_rect(r0).center()
+        assert panel.list.viewportEvent(QHelpEvent(QEvent.Type.ToolTip, chk_pt, panel.list.viewport().mapToGlobal(chk_pt)))
+        assert panel.list.viewportEvent(QHelpEvent(QEvent.Type.ToolTip, dot_pt, panel.list.viewport().mapToGlobal(dot_pt)))
+
+        # Cursor C, A/B cursors, update_visuals loading->loaded transition, and floating window
+        ws.btn_single_cursor.click()
+        QApplication.processEvents()
+>       assert "C:" in panel._items_by_key[keys[0]].toolTip()
+E       assert 'C:' in '<div style="white-space:pre-wrap">Spd (Ch1) [km/h]\nCh1 · VehSpd</div>'
+E        +  where '<div style="white-space:pre-wrap">Spd (Ch1) [km/h]\nCh1 · VehSpd</div>' = <built-in method toolTip of PySide6.QtWidgets.QListWidgetItem object at 0x316dcfdc0>()
+E        +    where <built-in method toolTip of PySide6.QtWidgets.QListWidgetItem object at 0x316dcfdc0> = <PySide6.QtWidgets.QListWidgetItem object at 0x316dcfdc0>.toolTip
+
+tests/test_workspace_prototype.py:834: AssertionError
+----------------------------- Captured stderr call -----------------------------
+This plugin does not support raise()
+=============================== warnings summary ===============================
+tests/test_external_drop_routing.py::test_drag_highlight_csv_xlsx_targets_external_group
+tests/test_external_drop_routing.py::test_drag_highlight_csv_xlsx_targets_external_group
+tests/test_external_drop_routing.py::test_drag_highlight_csv_xlsx_targets_external_group
+tests/test_external_drop_routing.py::test_drag_highlight_blf_and_dbc_stay_in_their_groups
+tests/test_external_drop_routing.py::test_drag_highlight_blf_and_dbc_stay_in_their_groups
+tests/test_external_drop_routing.py::test_drag_fbc_shows_whole_window_open_project_overlay
+  ./tests/test_external_drop_routing.py:17: DeprecationWarning: Function: 'QDragEnterEvent.QDragEnterEvent(const QPoint &pos, QFlags<Qt.DropAction> actions, const QMimeData *data, QFlags<Qt.MouseButton> buttons, QFlags<Qt.KeyboardModifier> modifiers)' is marked as deprecated, please check the documentation for more information.
+    ev = cls(
+
+tests/test_external_drop_routing.py::test_drag_highlight_csv_xlsx_targets_external_group
+tests/test_external_drop_routing.py::test_drag_highlight_csv_xlsx_targets_external_group
+tests/test_external_drop_routing.py::test_drag_highlight_csv_xlsx_targets_external_group
+  ./tests/test_external_drop_routing.py:17: DeprecationWarning: Function: 'QDragMoveEvent.QDragMoveEvent(const QPoint &pos, QFlags<Qt.DropAction> actions, const QMimeData *data, QFlags<Qt.MouseButton> buttons, QFlags<Qt.KeyboardModifier> modifiers, QEvent.Type type)' is marked as deprecated, please check the documentation for more information.
+    ev = cls(
+
+tests/test_workspace_phase2_workbench.py::test_multi_channel_source_anomalies_and_drop_target_hints
+  ./tests/test_workspace_phase2_workbench.py:204: DeprecationWarning: Function: 'QDragEnterEvent.QDragEnterEvent(const QPoint &pos, QFlags<Qt.DropAction> actions, const QMimeData *data, QFlags<Qt.MouseButton> buttons, QFlags<Qt.KeyboardModifier> modifiers)' is marked as deprecated, please check the documentation for more information.
+    enter = QDragEnterEvent(QPoint(5, 5), Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier)
+
+tests/test_workspace_phase2_workbench.py::test_cross_lane_drag_group_move_incompatibility_and_cancel
+  ./tests/test_workspace_phase2_workbench.py:606: DeprecationWarning: Function: 'QDragEnterEvent.QDragEnterEvent(const QPoint &pos, QFlags<Qt.DropAction> actions, const QMimeData *data, QFlags<Qt.MouseButton> buttons, QFlags<Qt.KeyboardModifier> modifiers)' is marked as deprecated, please check the documentation for more information.
+    enter_ev = QDragEnterEvent(r_temp.center(), Qt.DropAction.MoveAction, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_plot_perf_benchmark.py::test_benchmark_records_real_queries_paints_and_spikes
+FAILED tests/test_workspace_lifecycle_persistence.py::test_real_entry_state_change_and_reverse_restore
+FAILED tests/test_workspace_phase4_export.py::test_copy_hidden_and_ranges_then_edit_both_pages
+FAILED tests/test_workspace_prototype.py::test_local_search_no_row_tail_icons_compact_readouts_and_popouts
+FAILED tests/test_workspace_prototype.py::test_workspace_menus_dispatch_once_and_keep_keyboard_shortcuts
+FAILED tests/test_workspace_prototype.py::test_y_column_resize_aligns_header_and_expands_negative_enum_and_long_unit_readings
+FAILED tests/test_workspace_prototype.py::test_signal_row_tooltips_drop_action_instructions_across_modes_and_popout
+7 failed, 379 passed, 11 warnings in 223.27s (0:03:43)
