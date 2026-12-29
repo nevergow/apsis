@@ -13,9 +13,10 @@ import math
 import re
 
 from PySide6.QtCore import QEvent, QMimeData, QPoint, QPointF, QRect, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QDrag, QFont, QFontMetrics, QFontMetricsF, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QApplication,
     QListWidget,
     QListWidgetItem,
     QStyle,
@@ -34,6 +35,15 @@ try:
         SIGNAL_DRAG_MIME,
         _scaled_font,
     )
+    from workspace_signal_sort import status_placeholder
+    from workspace_signal_sort_drag import (  # type: ignore
+        WORKBENCH_DRAG_MIME,
+        DragPayload,
+        DropDecision,
+        DropPreviewOverlay,
+        VisualRowInfo,
+        evaluate_drop_target,
+    )
 except ImportError:
     from gui import i18n  # type: ignore
     from gui import icons as ui_icons  # type: ignore
@@ -42,6 +52,15 @@ except ImportError:
     from gui.plot_format import (  # type: ignore
         SIGNAL_DRAG_MIME,
         _scaled_font,
+    )
+    from gui.workspace_signal_sort import status_placeholder
+    from gui.workspace_signal_sort_drag import (  # type: ignore
+        WORKBENCH_DRAG_MIME,
+        DragPayload,
+        DropDecision,
+        DropPreviewOverlay,
+        VisualRowInfo,
+        evaluate_drop_target,
     )
 
 _SEL_KEY_ROLE = Qt.ItemDataRole.UserRole + 1
@@ -67,6 +86,8 @@ _SEL_COMPARE_ROLE = Qt.ItemDataRole.UserRole + 19
 _SEL_DISAMBIG_ROLE = Qt.ItemDataRole.UserRole + 20
 _SEL_RAW_NUMS_ROLE = Qt.ItemDataRole.UserRole + 21
 _SEL_EXPR_ROLE = Qt.ItemDataRole.UserRole + 22
+_SEL_CALC_ERROR_ROLE = Qt.ItemDataRole.UserRole + 23
+_SEL_HAS_ENUM_ROLE = Qt.ItemDataRole.UserRole + 24
 
 _COMPACT_EXP_RE = re.compile(r"e([+-])0*(\d+)$", re.IGNORECASE)
 
@@ -268,7 +289,12 @@ class _SelectedSignalDelegate(QStyledItemDelegate):
         badge_rect = QRectF(
             r.right() - 8 - badge_w, r.top() + (r.height() - badge_h) * 0.5, badge_w, badge_h
         )
-        avail = max(0, int(badge_rect.left()) - 6 - text_left)
+        view = opt.widget
+        drag_locked = bool(view and view.property("dragLocked"))
+        grip_reserve = 10 if (hovered and view and view.property("workspaceColumns") and not drag_locked) else 0
+        if grip_reserve:
+            self._paint_drag_grip(painter, int(badge_rect.left()) - 9, r.center().y(), pal.text_muted)
+        avail = max(0, int(badge_rect.left()) - 6 - grip_reserve - text_left)
         if avail > 8:
             painter.setFont(font)
             painter.setPen(QColor(pal.text_primary))
@@ -321,6 +347,8 @@ class _SelectedSignalDelegate(QStyledItemDelegate):
         name = str(index.data(_SEL_NAME_ROLE) or index.data(_SEL_KEY_ROLE) or "")
         unit = str(index.data(_SEL_UNIT_ROLE) or "").strip()
         val_text = str(index.data(_SEL_VAL_ROLE) or "").strip()
+        missing_reason = str(index.data(_SEL_MISSING_REASON_ROLE) or "").strip()
+        calc_error = str(index.data(_SEL_CALC_ERROR_ROLE) or "").strip()
 
         view = opt.widget
         show_units = bool(getattr(view, "_show_units", True)) if view is not None else True
@@ -339,7 +367,7 @@ class _SelectedSignalDelegate(QStyledItemDelegate):
         full_r = QRect(r)
         if compare and not wide_compare:
             values = index.data(_SEL_COMPARE_ROLE)
-            if not visible or pending or loading:
+            if not visible or pending or loading or missing_reason or calc_error:
                 values = ("—", "—", "—")
                 raw_nums = None
             if values:
@@ -501,12 +529,23 @@ class _SelectedSignalDelegate(QStyledItemDelegate):
                     bounds.append(bounds[-1] + base_cw + (1 if ci < rem else 0))
 
                 cmp_vals = index.data(_SEL_COMPARE_ROLE) or ("—", "—", "—")
-                y_disp = val_text if (visible and val_text) else "—"
+                has_real_y = bool(visible and not missing_reason and not calc_error and val_text and val_text != "—")
+                ph = status_placeholder(
+                    visible=visible,
+                    pending=pending,
+                    loading=loading,
+                    missing_reason=missing_reason,
+                    calc_error=calc_error,
+                    has_sample=has_real_y,
+                    narrow=(base_cw < 54),
+                )
+                y_disp = val_text if has_real_y else (ph[0] if ph else "—")
+                row_ok = bool(visible and not missing_reason and not calc_error)
                 cells = (
-                    (y_disp, raw_nums[0] if raw_nums else None, False, True),
-                    (str(cmp_vals[0]) if visible else "—", raw_nums[1] if (raw_nums and len(raw_nums) > 1) else None, False, False),
-                    (str(cmp_vals[1]) if visible else "—", raw_nums[2] if (raw_nums and len(raw_nums) > 2) else None, False, False),
-                    (str(cmp_vals[2]) if visible else "—", raw_nums[3] if (raw_nums and len(raw_nums) > 3) else None, True, False),
+                    (y_disp, raw_nums[0] if (raw_nums and has_real_y) else None, False, True),
+                    (str(cmp_vals[0]) if row_ok else "—", raw_nums[1] if (raw_nums and len(raw_nums) > 1 and row_ok) else None, False, False),
+                    (str(cmp_vals[1]) if row_ok else "—", raw_nums[2] if (raw_nums and len(raw_nums) > 2 and row_ok) else None, False, False),
+                    (str(cmp_vals[2]) if row_ok else "—", raw_nums[3] if (raw_nums and len(raw_nums) > 3 and row_ok) else None, True, False),
                 )
                 grid_pen = QPen(QColor(pal.border), 1.0)
                 for ci, (c_txt, c_raw, is_signed, is_primary) in enumerate(cells):
@@ -515,16 +554,18 @@ class _SelectedSignalDelegate(QStyledItemDelegate):
                     painter.drawLine(cx_l, full_r.top() + 2, cx_l, full_r.bottom() - 2)
                     pad_r = 5 if ci == 3 else 4
                     c_box = QRect(cx_l + 3, r.top(), max(10, cx_r - cx_l - 3 - pad_r), r.height())
-                    has_v = bool(visible and c_txt and c_txt != "—")
+                    has_v = bool(row_ok and c_txt and c_txt not in ("—", "无样本", "No data"))
                     shown = format_adaptive_value(
-                        c_txt if has_v else "—",
+                        c_txt,
                         c_raw if has_v else None,
                         val_fm,
                         c_box.width(),
                         signed=is_signed,
                     )
                     painter.setFont(val_font)
-                    if not has_v:
+                    if ci == 0 and (calc_error or missing_reason):
+                        painter.setPen(QColor(pal.error if calc_error else pal.warning))
+                    elif not has_v:
                         painter.setPen(QColor(pal.text_muted))
                     elif is_primary:
                         painter.setPen(QColor(pal.text_primary))
@@ -539,19 +580,31 @@ class _SelectedSignalDelegate(QStyledItemDelegate):
                 text_right = col_x0 - 5
                 avail_w = max(0, text_right - text_left)
             elif workspace:
-                val_display = val_text if (visible and val_text) else "—"
-                has_num = bool(visible and val_display != "—")
+                col_w = int(getattr(view, "_val_col_w", None) or 86)
+                col_w = max(44, min(col_w, max(44, full_r.width() - text_left - 56)))
+                div_x = full_r.right() - col_w
+                cell_right = full_r.right() - 5
+                cell_left = div_x + 4
+                cell_w = max(16, cell_right - cell_left)
+                has_num = bool(visible and not missing_reason and not calc_error and val_text and val_text != "—")
+                ph = status_placeholder(
+                    visible=visible,
+                    pending=pending,
+                    loading=loading,
+                    missing_reason=missing_reason,
+                    calc_error=calc_error,
+                    has_sample=has_num,
+                    narrow=(cell_w < 56),
+                )
+                val_display = val_text if has_num else (ph[0] if ph else "—")
                 val_font = QFont(opt.font)
                 val_font.setFamily(theme_loader.mono_font_family())
                 val_font.setStyleHint(QFont.StyleHint.Monospace)
                 val_font = _scaled_font(val_font, -1.5, weight=QFont.Weight.Medium)
                 val_fm = QFontMetrics(val_font)
                 unit_font = _scaled_font(opt.font, -2.2, weight=QFont.Weight.Normal)
-                unit_fm = QFontMetrics(unit_font)
+                unit_fm = QFontMetricsF(unit_font)
 
-                col_w = int(getattr(view, "_val_col_w", None) or 86)
-                col_w = max(44, min(col_w, max(44, full_r.width() - text_left - 56)))
-                div_x = full_r.right() - col_w
                 painter.setPen(QPen(QColor(pal.border), 1.0))
                 line_bot = r.bottom() - 1 if compare else full_r.bottom() - 2
                 painter.drawLine(div_x, full_r.top() + 2, div_x, line_bot)
@@ -559,15 +612,14 @@ class _SelectedSignalDelegate(QStyledItemDelegate):
                 compact_unit_mode = bool(view.property("compactUnit"))
                 concentrated_unit = compact_unit_mode
                 unit_suffix = f" {unit}" if (show_units and unit and has_num and not compact_unit_mode) else ""
-                cell_right = full_r.right() - 5
-                cell_left = div_x + 4
-                cell_w = max(16, cell_right - cell_left)
                 val_w = val_fm.horizontalAdvance(val_display)
-                unit_w = unit_fm.horizontalAdvance(unit_suffix) if unit_suffix else 0
+                # 短单位的实际宽度可能为 16.41 px，取整到 16 px 再省略会只剩“…”。
+                unit_w = math.ceil(unit_fm.horizontalAdvance(unit_suffix)) if unit_suffix else 0
                 if unit_w > 0 and val_w + unit_w > cell_w:
                     if cell_w - val_w >= 28:
                         # 数值已能按完整精度展开，用剩余列宽展示长单位前缀
-                        unit_w = cell_w - val_w
+                        unit_suffix = unit_fm.elidedText(unit_suffix, Qt.TextElideMode.ElideRight, cell_w - val_w)
+                        unit_w = math.ceil(unit_fm.horizontalAdvance(unit_suffix))
                     else:
                         # 数值空间紧张时自动将单位集中到信号名旁，保证关键有效位
                         unit_w = 0
@@ -580,17 +632,15 @@ class _SelectedSignalDelegate(QStyledItemDelegate):
                     col_content_w = min(cell_w, max(73, val_w + unit_w))
                 right_cursor = min(cell_right, cell_left + min(cell_w, max(73, col_content_w)))
                 if unit_suffix and unit_w > 0:
-                    elided_unit = unit_fm.elidedText(unit_suffix, Qt.TextElideMode.ElideRight, unit_w)
-                    actual_uw = unit_fm.horizontalAdvance(elided_unit)
-                    u_rect = QRect(right_cursor - actual_uw, r.top(), actual_uw, r.height())
+                    u_rect = QRect(right_cursor - unit_w, r.top(), unit_w, r.height())
                     painter.setFont(unit_font)
                     painter.setPen(QColor(pal.text_muted))
                     painter.drawText(
                         u_rect,
                         int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
-                        elided_unit,
+                        unit_suffix,
                     )
-                    right_cursor -= actual_uw
+                    right_cursor -= unit_w
                 num_budget = max(14, right_cursor - cell_left)
                 y_raw = raw_nums[0] if (raw_nums and len(raw_nums) > 0) else None
                 shown_num = format_adaptive_value(
@@ -598,7 +648,12 @@ class _SelectedSignalDelegate(QStyledItemDelegate):
                 )
                 num_rect = QRect(cell_left, r.top(), num_budget, r.height())
                 painter.setFont(val_font)
-                painter.setPen(QColor(pal.text_primary if has_num else pal.text_muted))
+                if calc_error:
+                    painter.setPen(QColor(pal.error))
+                elif missing_reason:
+                    painter.setPen(QColor(pal.warning))
+                else:
+                    painter.setPen(QColor(pal.text_primary if has_num else pal.text_muted))
                 painter.drawText(
                     num_rect,
                     int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
@@ -616,14 +671,17 @@ class _SelectedSignalDelegate(QStyledItemDelegate):
                 val_font = _scaled_font(val_font, -1.5, weight=QFont.Weight.Medium)
                 val_fm = QFontMetrics(val_font)
                 unit_font = _scaled_font(opt.font, -2.2, weight=QFont.Weight.Normal)
-                unit_fm = QFontMetrics(unit_font)
+                unit_fm = QFontMetricsF(unit_font)
 
                 custom_val_w = getattr(view, "_val_col_w", None) if view is not None else None
                 if custom_val_w is not None:
                     max_val_w = max(44, min(int(custom_val_w), max(44, avail_w - 36)))
                 else:
                     max_val_w = min(142 if unit_suffix else 116, max(56, int(avail_w * 0.50)))
-                unit_w = min(46, unit_fm.horizontalAdvance(unit_suffix)) if unit_suffix else 0
+                unit_w = math.ceil(unit_fm.horizontalAdvance(unit_suffix)) if unit_suffix else 0
+                if unit_w > 46:
+                    unit_suffix = unit_fm.elidedText(unit_suffix, Qt.TextElideMode.ElideRight, 46)
+                    unit_w = math.ceil(unit_fm.horizontalAdvance(unit_suffix))
                 num_budget = max(28, max_val_w - unit_w)
                 elided_num = val_fm.elidedText(val_display, Qt.TextElideMode.ElideLeft, num_budget)
                 num_w = val_fm.horizontalAdvance(elided_num)
@@ -631,17 +689,15 @@ class _SelectedSignalDelegate(QStyledItemDelegate):
 
                 right_cursor = text_right
                 if unit_suffix and unit_w > 0:
-                    elided_unit = unit_fm.elidedText(unit_suffix, Qt.TextElideMode.ElideRight, unit_w)
-                    actual_uw = unit_fm.horizontalAdvance(elided_unit)
-                    u_rect = QRect(right_cursor - actual_uw, r.top(), actual_uw, r.height())
+                    u_rect = QRect(right_cursor - unit_w, r.top(), unit_w, r.height())
                     painter.setFont(unit_font)
                     painter.setPen(QColor(pal.text_muted))
                     painter.drawText(
                         u_rect,
                         int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
-                        elided_unit,
+                        unit_suffix,
                     )
-                    right_cursor -= actual_uw
+                    right_cursor -= unit_w
                 num_rect = QRect(right_cursor - num_w - 2, r.top(), num_w + 2, r.height())
                 painter.setFont(val_font)
                 painter.setPen(QColor(pal.text_primary if has_num else pal.text_muted))
@@ -661,9 +717,12 @@ class _SelectedSignalDelegate(QStyledItemDelegate):
             sub_font = _scaled_font(opt.font, -2.1, weight=QFont.Weight.Normal)
             sub_fm = QFontMetrics(sub_font)
             is_computed = bool(index.data(_SEL_COMPUTED_ROLE))
-            missing_reason = str(index.data(_SEL_MISSING_REASON_ROLE) or "")
             disambig = str(index.data(_SEL_DISAMBIG_ROLE) or "").strip() if workspace else ""
             disp_name = f"ƒ {name}" if is_computed else name
+            if workspace and hovered and not bool(view.property("dragLocked")) and avail_w > 42:
+                self._paint_drag_grip(painter, text_right - 5, r.center().y(), pal.text_muted)
+                text_right -= 9
+                avail_w = max(0, text_right - text_left)
 
             # 构建右侧轻量后缀（优先保留同名信号区分来源，窄宽时集中展示单位）
             meta_parts: list[str] = []
@@ -676,7 +735,9 @@ class _SelectedSignalDelegate(QStyledItemDelegate):
             name_budget = max(16, avail_w - suffix_w) if suffix_w > 0 else avail_w
 
             painter.setFont(name_font)
-            if missing_reason or not visible:
+            if calc_error:
+                painter.setPen(QColor(pal.error))
+            elif missing_reason or not visible:
                 painter.setPen(QColor(pal.text_muted))
             else:
                 painter.setPen(QColor(pal.text_primary))
@@ -701,6 +762,18 @@ class _SelectedSignalDelegate(QStyledItemDelegate):
 
         painter.restore()
 
+    @staticmethod
+    def _paint_drag_grip(painter: QPainter, x: int, cy: int, color_hex: str) -> None:
+        painter.save()
+        painter.setPen(Qt.PenStyle.NoPen)
+        col = QColor(color_hex)
+        col.setAlpha(155)
+        painter.setBrush(col)
+        for dx in (0, 3):
+            for dy in (-4, 0, 4):
+                painter.drawEllipse(QPointF(float(x + dx), float(cy + dy)), 1.0, 1.0)
+        painter.restore()
+
 
 class _SelectedSignalList(QListWidget):
     """支持内部拖拽排序、从 DBC 树拖入信号、点击热区与 Delete 键移除的已选信号列表。"""
@@ -716,6 +789,7 @@ class _SelectedSignalList(QListWidget):
     signal_double_clicked = Signal(str)
     signals_dropped = Signal(list, int)
     order_changed = Signal(list)
+    cross_lane_drop_requested = Signal(object, object)
     # 图例分组折叠/展开（仅影响图例展示；不触碰波形显隐）
     group_collapse_changed = Signal(str, bool)
 
@@ -740,7 +814,25 @@ class _SelectedSignalList(QListWidget):
         self._drop_active: bool = False
         self._show_units: bool = True
         self._val_col_w: int | None = None
+        self._drag_lock_reason: str = ""
+        self._press_pos: QPoint | None = None
+        self._pressed_group_row: int = -1
+        self._drag_started: bool = False
+        self.canonical_order_provider = None
+        self.library_signal_info = None
+        self._drop_overlay = DropPreviewOverlay(self.viewport())
         self.model().rowsMoved.connect(self._on_internal_rows_moved)
+
+    def set_drag_locked(self, locked: bool, reason: str = "") -> None:
+        flag = bool(locked)
+        self._drag_lock_reason = str(reason or "") if flag else ""
+        self.setProperty("dragLocked", flag)
+        if not bool(self.property("workspaceColumns")):
+            self.setDragEnabled(not flag)
+        self.viewport().update()
+
+    def drag_lock_reason(self) -> str:
+        return self._drag_lock_reason
 
     def val_col_width(self) -> int | None:
         return self._val_col_w
@@ -838,12 +930,18 @@ class _SelectedSignalList(QListWidget):
             self.order_changed.emit(keys)
 
     def mousePressEvent(self, event) -> None:  # noqa: N802
+        self._pressed_group_row = -1
+        self._press_pos = None
+        self._drag_started = False
         if event.button() == Qt.MouseButton.LeftButton:
             pos = event.position().toPoint()
             item = self.itemAt(pos)
             if item is not None:
                 if self.is_group_header(item):
-                    if event.button() == Qt.MouseButton.LeftButton:
+                    if bool(self.property("workspaceColumns")):
+                        self._pressed_group_row = self.row(item)
+                        self._press_pos = QPoint(pos)
+                    else:
                         self.toggle_group(item)
                     event.accept()
                     return
@@ -871,8 +969,30 @@ class _SelectedSignalList(QListWidget):
                     event.accept()
                     return
                 if key:
+                    if bool(self.property("workspaceColumns")):
+                        self._press_pos = QPoint(pos)
                     self.signal_selected.emit(key)
         super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:  # noqa: N802
+        if (
+            event.button() == Qt.MouseButton.LeftButton
+            and self._pressed_group_row >= 0
+            and not self._drag_started
+        ):
+            pos = event.position().toPoint()
+            item = self.itemAt(pos)
+            pressed_item = self.item(self._pressed_group_row)
+            self._pressed_group_row = -1
+            self._press_pos = None
+            if item is not None and item is pressed_item and self.is_group_header(item):
+                self.toggle_group(item)
+                event.accept()
+                return
+        self._pressed_group_row = -1
+        self._press_pos = None
+        self._drag_started = False
+        super().mouseReleaseEvent(event)
 
     def mouseDoubleClickEvent(self, event) -> None:  # noqa: N802
         if event.button() == Qt.MouseButton.LeftButton:
@@ -925,6 +1045,18 @@ class _SelectedSignalList(QListWidget):
 
     def mouseMoveEvent(self, event) -> None:  # noqa: N802
         pos = event.position().toPoint()
+        if (
+            bool(self.property("workspaceColumns"))
+            and (event.buttons() & Qt.MouseButton.LeftButton)
+            and self._press_pos is not None
+            and not self._drag_started
+            and (pos - self._press_pos).manhattanLength() >= QApplication.startDragDistance()
+        ):
+            self._drag_started = True
+            self._start_workbench_drag()
+            self._pressed_group_row = -1
+            self._press_pos = None
+            return
         item = self.itemAt(pos)
         new_row = self.row(item) if item is not None else -1
         new_part = self._hit_part(item, pos) if item is not None else ""
@@ -941,7 +1073,8 @@ class _SelectedSignalList(QListWidget):
         if new_key != self._hovered_key:
             self._hovered_key = new_key
             self.signal_hovered.emit(new_key)
-        super().mouseMoveEvent(event)
+        if not bool(self.property("workspaceColumns")):
+            super().mouseMoveEvent(event)
 
     def leaveEvent(self, event) -> None:  # noqa: N802
         self.viewport().setCursor(Qt.CursorShape.ArrowCursor)
@@ -980,7 +1113,146 @@ class _SelectedSignalList(QListWidget):
             return []
         return [str(k) for k in parsed if k]
 
+    def _build_drag_payload(self) -> DragPayload | None:
+        if self._pressed_group_row >= 0:
+            header = self.item(self._pressed_group_row)
+            if header is not None and self.is_group_header(header):
+                gname = str(header.data(_SEL_GROUP_HEADER_ROLE) or "").strip()
+                members = [
+                    str(m.data(_SEL_KEY_ROLE) or "")
+                    for m in self._group_member_items(header)
+                    if m is not None and m.data(_SEL_KEY_ROLE)
+                ]
+                if gname and members:
+                    return DragPayload(kind="group", keys=members, group_name=gname)
+        keys = [
+            str(it.data(_SEL_KEY_ROLE) or "")
+            for it in self.selectedItems()
+            if it is not None and not it.isHidden() and it.data(_SEL_KEY_ROLE)
+        ]
+        if not keys and self._press_pos is not None:
+            it = self.itemAt(self._press_pos)
+            if it is not None and it.data(_SEL_KEY_ROLE):
+                keys = [str(it.data(_SEL_KEY_ROLE))]
+        if not keys:
+            return None
+        # Preserve canonical visual order among selected rows
+        sel_set = set(keys)
+        ordered = [
+            str(self.item(i).data(_SEL_KEY_ROLE))
+            for i in range(self.count())
+            if self.item(i) is not None and str(self.item(i).data(_SEL_KEY_ROLE) or "") in sel_set
+        ]
+        return DragPayload(kind="signals", keys=ordered or keys)
+
+    def _start_workbench_drag(self) -> None:
+        payload = self._build_drag_payload()
+        if payload is None:
+            return
+        mime = QMimeData()
+        mime.setData(WORKBENCH_DRAG_MIME, payload.encode())
+        mime.setData(SIGNAL_DRAG_MIME, json.dumps(payload.keys, ensure_ascii=False).encode("utf-8"))
+        drag = QDrag(self)
+        drag.setMimeData(mime)
+        try:
+            drag.exec(Qt.DropAction.MoveAction)
+        finally:
+            self._drop_overlay.clear()
+
+    def _collect_visual_rows(self) -> tuple[list[VisualRowInfo], list[str], dict[str, str], dict[str, bool], dict[str, str]]:
+        rows: list[VisualRowInfo] = []
+        group_of_key: dict[str, str] = {}
+        enum_of_key: dict[str, bool] = {}
+        missing_of_key: dict[str, str] = {}
+        fallback_order: list[str] = []
+        for i in range(self.count()):
+            it = self.item(i)
+            if it is None:
+                continue
+            if self.is_group_header(it):
+                gname = str(it.data(_SEL_GROUP_HEADER_ROLE) or "").strip()
+                if not it.isHidden():
+                    rows.append(
+                        VisualRowInfo(
+                            row_index=i,
+                            rect=self.visualItemRect(it),
+                            is_header=True,
+                            key="",
+                            group_name=gname,
+                            label=gname,
+                            collapsed=bool(it.data(_SEL_GROUP_COLLAPSED_ROLE)),
+                        )
+                    )
+                continue
+            k = str(it.data(_SEL_KEY_ROLE) or "")
+            if not k:
+                continue
+            fallback_order.append(k)
+            g = str(it.data(_SEL_GROUP_ROLE) or "").strip()
+            group_of_key[k] = g
+            enum_of_key[k] = bool(it.data(_SEL_HAS_ENUM_ROLE))
+            missing_of_key[k] = str(it.data(_SEL_MISSING_REASON_ROLE) or "").strip()
+            if not it.isHidden():
+                nm = str(it.data(_SEL_NAME_ROLE) or k)
+                dis = str(it.data(_SEL_DISAMBIG_ROLE) or "").strip()
+                rows.append(
+                    VisualRowInfo(
+                        row_index=i,
+                        rect=self.visualItemRect(it),
+                        is_header=False,
+                        key=k,
+                        group_name=g,
+                        label=f"{nm} ({dis})" if dis else nm,
+                    )
+                )
+        canonical = (
+            list(self.canonical_order_provider())
+            if callable(self.canonical_order_provider)
+            else fallback_order
+        )
+        return rows, canonical, group_of_key, enum_of_key, missing_of_key
+
+    def evaluate_drop_at(self, pos: QPoint, payload: DragPayload) -> DropDecision:
+        rows, canonical, group_of_key, enum_of_key, missing_of_key = self._collect_visual_rows()
+        if payload.kind == "library" and self.library_signal_info:
+            for key in payload.keys:
+                enum_of_key[key], missing_of_key[key] = self.library_signal_info(key)
+                if missing_of_key[key]:
+                    return DropDecision(False, "noop", reason=(
+                        "Source unavailable" if i18n.current_language() == "en" else "信号来源不可用"
+                    ))
+        return evaluate_drop_target(
+            rows,
+            pos,
+            payload,
+            canonical_order=canonical,
+            group_of_key=group_of_key,
+            enum_of_key=enum_of_key,
+            missing_of_key=missing_of_key,
+            drag_locked_reason=self._drag_lock_reason,
+        )
+
+    def _decode_drag_payload(self, mime: QMimeData) -> DragPayload | None:
+        if mime.hasFormat(WORKBENCH_DRAG_MIME):
+            return DragPayload.decode(bytes(mime.data(WORKBENCH_DRAG_MIME)))
+        if mime.hasFormat(SIGNAL_DRAG_MIME):
+            keys = self._decode_signal_mime(mime)
+            if keys:
+                return DragPayload(kind="library", keys=keys)
+        return None
+
     def dragEnterEvent(self, event) -> None:  # noqa: N802
+        if bool(self.property("workspaceColumns")):
+            payload = self._decode_drag_payload(event.mimeData())
+            if payload is not None:
+                self._drop_active = True
+                self.setProperty("dropActive", True)
+                dec = self.evaluate_drop_at(event.position().toPoint(), payload)
+                self._drop_overlay.set_decision(dec)
+                event.acceptProposedAction()
+                return
+            event.ignore()
+            return
         if event.mimeData().hasFormat(SIGNAL_DRAG_MIME):
             self._drop_active = True
             self.setProperty("dropActive", True)
@@ -994,6 +1266,16 @@ class _SelectedSignalList(QListWidget):
         event.ignore()
 
     def dragMoveEvent(self, event) -> None:  # noqa: N802
+        if bool(self.property("workspaceColumns")):
+            payload = self._decode_drag_payload(event.mimeData())
+            if payload is not None:
+                dec = self.evaluate_drop_at(event.position().toPoint(), payload)
+                self._drop_overlay.set_decision(dec)
+                event.acceptProposedAction()
+                return
+            self._drop_overlay.clear()
+            event.ignore()
+            return
         if event.mimeData().hasFormat(SIGNAL_DRAG_MIME):
             event.acceptProposedAction()
             return
@@ -1003,6 +1285,7 @@ class _SelectedSignalList(QListWidget):
         event.ignore()
 
     def dragLeaveEvent(self, event) -> None:  # noqa: N802
+        self._drop_overlay.clear()
         if self._drop_active:
             self._drop_active = False
             self.setProperty("dropActive", False)
@@ -1011,11 +1294,22 @@ class _SelectedSignalList(QListWidget):
         super().dragLeaveEvent(event)
 
     def dropEvent(self, event) -> None:  # noqa: N802
+        self._drop_overlay.clear()
         if self._drop_active:
             self._drop_active = False
             self.setProperty("dropActive", False)
             self.style().unpolish(self)
             self.style().polish(self)
+        if bool(self.property("workspaceColumns")):
+            payload = self._decode_drag_payload(event.mimeData())
+            if payload is not None:
+                dec = self.evaluate_drop_at(event.position().toPoint(), payload)
+                if dec.allowed and dec.action not in ("noop", "locked"):
+                    self.cross_lane_drop_requested.emit(dec, payload)
+                    event.acceptProposedAction()
+                    return
+            event.ignore()
+            return
         if event.mimeData().hasFormat(SIGNAL_DRAG_MIME):
             keys = self._decode_signal_mime(event.mimeData())
             if keys:

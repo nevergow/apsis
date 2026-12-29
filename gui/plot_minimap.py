@@ -77,7 +77,9 @@ class PlotScrollArea(QScrollArea):
     def resizeEvent(self, event) -> None:  # noqa: N802
         super().resizeEvent(event)
         canvas = self.widget()
-        if canvas is not None and hasattr(canvas, "viewport_scrolled"):
+        if event.oldSize().height() != event.size().height() and hasattr(canvas, "lane_viewport_resized"):
+            canvas.lane_viewport_resized()
+        elif canvas is not None and hasattr(canvas, "viewport_scrolled"):
             canvas.viewport_scrolled()
 
     def wheelEvent(self, event) -> None:  # noqa: N802 - Qt 命名

@@ -409,6 +409,13 @@ class WorkspaceCommands(WorkspaceMenus, QObject):
         self.dock = self._command("工具栏归位", "Dock plot toolbar", self.grip.dock)
         for action in (self.clean, self.menu_bar, self.view_bar, self.dock):
             view_menu.insertAction(first, action)
+        self.time_menu = QMenu(view_menu)
+        view_menu.insertMenu(first, self.time_menu)
+        self.labels.append((self.time_menu.menuAction(), "时间轴格式", "Time axis format"))
+        self.time_menu.aboutToShow.connect(lambda: ui.plot.canvas.populate_time_format_menu(self.time_menu))
+        view_menu.aboutToShow.connect(
+            lambda: self.time_menu.setEnabled(ui.plot.x_mode() == "time" and ui.plot.has_data())
+        )
         view_menu.insertSeparator(first)
 
         self.top_button = QToolButton(self.window.global_top_bar)

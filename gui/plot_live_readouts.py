@@ -24,6 +24,7 @@ class LiveReadoutModel(QAbstractTableModel):
         super().__init__(parent)
         self._rows = []
         self._keys = ()
+        self._duplicate_names = set()
 
     def rowCount(self, parent=QModelIndex()):  # noqa: N802
         return 0 if parent.isValid() else len(self._rows)
@@ -63,8 +64,14 @@ class LiveReadoutModel(QAbstractTableModel):
             text = str(row.get("name") or row.get("key") or "")
             if role == Qt.ItemDataRole.ToolTipRole:
                 text = str(row.get("key") or text)
+            elif text in self._duplicate_names:
+                key = str(row.get("key") or "")
+                source = key if key.startswith("calc/") else key.rsplit("/", 1)[0]
+                text = f"{text} ({source})"
         elif col == 2:
             text = str(row.get("unit") or "")
+        elif not visible:
+            text = "—"
         elif col == 7:
             text = _fmt_legend_val(row.get("delta"), signed=True, decimals=row.get("decimals"))
         else:
@@ -86,6 +93,13 @@ class LiveReadoutModel(QAbstractTableModel):
         keys = tuple(row.get("key") for row in rows)
         if keys != self._keys:
             self.beginResetModel()
+            seen = set()
+            self._duplicate_names.clear()
+            for row in rows:
+                name = row.get("name")
+                if name in seen:
+                    self._duplicate_names.add(name)
+                seen.add(name)
             self._keys, self._rows = keys, list(rows)
             self.endResetModel()
         elif rows != self._rows:

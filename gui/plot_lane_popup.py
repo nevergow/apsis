@@ -152,6 +152,7 @@ class LanePopupWindow(QDialog):
         self.canvas = canvas_factory(self)
         self.canvas.set_mode("lanes" if len(self._keys) == 1 else "unit_lanes")
         self.canvas.context_menu_requested.connect(self._on_canvas_context_menu)
+        self.canvas.y_range_requested.connect(self._prompt_y_range_for_keys)
         self.canvas.lane_style_requested.connect(self._on_signal_menu_requested)
         self.canvas.lane_color_requested.connect(self.color_requested.emit)
         outer.addWidget(self.canvas, 1)

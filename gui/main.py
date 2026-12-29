@@ -78,7 +78,7 @@ try:  # 以脚本方式运行（python gui/main.py）时 gui/ 已在 sys.path �
         human_size,
     )
     from check_delegate import (
-        CheckStateDelegate, PLOT_COLOR_ROLE, PLOT_VIS_ROLE, RIGHT_FRAMES_ROLE, RIGHT_META_ROLE,
+        PLOT_COLOR_ROLE, PLOT_VIS_ROLE, RIGHT_FRAMES_ROLE, RIGHT_META_ROLE,
     )
     import computed_expr
     import export_defaults
@@ -182,10 +182,14 @@ try:  # 以脚本方式运行（python gui/main.py）时 gui/ 已在 sys.path �
         NODE_ROLE,
         NODE_SIGNAL,
         SIG_ROLE,
+        SOURCE_KIND_ROLE,
         TEXT_ROLE,
+        UNIT_ROLE,
         SignalFilterProxy,
+        SignalTreeDelegate,
         SignalTreeView,
     )
+    import workspace_library
     from log_setup import LOGGER_NAME, log_dir, log_path, setup_logging, shutdown_logging
     from main_dialogs import (
         AboutDialog,
@@ -226,7 +230,7 @@ except ImportError:  # 作为包导入（gui.main）时
         human_size,
     )
     from gui.check_delegate import (
-        CheckStateDelegate, PLOT_COLOR_ROLE, PLOT_VIS_ROLE, RIGHT_FRAMES_ROLE, RIGHT_META_ROLE,
+        PLOT_COLOR_ROLE, PLOT_VIS_ROLE, RIGHT_FRAMES_ROLE, RIGHT_META_ROLE,
     )
     from gui import computed_expr
     from gui import export_defaults
@@ -328,10 +332,14 @@ except ImportError:  # 作为包导入（gui.main）时
         NODE_ROLE,
         NODE_SIGNAL,
         SIG_ROLE,
+        SOURCE_KIND_ROLE,
         TEXT_ROLE,
+        UNIT_ROLE,
         SignalFilterProxy,
+        SignalTreeDelegate,
         SignalTreeView,
     )
+    from gui import workspace_library
     from gui.log_setup import LOGGER_NAME, log_dir, log_path, setup_logging, shutdown_logging
     from gui.main_dialogs import (
         AboutDialog,
@@ -940,6 +948,31 @@ class MainWindow(QMainWindow):
             else:
                 overlay.clear_highlight()
         return True
+
+    def _init_workspace_workbench(self) -> None:
+        """安装已确认的新一代左侧信号工作台与数据源/信号库管理架构（默认正式界面）。"""
+        if hasattr(self, "workspace_prototype"):
+            return
+        try:
+            from workspace_prototype import WorkspacePrototype
+        except ImportError:
+            from gui.workspace_prototype import WorkspacePrototype
+        workbench = WorkspacePrototype(self)
+        workbench.sources_host.installEventFilter(self)
+        workbench.facet_bar.changed.connect(self._refresh_dbc_filter_view)
+        workbench.btn_add_formula.clicked.connect(lambda: self._open_computed_signal_dialog())
+        if self._ui_prefs.get("workspace_sidebar_open") is False:
+            self._set_preview_sidebar_open(False, animate=False)
+        workbench.install_commands(
+            self._top_menu_file,
+            self._top_menu_view,
+            self._top_menu_analysis,
+            self._menu_computed,
+            self._menu_event_search,
+            self._menu_add_dbc,
+        )
+        self._menu_legend.setVisible(False)
+        self._refresh_variable_group()
 
     # ---- 事件检索：非模态工具窗口（停靠 / 浮窗），逻辑见 gui/event_search_*.py ----
     def _init_event_search(self) -> None:
@@ -1881,7 +1914,7 @@ class MainWindow(QMainWindow):
         self._dbc_expand_state_timer = QTimer(self)
         self._dbc_expand_state_timer.setSingleShot(True)
         self._dbc_expand_state_timer.timeout.connect(self._update_dbc_expand_button)
-        self.signal_delegate = CheckStateDelegate(self.signal_view)
+        self.signal_delegate = SignalTreeDelegate(self.signal_view)
         self.signal_view.setItemDelegate(self.signal_delegate)
         self.signal_view.setHeaderHidden(True)
         tune(self.signal_view, alternatingRowColors=True, uniformRowHeights=True, indentation=18,
@@ -3847,6 +3880,9 @@ class MainWindow(QMainWindow):
                 btn.style().unpolish(btn)
                 btn.style().polish(btn)
 
+        workbench = getattr(self, "workspace_prototype", None)
+        if workbench is not None:
+            w = workbench.sources_host.width()
         if hasattr(self, "btn_blf_accordion_add"):
             if w < tight_cut:
                 self.btn_blf_accordion_add.setText("")
@@ -3857,6 +3893,8 @@ class MainWindow(QMainWindow):
                 self.btn_blf_accordion_add.setMaximumWidth(16777215)
                 self.btn_blf_accordion_add.setText(i18n.tr("+ 添加"))
                 _set_compact_prop(self.btn_blf_accordion_add, False)
+        if workbench is not None:
+            w = self.dbc_side_panel.width()
         if hasattr(self, "preview_btn_add_dbc"):
             if w < tight_cut:
                 self.preview_btn_add_dbc.setText("")
@@ -4723,8 +4761,12 @@ class MainWindow(QMainWindow):
             ps_sizes = [int(v) for v in self.preview_sidebar_splitter.sizes()]
             if len(ps_sizes) == 3 and all(v >= 34 for v in ps_sizes):
                 patch["preview_sidebar_splitter"] = ps_sizes
+            if hasattr(self, "workspace_prototype"):
+                patch["workspace_sidebar_open"] = bool(self._preview_sidebar_open)
             self._ui_prefs.update(patch)
             theme_tokens.save_ui_prefs(patch)
+            if hasattr(self, "workspace_prototype"):
+                self.workspace_prototype.save_layout_prefs()
         except Exception:  # noqa: BLE001
             pass
 
@@ -5089,7 +5131,7 @@ class MainWindow(QMainWindow):
 
     def _open_batch_sources(self) -> None:
         self.switch_workspace("preview", animate=False)
-        self.workspace_prototype.open_manager()
+        self.workspace_prototype.open_manager(focus_sources=True)
 
     def _batch_available(self) -> set[str]:
         return self._export_catalog
@@ -5258,7 +5300,10 @@ class MainWindow(QMainWindow):
         etype = event.type()
         if watched is getattr(self, "settings_drawer", None) and etype == QEvent.Type.Resize:
             self._reposition_settings_drawer()
-        elif watched is getattr(self, "preview_sidebar", None) and etype == QEvent.Type.Resize:
+        elif etype == QEvent.Type.Resize and (
+            watched is getattr(self, "preview_sidebar", None)
+            or (hasattr(self, "workspace_prototype") and watched is self.workspace_prototype.sources_host)
+        ):
             self._update_sidebar_compact_headers(self.preview_sidebar.width())
         elif (
             etype == QEvent.Type.MouseButtonPress
@@ -5466,6 +5511,7 @@ class MainWindow(QMainWindow):
         annotation_overlay = getattr(self, "annotation_overlay", None)
         if annotation_overlay is not None:
             annotation_overlay.clear_highlight()
+        self.missing_log_paths.clear()
         prev_paths = [e.path for e in self.entries]
         if self._is_blf_scanning():
             self.stop_parse_blf(silent=True)
@@ -5719,14 +5765,26 @@ class MainWindow(QMainWindow):
             solo_action = None
             act_msg_check = None
             act_msg_uncheck = None
+            act_edit_calc = None
+            act_del_calc = None
+            sig_key = self._signal_item_key(item) if kind == NODE_SIGNAL else None
             if kind == NODE_MESSAGE:
                 act_msg_check = menu.addAction(ui_icons.icon("file-dbc", size=13), "全选此报文信号")
                 act_msg_uncheck = menu.addAction(ui_icons.icon("remove", size=13), "取消此报文信号")
+                msg_keys = [k for k in (self._signal_item_key(s) for s in self._collect_signal_items(item)) if k]
+                if msg_keys and hasattr(self, "workspace_prototype") and self._workspace_mode == "preview":
+                    workspace_library.populate_add_to_lane_menu(menu, self, msg_keys)
+                menu.addSeparator()
+            elif (kind == NODE_SIGNAL and sig_key and hasattr(self, "workspace_prototype")
+                  and self._workspace_mode == "preview" and self._is_checkable(item)):
+                workspace_library.populate_add_to_lane_menu(menu, self, [sig_key])
+                if self.preview_workspace.computed_spec(sig_key) is not None:
+                    act_edit_calc = menu.addAction(ui_icons.icon("edit", size=13), "编辑计算公式…")
+                    act_del_calc = menu.addAction(ui_icons.icon("trash", size=13), "删除计算信号")
                 menu.addSeparator()
             if (kind == NODE_SIGNAL and self._workspace_mode == "preview"
                     and self.preview_workspace.has_data()):
-                key = self._signal_item_key(item)
-                if key and key in self.preview_workspace.canvas._visible:  # noqa: SLF001
+                if sig_key and sig_key in self.preview_workspace.canvas._visible:  # noqa: SLF001
                     solo_action = menu.addAction(ui_icons.icon("eye"), "仅看此信号（独奏）")
                     menu.addSeparator()
             preview_action = menu.addAction(ui_icons.icon("waveform"), "刷新波形预览")
@@ -5736,10 +5794,13 @@ class MainWindow(QMainWindow):
                 item.setCheckState(Qt.CheckState.Checked)
             elif act_msg_uncheck is not None and chosen is act_msg_uncheck:
                 item.setCheckState(Qt.CheckState.Unchecked)
+            elif act_edit_calc is not None and chosen is act_edit_calc and sig_key:
+                self._open_computed_signal_dialog(existing_key=sig_key)
+            elif act_del_calc is not None and chosen is act_del_calc and sig_key:
+                self._delete_computed_signal(sig_key)
             elif solo_action is not None and chosen is solo_action:
-                key = self._signal_item_key(item)
-                if key:
-                    self.preview_workspace.solo_signal(key)
+                if sig_key:
+                    self.preview_workspace.solo_signal(sig_key)
             elif chosen is preview_action:
                 self.start_plot_preview()
             elif chosen is export_action:
@@ -5748,6 +5809,20 @@ class MainWindow(QMainWindow):
         if kind not in (NODE_CHANNEL, NODE_DBC):
             return
         channel = int(item.data(CH_ROLE) or 0)
+        if channel == workspace_library.COMPUTED_GROUP_CHANNEL:
+            menu = QMenu(self.signal_view)
+            act_new_calc = menu.addAction(ui_icons.icon("plus-circle"), "新建计算变量 / 公式…")
+            menu.addSeparator()
+            act_all = menu.addAction(ui_icons.icon("check-all"), "全选全部计算变量")
+            act_none = menu.addAction(ui_icons.icon("clear"), "取消全选计算变量")
+            chosen = menu.exec(self.signal_view.viewport().mapToGlobal(pos))
+            if chosen is act_new_calc:
+                self._open_computed_signal_dialog()
+            elif chosen is act_all:
+                item.setCheckState(Qt.CheckState.Checked)
+            elif chosen is act_none:
+                item.setCheckState(Qt.CheckState.Unchecked)
+            return
         if channel == external_signal_tree.EXTERNAL_GROUP_CHANNEL:
             # 「其他数据」是独立来源分类，不是 CAN 通道：只提供批量勾选入口，
             # 不显示添加/移除 DBC 等通道操作。时间列由配方单独映射，不在信号叶子里。
@@ -6050,10 +6125,7 @@ class MainWindow(QMainWindow):
                         if skey:
                             self._sig_item_by_key[skey] = sig_item
                             sig_name = str(sig_item.data(SIG_ROLE) or "")
-                            text = sig_item.text()
-                            unit = ""
-                            if "[" in text and text.endswith("]"):
-                                unit = text[text.rfind("[") + 1:-1].strip()
+                            unit = str(sig_item.data(UNIT_ROLE) or "")
                             self._sig_meta_by_key[skey] = (ch, msg_name, sig_name, unit)
                             self._sig_order_index[skey] = order_idx
                             order_idx += 1
@@ -6276,6 +6348,7 @@ class MainWindow(QMainWindow):
 
     def apply_dbc_map(self, dbc_by_channel: dict | None) -> set[int]:
         """用配置里的 DBC 映射替换当前绑定；路径不存在的通道记入 ``missing_dbc_channels``。"""
+        self.dbc_parse_failure = ""
         self.dbc_by_channel = {int(ch): str(path) for ch, path in (dbc_by_channel or {}).items()}
         self.missing_dbc_channels = set()
         self._remove_dbc_nodes()
@@ -6441,6 +6514,8 @@ class MainWindow(QMainWindow):
             return
         idx = max(0, min(self._active_tab_index, len(self._view_tabs) - 1))
         tab = self._view_tabs[idx]
+        if hasattr(self, "workspace_prototype"):
+            self.workspace_prototype.save_tab_sort_state(tab.id)
         ws = getattr(self, "preview_workspace", None)
         if ws is not None:
             ws.capture_tab_snapshot(
@@ -6749,6 +6824,10 @@ class MainWindow(QMainWindow):
             self._preview_view_settings = ws.plot_settings()
         if ws is None or not ws.has_data():
             self._sync_plot_state_to_tree()
+        if hasattr(self, "workspace_prototype"):
+            if ws.computed_specs() or any(k.startswith("calc/") for k in self._sig_item_by_key):
+                self._refresh_variable_group()
+            self.workspace_prototype.restore_tab_sort_state(tab.id)
         self._sync_selected_panel()
         self._refresh_frequent_suggestions()
         self.refresh_export_formula_panel()
@@ -7291,6 +7370,10 @@ class MainWindow(QMainWindow):
             self._pre_load_visible = dict(saved_pre_vis)
         restored, missed = self._restore_selection(target_sel)
         restored += self._restore_external_key_checks(saved_order)
+        if any(k.startswith("calc/") for k in saved_order) and hasattr(self, "workspace_prototype"):
+            self._selected_order = list(saved_order)
+            self._refresh_variable_group()
+            self._sync_selected_panel()
         if effective_ps and hasattr(self, "preview_workspace"):
             self.preview_workspace.apply_plot_settings(effective_ps)
         # 纯外部数据工程：恢复勾选的外部信号要重新增量载入空会话（默认不再全选）。
@@ -7300,7 +7383,7 @@ class MainWindow(QMainWindow):
         except Exception as exc:  # noqa: BLE001
             logger.warning("[GUI] 恢复外部信号到预览会话失败：%s", exc)
         self.refresh_export_formula_panel()
-        # 若 DBC 先完成而 BLF/MDF 扫描仍在进行且有未匹配信号（如 MDF ch9999），挂起待扫描结束二次补全
+        # 若 DBC 先完成而 BLF/MDF 扫描仍在进行且有未匹配信号（如 MDF ch100），挂起待扫描结束二次补全
         if not from_scan and missed > 0 and (self._is_blf_scanning() or (self.entries and not self._blf_scan_channels)):
             self._pending_scan_restore = {
                 "selected": target_sel,
@@ -7547,6 +7630,7 @@ class MainWindow(QMainWindow):
                  else f"正在解析 {len(target_dbc)} 个 DBC 文件…")
         self._notify(label)
         self.dbc_worker = Worker("parse_dbc", dbc_map=target_dbc, parent=self)
+        self.dbc_parse_failure = ""
         self._spawn(self.dbc_worker, lambda _p: None, self._on_dbc_parse_ok,
                     self._on_dbc_parse_failed, self._on_dbc_thread_done)
         self._refresh_action_state()
@@ -7605,6 +7689,7 @@ class MainWindow(QMainWindow):
             self._mark_dbc_nodes_status(DBC_STATUS_PENDING, target)
             self._notify("已停止 DBC 解析")
             return
+        self.dbc_parse_failure = message
         self._mark_dbc_nodes_status(DBC_STATUS_FAIL, target)
         self._notify(f"DBC 解析失败：{message}", level="error", toast=True)
 
@@ -7612,6 +7697,7 @@ class MainWindow(QMainWindow):
         worker = self.dbc_worker
         self.dbc_worker = None
         self._dbc_parse_target_channels = None
+        self._sync_preview_start_state()
         if worker is not None:
             worker.deleteLater()
         self._refresh_action_state()
@@ -7869,6 +7955,9 @@ class MainWindow(QMainWindow):
                 sig_label, NODE_SIGNAL, sig_match,
                 "\n".join(tip_lines),
                 channel=channel, message=name, signal=sig_name)
+            sig_item.setData(unit, UNIT_ROLE)
+            sig_item.setData(bool(enum_values), workspace_library.ENUM_ROLE)
+            sig_item.setData("mdf" if channel == MDF_VIRTUAL_CHANNEL else "can", SOURCE_KIND_ROLE)
             sig_item.setData(None, PLOT_COLOR_ROLE)
             sig_item.setData(None, PLOT_VIS_ROLE)
             skey = (channel, name, sig_name)
@@ -7883,6 +7972,33 @@ class MainWindow(QMainWindow):
                 state = Qt.CheckState.Unchecked
             msg_item.setCheckState(state)
         return msg_item
+
+    def _append_variable_group(self) -> None:
+        ws = self.preview_workspace
+        group = workspace_library.build_computed_group(
+            self._make_node, ws.computed_specs(), self._selected_order, ws.computed_error,
+            lambda: workspace_library.catalog_signals(self.signal_model, self._signal_item_key),
+        )
+        if group is not None:
+            self.signal_model.appendRow(group)
+            self._recalc_parent(group.child(0))
+            self._recalc_parent(group)
+
+    def _refresh_variable_group(self) -> None:
+        if not hasattr(self, "workspace_prototype"):
+            return
+        prev, self._checks_guard = self._checks_guard, True
+        try:
+            for row in range(self.signal_model.rowCount() - 1, -1, -1):
+                if self.signal_model.item(row).data(CH_ROLE) == workspace_library.COMPUTED_GROUP_CHANNEL:
+                    self.signal_model.removeRow(row)
+            self._append_variable_group()
+            self._rebuild_sig_item_index()
+        finally:
+            self._checks_guard = prev
+        self.workspace_prototype.refresh_library_facets()
+        self.signal_proxy.refresh_checked_rows()
+        self._sync_select_all_checkbox()
 
     def _populate_signal_tree(self) -> None:
         """按 ``scan`` 返回的 ``channels`` 构建四级树：通道 → DBC → 报文 → 信号。
@@ -7938,6 +8054,7 @@ class MainWindow(QMainWindow):
                         title, NODE_CHANNEL, f"INCA MDF DAT Ch{channel}",
                         "\n".join(tip_lines), tristate=True, channel=channel,
                     )
+                    ch_item.setData("mdf", SOURCE_KIND_ROLE)
                     ch_font = QFont()
                     ch_font.setWeight(QFont.Weight.DemiBold)
                     ch_item.setFont(ch_font)
@@ -7974,6 +8091,7 @@ class MainWindow(QMainWindow):
                 pal = theme_tokens.current()
                 ch_item = self._make_node(f"通道 Ch{channel}{suffix}", NODE_CHANNEL,
                                           f"Ch{channel}", tip, tristate=True, channel=channel)
+                ch_item.setData("can", SOURCE_KIND_ROLE)
                 ch_font = QFont()
                 ch_font.setWeight(QFont.Weight.DemiBold)
                 ch_item.setFont(ch_font)
@@ -8021,6 +8139,8 @@ class MainWindow(QMainWindow):
             )
             if ext_group is not None:
                 self.signal_model.appendRow(ext_group)
+            if hasattr(self, "workspace_prototype"):
+                self._append_variable_group()
             self._tree_plot_styled_keys.clear()
             for row in range(self.signal_model.rowCount()):
                 ch_item = self.signal_model.item(row)
@@ -8045,6 +8165,8 @@ class MainWindow(QMainWindow):
         self._refresh_frequent_suggestions()
         self._update_dbc_expand_button()
         self._update_external_expand_button()
+        if hasattr(self, "workspace_prototype"):
+            self.workspace_prototype.refresh_library_facets()
 
     def _on_search_changed(self, text: str) -> None:
         if not self._filter_sync_guard and hasattr(self, "preview_search_edit"):
@@ -8445,17 +8567,23 @@ class MainWindow(QMainWindow):
         ws = getattr(self, "preview_workspace", None)
         if ws is not None and hasattr(ws, "computed_specs"):
             for spec in ws.computed_specs():
-                if spec.key not in by_key:
-                    by_key[spec.key] = {
-                        "key": spec.key,
-                        "channel": 0,
-                        "message": "计算信号",
-                        "signal": spec.name,
-                        "unit": spec.unit,
-                        "computed": True,
-                        "expr": spec.expr,
-                        "missing_reason": ws.computed_error(spec.key),
-                    }
+                calc_item = self._sig_item_by_key.get(spec.key)
+                if calc_item is not None and calc_item.checkState() != Qt.CheckState.Checked:
+                    by_key.pop(spec.key, None)
+                    continue
+                err_txt = str(ws.computed_error(spec.key) or "")
+                by_key[spec.key] = {
+                    "key": spec.key,
+                    "channel": 0,
+                    "message": "计算信号",
+                    "signal": spec.name,
+                    "unit": spec.unit,
+                    "computed": True,
+                    "expr": spec.expr,
+                    "calc_error": err_txt,
+                    "missing_reason": "",
+                }
+                if spec.key not in tree_order:
                     tree_order.append(spec.key)
 
         kept = [k for k in self._selected_order if k in by_key]
@@ -8492,9 +8620,9 @@ class MainWindow(QMainWindow):
             existing_keys = {e["key"] for e in entries}
             vis_now = ws.visible_keys()
             meta_map = getattr(ws.canvas, "_signal_meta", {}) or {}
-            # 仅兜底「画布上当前可见、但尚未出现在已勾选列表里」的曲线（避免把用户刚取消勾选并隐藏的信号重新拉回已选栏）
+            # 无树节点的静态曲线也属于当前视图。显隐不能改变成员关系。
             for k in ws.canvas.keys():
-                if k in existing_keys or k not in vis_now:
+                if k in existing_keys or (k not in vis_now and k in self._sig_item_by_key):
                     continue
                 meta = meta_map.get(k) or {}
                 parts = str(k).split("/", 2)
@@ -8515,11 +8643,24 @@ class MainWindow(QMainWindow):
         grp_map = ws.group_map_for_legend() if (ws is not None and hasattr(ws, "group_map_for_legend")) else {}
         known_keys = set(ws.canvas.keys()) if has_data else set()
         unit_overrides = ws.canvas.unit_overrides() if (ws is not None and hasattr(ws.canvas, "unit_overrides")) else {}
+        ext_by_id = {
+            r.source_id: r
+            for r in (self.external_sources.list_sources() if hasattr(self, "external_sources") else [])
+        }
         items: list[dict] = []
         for entry in entries:
             key = entry["key"]
             grp = grp_map.get(key)
-            eff_entry = {**entry, "unit": unit_overrides[key]} if key in unit_overrides else entry
+            eff_entry = {**entry, "unit": unit_overrides[key]} if key in unit_overrides else dict(entry)
+            if not eff_entry.get("missing_reason"):
+                if external_signal_tree.is_external_key(key):
+                    parts_ext = key.split("/", 2)
+                    rec = ext_by_id.get(parts_ext[1]) if len(parts_ext) >= 2 else None
+                    if rec is not None and rec.status in ("missing", "error", "pending"):
+                        eff_entry["missing_reason"] = str(rec.error_message or rec.status)
+                elif int(eff_entry.get("channel") or 0) in self.missing_dbc_channels:
+                    eff_entry["missing_reason"] = f"Ch{eff_entry['channel']} DBC 文件缺失"
+            eff_entry["has_enum"] = self.signal_drop_info(key)[0]
             if has_data:
                 in_session = key in known_keys
                 items.append({
@@ -8587,6 +8728,8 @@ class MainWindow(QMainWindow):
             return
         self._all_checked_signal_entries()
         ordered = list(self._selected_order)
+        if self._plot_action == "preview" and self.plot_worker is not None:
+            self._active_tab_keys_for_open = ordered
         if ws.has_data():
             if ws._session is not None:  # noqa: SLF001
                 self._snapshot_active_tab()
@@ -8646,6 +8789,36 @@ class MainWindow(QMainWindow):
             self._pre_load_visible[key] = True
         item.setCheckState(Qt.CheckState.Checked if will_check else Qt.CheckState.Unchecked)
 
+    def signal_drop_info(self, key: str) -> tuple[bool, str]:
+        item = self._find_signal_item(key)
+        canvas = self.preview_workspace.canvas
+        if item is None:
+            return canvas.is_enum_signal(key), "" if key in canvas.keys() else "unavailable"
+        enum = canvas.is_enum_signal(key) or bool(item.data(workspace_library.ENUM_ROLE))
+        if not self._is_checkable(item) or item.data(CH_ROLE) in self.missing_dbc_channels:
+            return enum, "unavailable"
+        if external_signal_tree.is_external_key(key):
+            source = key.split("/", 2)[1]
+            if not any(r.source_id == source and r.status == "ready" for r in self.external_sources.list_sources()):
+                return enum, "unavailable"
+        return enum, self.preview_workspace.computed_error(key)
+
+    def ensure_signal_added_by_key(self, key: str) -> bool:
+        item = self._find_signal_item(key)
+        if item is None or not self._is_checkable(item):
+            return False
+        if item.checkState() != Qt.CheckState.Checked:
+            self._pre_load_visible[key] = True
+            item.setCheckState(Qt.CheckState.Checked)
+        return True
+
+    def apply_lane_order(self, order: list[str], groups: dict, weights: dict) -> None:
+        ws = self.preview_workspace
+        ws.canvas.restore_lane_heights({"lane_heights": weights})
+        ws.canvas.set_axis_groups(groups)
+        self._on_selected_order_changed(order)
+        self._sync_selected_panel()
+
     def _on_signals_dragged_in(self, keys: list[str], insert_row: int = -1) -> None:
         """从 DBC 信号树拖入「已选信号」栏或曲线画布：自动勾选并插入目标位置。"""
         clean_keys = list(dict.fromkeys(str(k) for k in (keys or []) if k))
@@ -8665,6 +8838,7 @@ class MainWindow(QMainWindow):
             self._checks_guard = False
         if not matched:
             return
+        workspace_library.register_checked_variables(self.preview_workspace, [self._find_signal_item(k) for k in matched])
         self._cascade_checks()
         # 调整顺序：按拖放位置插入
         rest = [k for k in self._selected_order if k not in set(matched)]
@@ -8745,7 +8919,7 @@ class MainWindow(QMainWindow):
         self._checks_guard = True
         try:
             for key in remove_set:
-                if key.startswith("calc/"):
+                if key.startswith("calc/") and self._find_signal_item(key) is None:
                     if hasattr(self, "preview_workspace"):
                         self.preview_workspace.remove_computed_signal(key)
                     self._pre_load_visible.pop(key, None)
@@ -8768,7 +8942,7 @@ class MainWindow(QMainWindow):
             self._checks_guard = True
             try:
                 for key in removed_ordered:
-                    if key.startswith("calc/"):
+                    if key.startswith("calc/") and self._find_signal_item(key) is None:
                         spec_dict = removed_calc_specs.get(key)
                         if spec_dict and hasattr(self, "preview_workspace"):
                             spec = computed_expr.ComputedSignalSpec.from_dict(spec_dict)
@@ -9014,6 +9188,7 @@ class MainWindow(QMainWindow):
             ws.remove_computed_signal(key)
         self._selected_order = [k for k in self._selected_order if k != key]
         self._pre_load_visible.pop(key, None)
+        self._refresh_variable_group()
         self._sync_selected_panel()
         self.refresh_export_formula_panel()
         self._notify("已删除计算信号", level="info", toast=True)
@@ -9030,6 +9205,8 @@ class MainWindow(QMainWindow):
         proxy_idx = self.signal_proxy.mapFromSource(src_idx)
         if not proxy_idx.isValid():
             # 清除过滤以确保节点可见
+            if hasattr(self, "workspace_prototype"):
+                self.workspace_prototype.facet_bar.reset_facets()
             self.search_edit.clear()
             self._search_timer.stop()
             self.signal_proxy.set_filter_mode(DbcFilterMode.ALL)
@@ -9081,8 +9258,10 @@ class MainWindow(QMainWindow):
                 affected = [item]
             else:
                 affected = list(self._collect_signal_items(item))
+            if is_checked:
+                workspace_library.register_checked_variables(self.preview_workspace, affected)
             keys = [k for k in (self._signal_item_key(s) for s in affected) if k]
-            if keys and self.preview_workspace.has_data():
+            if keys and (self.preview_workspace.has_data() or self.plot_worker is not None):
                 self._sync_preview_after_batch_check(changed_keys=keys, checked=is_checked)
         self._sync_selected_panel()
 
@@ -9178,6 +9357,8 @@ class MainWindow(QMainWindow):
             self._record_batch_edit()
         self._sync_select_all_checkbox()
         self._refresh_action_state()
+        if checked and self._workspace_mode == "preview":
+            workspace_library.register_checked_variables(self.preview_workspace, leaves)
         self._sync_preview_after_batch_check(changed_keys=changed_keys, checked=bool(checked))
 
     def _on_select_all_clicked(self, checked: bool) -> None:
@@ -9344,12 +9525,14 @@ class MainWindow(QMainWindow):
             order_map = self._sig_order_index
             meta_map = self._sig_meta_by_key
             for key in sorted(self._checked_keys_cache, key=lambda k: order_map.get(k, 10**9)):
-                if external_signal_tree.is_external_key(key):
-                    continue  # 外部台架数据不进入 BLF→DBC 转换选择，由 external_sources 独立加载
+                if external_signal_tree.is_external_key(key) or str(key).startswith("calc/"):
+                    continue  # 外部台架数据与计算变量不进入 BLF→DBC 转换选择
                 meta = meta_map.get(key)
                 if meta is None:
                     continue
                 ch, msg_name, sig_name, _unit = meta
+                if int(ch or 0) < 0:
+                    continue
                 ch_key = str(ch) if ch else ""
                 selection.setdefault(ch_key, {}).setdefault(msg_name, []).append(sig_name)
             return selection
@@ -10417,7 +10600,9 @@ class MainWindow(QMainWindow):
                     if bytes_total > 0
                     else f"后台加载中 {value}% · 曲线已提前显示并实时更新"
                 )
-                self.preview_workspace.update_streaming_preview(partial, notice_text=live_msg)
+                self.preview_workspace.update_streaming_preview(
+                    partial, notice_text=live_msg, active_tab_keys=self._active_tab_keys_for_open,
+                )
         self._notify(status_text)
         if file_path and stage == "cache":
             entry = self.entry_by_path.get(str(file_path)) or next(
@@ -10664,6 +10849,8 @@ class MainWindow(QMainWindow):
                 time_format=time_format,
                 cache_budget_mb=budget,
             )
+            if self._preview_settings_from_preset and self._view_tabs:
+                self.preview_workspace.restore_tab_ranges(self.active_view_tab())
         except Exception as exc:  # noqa: BLE001 - 失败必须释放会话句柄
             try:
                 session.close()
@@ -10964,6 +11151,8 @@ class MainWindow(QMainWindow):
             self.signal_view.clear_drop_hover()
 
     def _clear_drag_feedback(self) -> None:
+        if hasattr(self, "workspace_prototype"):
+            self.workspace_prototype.show_file_drop()
         self._set_blf_drop_active(False)
         self._set_group_drop_active("other", False)
         self._set_group_drop_active("dbc", False)
@@ -10984,7 +11173,10 @@ class MainWindow(QMainWindow):
             self._clear_drag_feedback()
             event.ignore()
             return
-        self._expand_sidebar_for_drag(targets)
+        if hasattr(self, "workspace_prototype"):
+            self.workspace_prototype.show_file_drop(event.mimeData().urls())
+        else:
+            self._expand_sidebar_for_drag(targets)
         self._apply_drag_feedback(targets, event)
         event.acceptProposedAction()
 
@@ -11521,9 +11713,25 @@ class MainWindow(QMainWindow):
         self.dbc_parse_failure = ""
         self.current_fbc_path = loaded["project_path"]
         project = loaded.get("project") if isinstance(loaded.get("project"), dict) else {}
-        view_state = project.get("view_state") if isinstance(project.get("view_state"), dict) else {}
+        view_state = dict(project.get("view_state") or {}) if isinstance(project.get("view_state"), dict) else {}
+        if project.get("computed_signals") and not view_state.get("computed_signals"):
+            view_state["computed_signals"] = list(project["computed_signals"])
+
+        valid_blfs = [b["resolved_path"] for b in loaded["resolved_blfs"] if b["exists"]]
+        if self.entries or valid_blfs:
+            self.clear_files()
+        self.missing_log_paths = [b["resolved_path"] for b in loaded["resolved_blfs"] if not b["exists"]]
+        if valid_blfs:
+            self.add_blf_paths(valid_blfs)
+        self._dbc_parse_channels.clear()
+        self.apply_dbc_map({ch: d["resolved_path"] for ch, d in loaded["resolved_dbcs"].items()})
+        self.external_sources.clear(session=self._active_plot_session())
+        self._restore_external_sources_from_snapshot(
+            [{**ex, "exists": bool(ex.get("exists"))} for ex in loaded["resolved_externals"]]
+        )
+
+        # 在清空并装载文件路径之后再恢复视图快照与挂起勾选，防止 clear_files() 冲掉 _selected_order 与标注
         if view_state:
-            # 先恢复预览设置（多标签页、显隐、共轴组、参考线、样式），随后在解析完成后补回勾选并套用活动页设置
             self._apply_preview_settings_snapshot(view_state)
             saved_order = list(dict.fromkeys(
                 str(k) for k in (view_state.get("selected_order") or []) if k
@@ -11540,28 +11748,20 @@ class MainWindow(QMainWindow):
                 "skipped": 0,
                 "warnings": [],
             }
-        valid_blfs = [b["resolved_path"] for b in loaded["resolved_blfs"] if b["exists"]]
-        if valid_blfs:
-            self.clear_files()
-            self.add_blf_paths(valid_blfs)
-        valid_dbcs = {ch: d["resolved_path"] for ch, d in loaded["resolved_dbcs"].items() if d["exists"]}
-        if valid_dbcs:
-            self.apply_dbc_map(valid_dbcs)
-        self.external_sources.clear(session=self._active_plot_session())
-        self._restore_external_sources_from_snapshot(
-            [{**ex, "exists": bool(ex.get("exists"))} for ex in loaded["resolved_externals"]]
-        )
         self.annotation_store.load_payload(
-            list(loaded["project"].get("annotations") or [])
+            list(project.get("annotations") or [])
         )
         annotation_overlay = getattr(self, "annotation_overlay", None)
         if annotation_overlay is not None:
             annotation_overlay.clear_highlight()
         self._remember_dir("last_fbc_dir", str(loaded["project_path"]))
         self._remember_recent_fbc(str(loaded["project_path"]))
-        # 纯外部数据工程没有 BLF/DBC 解析回调来消费挂起的恢复；若当前没有在途解析则立即应用（勾选/共轴/预览设置）
+        # 仅当工程不含待解析的 BLF/DBC（例如纯外部数据工程）时立即消费挂起恢复；
+        # 含 BLF/DBC 的工程保留 _pending_restore 由解析完成回调精确恢复已选信号，防止 F5 误变成全选。
+        needs_can_parse = bool(valid_blfs or any(d["exists"] for d in loaded["resolved_dbcs"].values()))
         if (
             self._pending_restore is not None
+            and not needs_can_parse
             and not self._is_blf_scanning()
             and not self._is_dbc_parsing()
         ):
@@ -11570,6 +11770,10 @@ class MainWindow(QMainWindow):
                 self._apply_pending_restore(pending, from_scan=True)
             except Exception:  # noqa: BLE001
                 self._pending_restore = pending
+        elif self._pending_restore is not None and loaded["resolved_externals"]:
+            self._restore_external_key_checks(list(self._selected_order))
+            self._sync_selected_panel()
+        self._sync_preview_start_state()
         if loaded["missing"]:
             self._notify(
                 f"工程已打开，但有 {len(loaded['missing'])} 个源文件缺失，请重新定位后保存",
@@ -11659,17 +11863,10 @@ class MainWindow(QMainWindow):
 
 
 def build_main_window(*, prototype: bool = False) -> MainWindow:
-    """构造并显示主窗口（自检与正常运行共用）。"""
+    """构造并显示主窗口（正式默认已启用新一代工作区；保留 prototype 参数供兼容与评审隔离）。"""
     window = MainWindow()
+    window._init_workspace_workbench()
     if prototype:
-        try:
-            from workspace_prototype import WorkspacePrototype
-        except ImportError:
-            from gui.workspace_prototype import WorkspacePrototype
-        prototype_ui = WorkspacePrototype(window)
-        prototype_ui.install_commands(window._top_menu_file, window._top_menu_view, window._top_menu_analysis,
-                                      window._menu_computed, window._menu_event_search, window._menu_add_dbc)
-        window._menu_legend.setVisible(False)
         window.setWindowTitle(f"{window.windowTitle()} · Workspace Prototype")
         window.switch_workspace("preview", animate=False, persist=False)
     window.show()

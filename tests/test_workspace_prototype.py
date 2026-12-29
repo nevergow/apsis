@@ -869,3 +869,101 @@ def test_signal_row_tooltips_drop_action_instructions_across_modes_and_popout(pl
     w.set_language_mode("en", persist=False)
     assert_clean_tips()
     ws.legend_popover.close()
+
+
+def test_time_format_on_axis_and_view_menu_keeps_measurement(plotted):
+    from tests.test_dbc_filter import _click_menu_action
+
+    w, ws, keys = plotted
+    w.show()
+    ws.apply_mode("lanes")
+    c = ws.canvas
+    ws.apply_time_format("relative_s")
+    c.zoom_at(0.5, fetch=False)
+    c.set_ab_mode(True)
+    lo, hi = c._view
+    c.set_cursor_time("a", lo + (hi - lo) * 0.2)
+    c.set_cursor_time("b", lo + (hi - lo) * 0.8)
+    c.set_y_override_keys([keys[0]], -10.0, 90.0)
+    QApplication.processEvents()
+    cursors = c._cursor_a, c._cursor_b
+    initial_session = c.session
+
+    def choose(trigger, previous, target):
+        checked = []
+
+        def find(menu):
+            checked.extend(a.data() for a in menu.actions() if a.isChecked())
+            return next((a for a in menu.actions() if a.data() == target), None)
+
+        _click_menu_action(trigger, find)
+        assert checked == [previous]
+        assert c.time_format == w._current_time_format() == ws.axis_view_panel.combo_time.currentData() == target
+        assert c.session is initial_session
+
+    point = c._time_axis_band().center().toPoint()
+    choose(lambda: QTest.mouseClick(c, Qt.RightButton, pos=point), "relative_s", "absolute")
+    assert c._t_min_str
+    choose(lambda: QTest.mouseDClick(c, Qt.LeftButton, pos=point), "absolute", "relative_ms")
+    choose(lambda: QTest.mouseClick(c, Qt.LeftButton, pos=QPoint(22, point.y())), "relative_ms", "relative_s")
+    menu = w.workspace_prototype.commands.time_menu
+    choose(lambda: menu.popup(c.mapToGlobal(point)), "relative_s", "absolute")
+    assert c._view == pytest.approx([lo, hi])
+    assert (c._cursor_a, c._cursor_b) == pytest.approx(cursors)
+    assert c.y_override(keys[0]) == (-10.0, 90.0)
+    assert not ws._lane_popups
+
+    ws._open_lane_popup("Speed", [keys[0]])
+    popup = ws._lane_popups[0]
+    assert popup.canvas.time_format == "absolute"
+    popup_point = popup.canvas._time_axis_band().center().toPoint()
+    choose(lambda: QTest.mouseClick(popup.canvas, Qt.RightButton, pos=popup_point), "absolute", "relative_ms")
+    assert popup.canvas.time_format == c.time_format
+    popup.close()
+    ws.apply_mode("single_axis")
+    QApplication.processEvents()
+    point = c._time_axis_band().center().toPoint()
+    assert point.y() > c._time_rect().bottom()
+    choose(lambda: QTest.mouseDClick(c, Qt.LeftButton, pos=point), "relative_ms", "relative_s")
+
+
+def test_absolute_time_without_clock_shows_reason(review):
+    ws = review.preview_workspace
+    ws.set_static_data(dict(
+        t_min=0.0, t_max=1.0,
+        series=[dict(channel=1, message="M", signal="S", t=[0.0, 1.0], mean=[1.0, 2.0])],
+    ), time_format="relative_s")
+    ws.apply_time_format("absolute")
+    assert not ws._inline_notice.isHidden()
+    assert ws._inline_notice.text() == i18n.tr("缺少有效的记录起始时间，无法显示绝对时间")
+    ws.apply_time_format("relative_s")
+    assert ws._inline_notice.isHidden()
+
+
+def test_double_click_axis_and_lane_border_targets_only_that_object(plotted):
+    w, ws, keys = plotted
+    w.show()
+    ws.apply_mode("lanes")
+    QApplication.processEvents()
+    c = ws.canvas
+    point = c._y_axis_bands()[1][2].center().toPoint()
+    QTest.mouseDClick(c, Qt.LeftButton, pos=point)
+    QApplication.processEvents()
+    assert ws.view_popover.isVisible()
+    assert keys[1] in ws.axis_view_panel._current_y_axis_entry()["keys"]
+    ws.view_popover.close()
+    c.set_y_override_keys([keys[1]], -20.0, 80.0)
+    QTest.mouseDClick(c, Qt.LeftButton, pos=point)
+    assert c.y_override(keys[1]) is None
+
+    original = c._lane_group_rects()
+    c.restore_lane_heights({"lane_heights": {keys[0]: 0.4, keys[1]: 0.35}})
+    QApplication.processEvents()
+    enlarged = c._lane_group_rects()
+    r = enlarged[0][2]
+    QTest.mouseDClick(c, Qt.LeftButton, pos=QPoint(round(r.center().x()), round(r.bottom())))
+    QApplication.processEvents()
+    restored = c._lane_group_rects()
+    assert restored[0][2].height() == pytest.approx(original[0][2].height())
+    assert restored[1][2].height() == pytest.approx(enlarged[1][2].height())
+    assert not ws._lane_popups
