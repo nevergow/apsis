@@ -78,6 +78,7 @@ a = Analysis(
         "external_align_dialog",
         "project_session",
         "export_formula_panel",
+        "batch_export",
         "export_defaults",
         "i18n",
         "blf_widgets",

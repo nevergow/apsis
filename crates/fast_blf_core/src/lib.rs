@@ -2085,17 +2085,20 @@ pub fn regex_match_indices(pattern: &str, candidates: Vec<String>) -> PyResult<V
 
 /// Stage C (C1/C2): Inspect an external Excel (.xlsx) or CSV file in Rust (preview capped <= 50 rows).
 #[pyfunction]
-#[pyo3(signature = (path, sheet_name=None, max_preview_rows=50))]
+#[pyo3(signature = (path, sheet_name=None, max_preview_rows=50, *, encoding="auto", delimiter="auto"))]
 fn inspect_external_table<'py>(
     py: Python<'py>,
     path: &str,
     sheet_name: Option<&str>,
     max_preview_rows: usize,
+    encoding: &str,
+    delimiter: &str,
 ) -> PyResult<Py<PyAny>> {
     let p = PathBuf::from(path);
-    let sh = sheet_name.map(|s| s.to_string());
     let res = py.detach(move || {
-        external_table::inspect_external_table_impl(&p, sh.as_deref(), max_preview_rows)
+        external_table::inspect_with_csv_options(
+            &p, sheet_name, max_preview_rows, encoding, delimiter,
+        )
     }).map_err(PyErr::from)?;
     let val = serde_json::to_value(&res)
         .map_err(|e| PyErr::from(CoreError::export_internal(format!("序列化外部表预览失败：{e}"))))?;

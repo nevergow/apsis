@@ -355,7 +355,7 @@ def test_plot_canvas_sparse_buckets_connect_lines(qapp) -> None:
 def test_v3_dual_mode_switch_and_option_a_eye_separation(
     qapp, tmp_path: Path, monkeypatch
 ) -> None:
-    """双模式切换共享同一 SignalTreeView；方案 A 眼睛隐藏不取消导出勾选；批量取消同步画布。"""
+    """双模式切换共享同一 SignalTreeView；方案 A 眼睛隐藏不取消导出勾选；批量取消保留画布。"""
     from gui import check_delegate
 
     theme_tokens.set_reduce_motion(True)
@@ -398,11 +398,17 @@ def test_v3_dual_mode_switch_and_option_a_eye_separation(
         assert delegate._show_eye is False
         assert delegate._show_meta is True
 
-        # 批量取消全选必须同步清空画布可见信号
+        # 第四阶段：复制包含眼睛隐藏项，导出编辑与原视图隔离。
+        before = set(win.preview_workspace.visible_keys())
+        win.batch_bar.copy_btn.click()
+        assert "SpdValid" in win.build_selection()["1"]["VehSpd"]
         win._set_visible_checked(False)
         qapp.processEvents()
         assert win.build_selection() == {}
-        assert not win.preview_workspace.visible_keys()
+        assert win.preview_workspace.visible_keys() == before
+        win.switch_workspace("preview", animate=False)
+        assert "SpdValid" in win.build_selection()["1"]["VehSpd"]
+        assert win.preview_workspace.visible_keys() == before
     finally:
         win.close()
 

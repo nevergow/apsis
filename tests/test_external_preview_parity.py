@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 
 import pytest
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 
 import fast_blf_core as core
@@ -68,7 +69,8 @@ def _custom_preview_and_import(path, tmp_path):
 
 
 @pytest.mark.parametrize("kind", ["csv", "xlsx"])
-def test_suffix_preview_green_then_import_succeeds(app, tmp_path, kind):  # noqa: F811
+def test_suffix_preview_green_then_import_succeeds(app, tmp_path, kind, monkeypatch):  # noqa: F811
+    monkeypatch.setenv("FBC_LANG", "zh")
     rows = _suffix_rows()
     if kind == "csv":
         path = _write_csv(tmp_path / "suffix.csv", rows)
@@ -125,7 +127,8 @@ def test_cleaning_suffix_toggle_and_custom_literal(app, tmp_path):  # noqa: F811
         dlg.deleteLater()
 
 
-def test_bad_custom_format_turns_preview_red_with_warning(app, tmp_path):  # noqa: F811
+def test_bad_custom_format_turns_preview_red_with_warning(app, tmp_path, monkeypatch):  # noqa: F811
+    monkeypatch.setenv("FBC_LANG", "zh")
     path = _write_csv(tmp_path / "badfmt.csv", _suffix_rows())
     dlg = ExternalImportDialog(file_path=path)
     try:
@@ -200,3 +203,93 @@ def test_gui_import_csv_and_xlsx_with_suffix_no_bad_config(app, tmp_path):  # no
             assert rec.parsed_rows == 10 and len(rec.signals) == 2
         assert win._active_plot_session() is not None
         app.processEvents()
+
+
+@pytest.mark.parametrize("fmt, rows, start, step", [
+    ("relative_s", [["Time", "U", "State"], ["0", 3, "on"], ["0.25", 5, "off"]], 0, 0.25),
+    ("relative_ms", [["Time_ms", "U", "State"], ["0", 3, "on"], ["250", 5, "off"]], 0, 0.25),
+    ("excel_serial_1900", [["Stamp", "U", "State"], ["45292", 3, "on"],
+                           ["45292.5", 5, "off"]], 1704067200, 43200),
+    ("unix_ms", [["Stamp", "U", "State"], ["1704067200000", 3, "on"],
+                 ["1704067200250", 5, "off"]], 1704067200, 0.25),
+    ("auto", [["Date", "Time", "U", "State"], ["2024-01-01", "00:00:00", 3, "on"],
+              ["2024-01-01", "00:00:01", 5, "off"]], 1704067200, 1),
+    ("custom:yyyy/MM/dd HH:mm:ss.f", [["Stamp", "U", "State"], ["2024/01/01 00:00:00.0", 3, "on"],
+                                        ["2024/01/01 00:00:00.5", 5, "off"]], 1704067200, 0.5),
+])
+def test_parsed_axis_and_mapped_unit_match_session(app, tmp_path, fmt, rows, start, step):  # noqa: F811
+    dlg = ExternalImportDialog(file_path=_write_csv(tmp_path / "source.csv", rows))
+    session = core.open_empty_plot_session(str(tmp_path / "cache"))
+    try:
+        if fmt == "relative_ms":
+            assert dlg.combo_time_fmt.currentData() == fmt
+        if len(rows[0]) == 4:
+            dlg.combo_time_col.setCurrentIndex(dlg.combo_time_col.findData(1))
+            dlg.combo_date_col.setCurrentIndex(dlg.combo_date_col.findData(0))
+        if fmt.startswith("custom:"):
+            dlg._apply_custom_format_preset(fmt[7:])
+        else:
+            dlg.combo_time_fmt.setCurrentIndex(dlg.combo_time_fmt.findData(fmt))
+        i = len(rows[0]) - 2
+        dlg.col_table.item(i, 0).setCheckState(Qt.Checked)
+        dlg.btn_numeric.click()
+        dlg.col_table.item(i, 2).setText("Voltage")
+        dlg.col_table.item(i, 3).setText("V")
+        dlg.search_columns.setText("voltage")
+        assert not dlg.col_table.isRowHidden(i)
+        assert dlg.col_table.isRowHidden(i + 1)
+        assert "Voltage [V]" in dlg.table.horizontalHeaderItem(i).text()
+        ev = dlg._evaluate_preview()
+        assert ev["fail_values"] == 0
+        seconds = [r["parsed_seconds"] for r in ev["rows"] if r["kind"] == "data"]
+        assert seconds == pytest.approx([start, start + step], abs=1e-6, rel=0)
+        assert dlg.table.item(2, len(rows[0])).text().endswith(" UTC" if start else " s")
+        record = _rec_from_dialog(dlg)
+        manager = external_data_panel.ExternalSourceManager()
+        manager.add_or_update(record, session=session)
+        assert record.status == "ready", record.error_message
+        assert [(sig["name"], sig["unit"]) for sig in record.signals] == [("Voltage", "V")]
+        session.add_signals([record.signals[0]["key"]])
+        info = session.info()
+        data = session.view(float(info["t_min"]), float(info["t_max"]), 200)
+        # view() returns pixel-bucket centres. Compare the actual source bounds.
+        if start:
+            assert record.origin_unix_s == pytest.approx(seconds[0], abs=1e-6, rel=0)
+        assert float(info["t_max"]) - float(info["t_min"]) == pytest.approx(seconds[1] - seconds[0])
+        assert list(data["t"]) == pytest.approx([0, step], abs=step / 400 + 1e-8)
+        assert len(data["series"]) == 1
+        assert data["series"][0]["key"] == record.signals[0]["key"]
+    finally:
+        dlg.close()
+        session.close()
+
+
+def test_csv_override_change_reinspect_recipe_and_real_session(app, tmp_path):  # noqa: F811
+    path = tmp_path / "semicolon.csv"
+    path.write_bytes("Time_ms;电压[V];状态\n0;3;开\n250;4;关\n".encode("gb18030"))
+    dlg = ExternalImportDialog(file_path=path)
+    session = core.open_empty_plot_session(str(tmp_path / "csv-cache"))
+    try:
+        dlg.details.click()
+        dlg.csv_delimiter.setCurrentIndex(dlg.csv_delimiter.findData(","))
+        assert dlg.col_table.rowCount() == 1 and not dlg.btn_ok.isEnabled()
+        dlg.csv_encoding.setCurrentIndex(dlg.csv_encoding.findData("gb18030"))
+        dlg.csv_delimiter.setCurrentIndex(dlg.csv_delimiter.findData(";"))
+        assert dlg.col_table.rowCount() == 3
+        dlg.btn_numeric.click()
+        record = _rec_from_dialog(dlg)
+        assert record.recipe["encoding"] == "gb18030" and record.recipe["delimiter"] == ";"
+        assert dlg.table.item(2, 3).text().endswith("0.25 s")
+        manager = external_data_panel.ExternalSourceManager()
+        manager.add_or_update(record, session=session)
+        assert record.status == "ready", record.error_message
+        assert [(v["name"], v["unit"]) for v in record.signals] == [("电压", "V")]
+        reopened = ExternalImportDialog(file_path=path, initial_recipe=record.recipe)
+        try:
+            assert reopened._preview_spec() == dlg._preview_spec()
+            assert reopened.build_recipe()["columns"] == record.recipe["columns"]
+        finally:
+            reopened.close()
+    finally:
+        dlg.close()
+        session.close()

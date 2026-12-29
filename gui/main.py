@@ -82,6 +82,7 @@ try:  # 以脚本方式运行（python gui/main.py）时 gui/ 已在 sys.path �
     )
     import computed_expr
     import export_defaults
+    import batch_export
     import export_formula_panel
     import external_align_dialog
     import external_data_panel
@@ -229,6 +230,7 @@ except ImportError:  # 作为包导入（gui.main）时
     )
     from gui import computed_expr
     from gui import export_defaults
+    from gui import batch_export
     from gui import export_formula_panel
     from gui import external_align_dialog
     from gui import external_data_panel, external_source_preflight, external_merge
@@ -625,6 +627,8 @@ class MainWindow(QMainWindow):
         self._sig_meta_by_key: dict[str, tuple[int, str, str, str]] = {}
         self._sig_order_index: dict[str, int] = {}
         self._sig_checkable_keys: set[str] = set()
+        self._export_catalog: set[str] = set()
+        self._batch_zero_frames: set[str] = set()
         self._catalog_by_sig_name: dict[str, list[str]] = {}
         self._checked_keys_cache: set[str] | None = None
         self._tree_plot_styled_keys: set[str] = set()
@@ -689,6 +693,8 @@ class MainWindow(QMainWindow):
         self._tab_counter: int = 1
         self._tab_switch_guard: bool = False
         self._active_tab_keys_for_open: list[str] | None = None
+        self.missing_log_paths: list[str] = []
+        self.dbc_parse_failure = ""
         self._rescan_pending: bool = False
         self._magic_overlay: ui_kit.MagicMoveOverlay | None = None
         self._theme_wipe_overlay: ui_kit.ThemeWipeOverlay | None = None
@@ -1611,19 +1617,12 @@ class MainWindow(QMainWindow):
             ws.popout_axis_panel()
 
     def _export_current_view_window_batch(self) -> None:
-        if not self.preview_workspace.has_data():
-            self._notify("请先在波形视图加载数据后再填入视窗范围", level="info", toast=True, duration_ms=2600)
-            return
-        self._fill_time_range_from_view()
-        self.switch_workspace("convert")
+        if self._fill_time_range_from_view():
+            self.switch_workspace("convert")
 
     def _export_ab_window_batch(self) -> None:
-        canvas = self.preview_workspace.canvas
-        if not self.preview_workspace.has_data() or getattr(canvas, "_cursor_a", None) is None or getattr(canvas, "_cursor_b", None) is None:
-            self._notify("请先在波形视图开启并放置 A/B 双游标", level="info", toast=True, duration_ms=2600)
-            return
-        self._fill_time_range_from_ab()
-        self.switch_workspace("convert")
+        if self._fill_time_range_from_ab():
+            self.switch_workspace("convert")
 
     def build_signal_stats_dialog(self) -> SignalStatsDialog:
         ws = self.preview_workspace
@@ -1728,7 +1727,7 @@ class MainWindow(QMainWindow):
             self.remove_selected_files()
 
     def _start_export_from_menu(self) -> None:
-        self.switch_workspace("convert")
+        self.switch_workspace("convert", animate=False)
         self.start_convert()
 
     def _sync_command_menu_state(self) -> None:
@@ -1775,18 +1774,14 @@ class MainWindow(QMainWindow):
         self._menu_cancel_task.setEnabled(self.btn_cancel_task.isEnabled() and self._is_busy())
 
         # 导出菜单状态
-        self._menu_start_export.setEnabled(self.act_preview.isEnabled())
+        self._menu_start_export.setEnabled(not locked)
         self._menu_open_output.setEnabled(bool(self._last_output_path and os.path.exists(self._last_output_path)))
         for action in self._menu_plot_exports:
             action.setEnabled(plot_ready)
-        self._menu_export_view_batch.setEnabled(ws.has_data() and not locked)
-        ab_ready = bool(
-            ws.has_data()
-            and getattr(ws.canvas, "_cursor_a", None) is not None
-            and getattr(ws.canvas, "_cursor_b", None) is not None
-            and not locked
-        )
-        self._menu_export_ab_batch.setEnabled(ab_ready)
+        for ab, action in ((False, self._menu_export_view_batch), (True, self._menu_export_ab_batch)):
+            interval, reason = self._wave_interval(ab)
+            action.setEnabled(interval is not None and not locked)
+            action.setStatusTip(reason or action.text())
 
         # 视图菜单状态
         self._sync_workspace_menu_state()
@@ -2602,7 +2597,15 @@ class MainWindow(QMainWindow):
         q_v.addWidget(self.file_tree, 1)
 
         self.convert_queue_panel = queue_panel
+        # The shared sources live in the workspace manager. Keep the queue
+        # model and its selection for existing commands and progress updates.
         self.convert_splitter.addWidget(queue_panel)
+        queue_panel.hide()
+        q_head.hide()
+        self.file_tree.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.batch_bar = batch_export.BatchExportBar(page)
+        outer_left = QVBoxLayout()
+        outer_left.addWidget(self.batch_bar)
 
         # ---- 左下：宽幅信号选择表 ----
         tree_panel = QFrame(self.convert_splitter)
@@ -2673,7 +2676,7 @@ class MainWindow(QMainWindow):
         self.btn_add_channel.setToolTip(ADD_CHANNEL_STATUS_TIP)
         self.btn_add_channel.setFixedSize(26, 26)
         self.btn_add_channel.setCursor(Qt.CursorShape.PointingHandCursor)
-        lb_row.addWidget(self.btn_add_channel, 0)
+        self.btn_add_channel.hide()
 
         self._tree_more_menu = QMenu(self)
         self._tree_more_menu.addAction(self.act_add_channel)
@@ -2700,7 +2703,7 @@ class MainWindow(QMainWindow):
         self.btn_convert_dbc_parse.setFixedSize(26, 26)
         self.btn_convert_dbc_parse.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_convert_dbc_parse.setToolTip("解析全部 DBC 信号")
-        lb_row.addWidget(self.btn_convert_dbc_parse, 0)
+        self.btn_convert_dbc_parse.hide()
 
         self.btn_tree_more = QToolButton(local_bar)
         self.btn_tree_more.setObjectName("panelActionBtn")
@@ -2758,7 +2761,8 @@ class MainWindow(QMainWindow):
         self.convert_splitter.setStretchFactor(1, 1)
         self.convert_splitter.setSizes([182, 546])
 
-        outer.addWidget(self.convert_splitter, 1)
+        outer_left.addWidget(self.convert_splitter, 1)
+        outer.addLayout(outer_left, 1)
 
         # ---- 右侧常驻 348px 导出配置面板 ----
         self.convert_config_panel = QFrame(page)
@@ -2969,27 +2973,8 @@ class MainWindow(QMainWindow):
         self._slice_abs_box.setVisible(False)
         trg_v.addWidget(self._slice_abs_box)
 
-        quick_row = QHBoxLayout()
-        quick_row.setContentsMargins(0, 2, 0, 0)
-        quick_row.setSpacing(6)
-        self.btn_range_from_view = QToolButton(self._time_range_group)
-        self.btn_range_from_view.setObjectName("paramsPill")
-        self.btn_range_from_view.setText("取波形视窗")
-        self.btn_range_from_view.setFixedHeight(24)
-        self.btn_range_from_view.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self.btn_range_from_view.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_range_from_view.setToolTip("自动填入当前波形画布可见时间窗口")
-        quick_row.addWidget(self.btn_range_from_view, 1)
-
-        self.btn_range_from_ab = QToolButton(self._time_range_group)
-        self.btn_range_from_ab.setObjectName("paramsPill")
-        self.btn_range_from_ab.setText("取 A/B 游标")
-        self.btn_range_from_ab.setFixedHeight(24)
-        self.btn_range_from_ab.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self.btn_range_from_ab.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_range_from_ab.setToolTip("自动填入波形画布 A/B 双游标之间的时间段")
-        quick_row.addWidget(self.btn_range_from_ab, 1)
-        trg_v.addLayout(quick_row)
+        self.btn_range_from_view = self.batch_bar.view_btn
+        self.btn_range_from_ab = self.batch_bar.ab_btn
 
         self.lbl_time_range_hint = QLabel("将导出完整时间段", self._time_range_group)
         self.lbl_time_range_hint.setObjectName("hintLabel")
@@ -3690,6 +3675,7 @@ class MainWindow(QMainWindow):
         if already_here:
             self.mode_switch.set_current_key(normalized, animate=False, emit=False)
             self._sync_topbar_for_mode(normalized)
+            self._refresh_batch_page()
             self.refresh_export_formula_panel(sync_estimate=False)
             return
 
@@ -3711,6 +3697,14 @@ class MainWindow(QMainWindow):
                     )
                     shared_from_pix = self.signal_view.grab()
 
+            # The tree is reparented between pages. Keep edits to its export
+            # selection separate from the ordered membership of the active view.
+            if self._workspace_mode != normalized:
+                if normalized == "convert":
+                    self._snapshot_active_tab()
+                    self._apply_batch_keys()
+                else:
+                    self._sync_tree_checks_to_keys(self._selected_order)
             self._workspace_mode = normalized
             self._attach_signal_tree(normalized)
             self.workspace_stack.setCurrentIndex(0 if normalized == "preview" else 1)
@@ -3759,6 +3753,8 @@ class MainWindow(QMainWindow):
         if persist and not self.quiet_dialogs:
             theme_tokens.save_last_workspace(normalized)
         self.refresh_export_formula_panel(sync_estimate=False)
+        if normalized == "convert":
+            self._refresh_batch_page()
         if normalized == "preview":
             self._sync_selected_panel()
             self._sync_preview_start_state()
@@ -4480,6 +4476,14 @@ class MainWindow(QMainWindow):
         self.spin_time_end.valueChanged.connect(lambda _v: self._on_rel_spin_changed())
         self.dt_time_start.dateTimeChanged.connect(lambda _dt: self._on_abs_dt_changed())
         self.dt_time_end.dateTimeChanged.connect(lambda _dt: self._on_abs_dt_changed())
+        bar = self.batch_bar
+        self.preview_workspace.canvas.cursor_data_changed.connect(self._refresh_batch_intervals)
+        self.preview_workspace.canvas.viewport_changed.connect(self._refresh_batch_intervals)
+        bar.sources_btn.clicked.connect(self._open_batch_sources)
+        bar.queue_btn.toggled.connect(self.convert_queue_panel.setVisible)
+        bar.copy_btn.clicked.connect(self._copy_wave_signals)
+        bar.all_btn.clicked.connect(lambda: self._replace_batch_keys(self._batch_available()))
+        bar.clear_btn.clicked.connect(self.uncheck_all_items)
         self.btn_range_from_view.clicked.connect(self._fill_time_range_from_view)
         self.btn_range_from_ab.clicked.connect(self._fill_time_range_from_ab)
         self.chk_decode_enum_text.toggled.connect(lambda _c: self._on_export_option_changed())
@@ -4738,6 +4742,8 @@ class MainWindow(QMainWindow):
         return self._is_export_or_preview_busy() or self._is_blf_scanning() or self._is_dbc_parsing()
 
     def _notify_preview_inputs_changed(self) -> None:
+        if hasattr(self, "batch_bar"):
+            self._sync_export_estimate()
         if hasattr(self, "btn_convert") and self.btn_convert.state() == "done":
             self.btn_convert.set_idle("开始转换")
         ws = getattr(self, "preview_workspace", None)
@@ -4745,6 +4751,7 @@ class MainWindow(QMainWindow):
             return
         try:
             ws.mark_inputs_stale("BLF 或 DBC 输入已变更，当前波形基于旧快照，请点击刷新。")
+            self._refresh_batch_page()
         except RuntimeError:
             pass
 
@@ -4793,7 +4800,12 @@ class MainWindow(QMainWindow):
     def _sync_export_estimate(self, *, checked: int | None = None) -> None:
         if not hasattr(self, "lbl_export_estimate"):
             return
+        if self._workspace_mode == "convert" and hasattr(self, "batch_bar") and hasattr(self, "chk_export_computed"):
+            self._batch_validation()
+            checked = len(self.batch_bar.keys)
         files = len(self.entries)
+        if self._workspace_mode == "preview" and getattr(self, "batch_bar", None) and self.batch_bar.logs is not None:
+            checked = len(self.batch_bar.keys)
         if checked is None:
             checked = len(self._checked_keys_cache or ())
         fmt = FORMAT_CHOICES[max(0, self.combo_format.currentIndex())][1].upper()
@@ -4808,7 +4820,7 @@ class MainWindow(QMainWindow):
             else:
                 lines.append(f"截取 {s_str} – {e_str}")
         ws = getattr(self, "preview_workspace", None)
-        formula_count = len(ws.computed_specs()) if (ws is not None and hasattr(ws, "computed_specs")) else 0
+        formula_count = len(self._batch_formula_specs())
         if formula_count:
             computed_on = bool(
                 hasattr(self, "chk_export_computed") and self.chk_export_computed.isChecked()
@@ -4851,6 +4863,7 @@ class MainWindow(QMainWindow):
                 self.preview_workspace.apply_language()
             if hasattr(self, "event_search"):
                 self.event_search.apply_language()
+            self.batch_bar.apply_language()
             if hasattr(self, "export_formula_panel"):
                 self.export_formula_panel.apply_language()
             if hasattr(self, "external_data_panel"):
@@ -5065,39 +5078,149 @@ class MainWindow(QMainWindow):
             delta /= 1000.0
         return max(0.0, round(delta, 3))
 
-    def _fill_time_range_from_view(self) -> None:
-        if not self.preview_workspace.has_data():
-            self._notify("请先在波形视图加载数据后再填入视窗范围", level="info", toast=True, duration_ms=2600)
-            return
-        v0, v1 = self.preview_workspace.canvas._view  # noqa: SLF001
-        s0 = self._canvas_t_to_relative_s(min(v0, v1))
-        s1 = self._canvas_t_to_relative_s(max(v0, v1))
-        if s1 <= s0:
-            self._notify("当前波形视窗跨度过小，无法填入", level="warning", toast=True, duration_ms=2600)
-            return
-        self.chk_time_range.setChecked(True)
-        self._refresh_slice_timeline_bounds()
-        self.spin_time_start.setValue(s0)
-        self.spin_time_end.setValue(s1)
-        self._on_rel_spin_changed()
+    def _wave_interval(self, ab: bool):
+        ws = self.preview_workspace
+        canvas = ws.canvas
+        return batch_export.time_window(
+            canvas._full, (canvas._cursor_a, canvas._cursor_b) if ab else canvas._view,
+            ready=ws.has_data(), stale=not ws._stale_bar.isHidden(),
+            scale=1000.0 if canvas._time_format == "relative_ms" else 1.0,
+        )
 
-    def _fill_time_range_from_ab(self) -> None:
-        canvas = self.preview_workspace.canvas
-        ca = getattr(canvas, "_cursor_a", None)
-        cb = getattr(canvas, "_cursor_b", None)
-        if not self.preview_workspace.has_data() or ca is None or cb is None:
-            self._notify("请先在波形视图开启并放置 A/B 双游标", level="info", toast=True, duration_ms=2600)
+    def _open_batch_sources(self) -> None:
+        self.switch_workspace("preview", animate=False)
+        self.workspace_prototype.open_manager()
+
+    def _batch_available(self) -> set[str]:
+        return self._export_catalog
+
+    def _batch_sources(self, keys):
+        channels = {self._sig_meta_by_key[k][0] for k in keys if k in self._sig_meta_by_key}
+        bindings = {int(ch): str(path) for ch, path in self.dbc_by_channel.items()
+                    if int(ch) in channels and path}
+        return [str(e.path) for e in self.entries], bindings
+
+    def _apply_batch_keys(self) -> None:
+        self._sync_tree_checks_to_keys(list(self.batch_bar.keys))
+
+    def _replace_batch_keys(self, keys, formulas=None) -> None:
+        self.batch_bar.capture(*self._batch_sources(keys), keys, formulas)
+        self._apply_batch_keys()
+        self.refresh_export_formula_panel(sync_estimate=False)
+        if self.btn_convert.state() == "done":
+            self.btn_convert.set_idle("开始转换")
+        self._refresh_batch_page()
+
+    def _batch_wave(self):
+        ws = self.preview_workspace
+        visible = (set(ws.visible_keys()) if ws.has_data() else
+                   {k for k in self._selected_order if self._pre_load_visible.get(k, True)})
+        formulas = {}
+        if self.chk_export_computed.isChecked():
+            for spec, payload in self._collect_export_computed_entries(log_errors=False, for_copy=True):
+                if not ws.computed_error(spec.key):
+                    formulas[spec.key] = payload
+        wave = batch_export.wave_selection(self._selected_order, visible, self._batch_available(), formulas)
+        return wave, {key: formulas[key] for key in wave.formulas}
+
+    def _copy_wave_signals(self) -> None:
+        wave, formulas = self._batch_wave()
+        if self._workspace_mode != "convert" or not self.batch_bar.copy_btn.isEnabled():
             return
-        s0 = self._canvas_t_to_relative_s(min(float(ca), float(cb)))
-        s1 = self._canvas_t_to_relative_s(max(float(ca), float(cb)))
-        if s1 <= s0:
-            self._notify("A/B 游标时间重合，请拉开游标间距", level="warning", toast=True, duration_ms=2600)
+        self._replace_batch_keys(set(wave.keys), formulas)
+        self.batch_bar.problems = wave.rejected
+        self.refresh_export_formula_panel()
+
+    def _record_batch_edit(self) -> None:
+        bar = self.batch_bar
+        keys = batch_export.raw_keys(self._checked_keys_cache or ())
+        bar.update_checked(keys, self._batch_available(), *self._batch_sources(keys))
+        if self.btn_convert.state() == "done":
+            self.btn_convert.set_idle("开始转换")
+
+    def _refresh_batch_page(self) -> None:
+        if self._workspace_mode != "convert":
             return
+        self.batch_bar.show_wave(self._batch_wave()[0])
+        self._refresh_batch_intervals()
+        self.batch_bar.apply_language()
+        self.batch_bar.all_btn.setEnabled(bool(self._batch_available()))
+        self.batch_bar.copy_btn.setEnabled(bool(self._selected_order) and
+                                           self.preview_workspace._stale_bar.isHidden())
+        if not self.preview_workspace._stale_bar.isHidden():
+            self.batch_bar.copy_btn.setToolTip(batch_export.text("来源已变化，请先刷新波形", "Refresh stale waveform"))
+        self._sync_export_estimate()
+
+    def _refresh_batch_intervals(self) -> None:
+        if self._workspace_mode == "convert":
+            self.batch_bar.interval_actions((self._wave_interval(False), self._wave_interval(True)))
+
+    def _batch_validation(self, *, check_files: bool = False) -> list[str]:
+        bar = self.batch_bar
+        keys = bar.keys
+        logs, bindings = self._batch_sources(keys)
+        available = self._batch_available()
+        errors = bar.validate(logs, bindings, available, keys, check_files=check_files)
+        if check_files:
+            merged = self._merged_dbc_map()
+            for ch, path in bindings.items():
+                if merged.get(ch) != path:
+                    errors.append(f"Ch{ch} · " + batch_export.text("工程与信号树 DBC 不一致", "Inconsistent DBC binding"))
+        for ch in sorted({self._sig_meta_by_key[k][0] for k in keys & available}):
+            if ch != MDF_VIRTUAL_CHANNEL and ch not in bindings:
+                errors.append(f"Ch{ch} · " + batch_export.text("缺少 DBC", "Missing DBC"))
+        if self._is_blf_scanning() or self._is_dbc_parsing():
+            errors.append(batch_export.text("等待来源解析完成", "Waiting for sources"))
+        if self.dbc_parse_failure:
+            errors.append(self.dbc_parse_failure)
+        if self.missing_log_paths:
+            errors.append(batch_export.text("工程缺少日志", "Missing project logs") + " · " + ", ".join(self.missing_log_paths))
+        if check_files and batch_export.raw_keys(self._checked_keys_cache or ()) != keys:
+            errors.append(batch_export.text("导出勾选与快照不符，请重新选择", "Export selection changed. Reselect"))
+        if bar.formula_payloads and self.chk_export_computed.isChecked():
+            payloads = {spec.key: payload for spec, payload in self._collect_export_computed_entries(log_errors=False)}
+            for key, payload in bar.formula_payloads.items():
+                if payloads.get(key) != payload:
+                    errors.append(f"{key} · " + batch_export.text("公式已变化，请重新选择", "Formula changed. Reselect"))
+        bar.no_frames = sorted(keys & self._batch_zero_frames) if self._blf_scan_channels else []
+        bar.show_summary(logs, bindings, keys, available, self._batch_details(), errors)
+        if hasattr(self, "btn_convert") and self.btn_convert.state() == "idle":
+            self.btn_convert.setEnabled(KERNEL_READY and not errors and not self._is_export_or_preview_busy())
+        return errors
+
+    def _batch_details(self):
+        fmt = FORMAT_CHOICES[max(0, self.combo_format.currentIndex())][1].upper()
+        if not self.chk_time_range.isChecked():
+            interval = batch_export.text("完整时段", "Full range")
+        elif self._slice_time_mode == "absolute":
+            pattern = "yyyy-MM-dd HH:mm:ss.zzz"
+            interval = " – ".join(dt.dateTime().toString(pattern) for dt in (self.dt_time_start, self.dt_time_end))
+        else:
+            start, end = self._export_time_range()
+            interval = f"{start:.3f} – " + (f"{end:.3f} s" if end is not None else batch_export.text("末尾", "end"))
+        amount = len(self.batch_bar.formula_payloads) if self.chk_export_computed.isChecked() else 0
+        suffix = f"  ·  ƒ {amount}" if amount else ""
+        return f"{interval}  ·  {fmt}{suffix}"
+
+    def _fill_time_range_from_view(self) -> bool:
+        return self._copy_wave_interval(False)
+
+    def _fill_time_range_from_ab(self) -> bool:
+        return self._copy_wave_interval(True)
+
+    def _copy_wave_interval(self, ab: bool) -> bool:
+        interval, reason = self._wave_interval(ab)
+        if interval is None:
+            self._notify(reason, level="warning", toast=True)
+            return False
+        start, end = interval
+        self._set_slice_time_mode("relative")
         self.chk_time_range.setChecked(True)
         self._refresh_slice_timeline_bounds()
-        self.spin_time_start.setValue(s0)
-        self.spin_time_end.setValue(s1)
+        self.spin_time_start.setValue(start)
+        self.spin_time_end.setValue(end)
         self._on_rel_spin_changed()
+        return True
 
     def _on_export_option_changed(self) -> None:
         if hasattr(self, "btn_convert") and self.btn_convert.state() == "done":
@@ -5941,6 +6064,11 @@ class MainWindow(QMainWindow):
                                 if sig_item.checkState() == Qt.CheckState.Checked:
                                     checked_cache.add(skey)
         self._checked_keys_cache = checked_cache
+        self._export_catalog = batch_export.raw_keys(self._sig_checkable_keys)
+        self._batch_zero_frames = {
+            k for k in self._export_catalog
+            if self._sig_item_by_key[k].parent().data(MSG_FRAMES_ROLE) == 0
+        }
         self._tree_plot_styled_keys.intersection_update(self._sig_item_by_key.keys())
 
     def _remove_dbc_nodes(self, channel: int | None = None) -> int:
@@ -6607,7 +6735,8 @@ class MainWindow(QMainWindow):
         tab = self._view_tabs[index]
         self._selected_order = list(tab.selected_keys)
         self._pre_load_visible = dict(tab.pre_load_visible)
-        self._sync_tree_checks_to_keys(tab.selected_keys)
+        if self._workspace_mode == "preview":
+            self._sync_tree_checks_to_keys(tab.selected_keys)
         ws = getattr(self, "preview_workspace", None)
         if ws is not None:
             ws.apply_tab_state(
@@ -7068,6 +7197,10 @@ class MainWindow(QMainWindow):
         self.signal_proxy.refresh_checked_rows()
         self._refresh_dbc_label()
         self._sync_select_all_checkbox()
+        if self._workspace_mode == "convert":
+            keys = batch_export.raw_keys(self._checked_keys_cache or ())
+            self.batch_bar.capture(*self._batch_sources(keys), keys)
+            self._sync_export_estimate()
         self._sync_selected_panel()
         self._refresh_frequent_suggestions()
         self.last_restore = {"restored": restored, "missed": missed}
@@ -7903,6 +8036,9 @@ class MainWindow(QMainWindow):
                 self.preview_workspace.visible_keys(),
                 self.preview_workspace.colors_by_key(),
             )
+        if self._workspace_mode == "convert":
+            self._apply_batch_keys()
+            self._refresh_batch_page()
         self._refresh_dbc_label()
         self._refresh_dbc_filter_view()
         self._sync_selected_panel()
@@ -8347,6 +8483,8 @@ class MainWindow(QMainWindow):
         """同步独立「已选信号」栏与工具栏/空态「开始预览」状态。"""
         if not hasattr(self, "selected_panel"):
             return
+        if self._workspace_mode == "convert":
+            return
         entries = self._all_checked_signal_entries()
         ws = getattr(self, "preview_workspace", None)
         has_data = bool(ws is not None and ws.has_data())
@@ -8444,6 +8582,8 @@ class MainWindow(QMainWindow):
         """
         ws = getattr(self, "preview_workspace", None)
         if ws is None:
+            return
+        if self._workspace_mode == "convert":
             return
         self._all_checked_signal_entries()
         ordered = list(self._selected_order)
@@ -8712,10 +8852,17 @@ class MainWindow(QMainWindow):
                     ordered.append(k)
             ws.reorder_keys(ordered)
 
-    def _collect_export_computed_entries(self, *, log_errors: bool = True) -> list[tuple[object, str]]:
-        """收集真实导出会写入的 (spec, payload) 对；start_convert 与列表快照共用同一口径。"""
+    def _batch_formula_specs(self, *, for_copy=False):
         ws = getattr(self, "preview_workspace", None)
-        specs = list(ws.computed_specs()) if (ws is not None and hasattr(ws, "computed_specs")) else []
+        specs = list(ws.computed_specs()) if ws is not None else []
+        if self._workspace_mode != "convert" or for_copy or not hasattr(self, "batch_bar"):
+            return specs
+        captured = self.batch_bar.formula_payloads
+        return [spec for spec in specs if spec.key in captured]
+
+    def _collect_export_computed_entries(self, *, log_errors: bool = True, for_copy=False) -> list[tuple[object, str]]:
+        """收集真实导出会写入的 (spec, payload) 对；start_convert 与列表快照共用同一口径。"""
+        specs = self._batch_formula_specs(for_copy=for_copy)
         export_enabled = bool(
             hasattr(self, "chk_export_computed") and self.chk_export_computed.isChecked()
         )
@@ -8730,7 +8877,7 @@ class MainWindow(QMainWindow):
     def export_formula_snapshot(self) -> dict:
         """当前工作区公式列表的纯数据快照（面板只消费此快照，不接触内部状态）。"""
         ws = getattr(self, "preview_workspace", None)
-        specs = list(ws.computed_specs()) if (ws is not None and hasattr(ws, "computed_specs")) else []
+        specs = self._batch_formula_specs()
         export_enabled = bool(
             hasattr(self, "chk_export_computed") and self.chk_export_computed.isChecked()
         )
@@ -8836,6 +8983,14 @@ class MainWindow(QMainWindow):
         if spec.key not in self._selected_order:
             self._selected_order.append(spec.key)
         self._pre_load_visible[spec.key] = True
+        if self._workspace_mode == "convert" and ok:
+            # The editor names the formula inputs explicitly.
+            payload, refs, missing = computed_expr.build_rust_spec_json(spec, catalog_keys=cat_keys)
+            if not missing:
+                self.batch_bar.include_formula(spec.key, payload)
+                if existing_key is None:
+                    self._sync_tree_checks_to_keys(list(self.batch_bar.keys | (set(refs) & self._batch_available())))
+                    self._record_batch_edit()
         self._sync_selected_panel()
         self.refresh_export_formula_panel()
         if ok:
@@ -8913,6 +9068,8 @@ class MainWindow(QMainWindow):
         finally:
             self._checks_guard = False
         self.signal_proxy.refresh_checked_rows()
+        if self._workspace_mode == "convert":
+            self._record_batch_edit()
         self._sync_select_all_checkbox()
         self._refresh_action_state()
 
@@ -9017,6 +9174,8 @@ class MainWindow(QMainWindow):
             self._checks_guard = False
         self._cascade_checks()
         self.signal_proxy.refresh_checked_rows()
+        if self._workspace_mode == "convert":
+            self._record_batch_edit()
         self._sync_select_all_checkbox()
         self._refresh_action_state()
         self._sync_preview_after_batch_check(changed_keys=changed_keys, checked=bool(checked))
@@ -9148,6 +9307,9 @@ class MainWindow(QMainWindow):
 
     def uncheck_all_items(self) -> None:
         """全不选**整棵树**（不只是当前可见行；配置加载清场用）。"""
+        if self._workspace_mode == "convert":
+            self._replace_batch_keys(set(), {})
+            return
         self._checks_guard = True
         try:
             for row in range(self.signal_model.rowCount()):
@@ -9237,6 +9399,8 @@ class MainWindow(QMainWindow):
                 "请先添加至少一个 .blf 文件" if not self.entries else
                 "预览取数中…" if locked else "并行解码全部 BLF 并按选择导出结果（Ctrl+Enter）")
         self.btn_convert.setToolTip(hint)
+        if self._workspace_mode == "convert" and hasattr(self, "batch_bar") and not converting and not is_done:
+            self._batch_validation()
         self.btn_parse.setEnabled(KERNEL_READY and has_input and not locked)
         self._act_rescan.setEnabled(KERNEL_READY and has_input and not locked)
         self.act_clear_dbc.setEnabled(not locked and not self._is_dbc_parsing() and bool(self.dbc_by_channel))
@@ -9320,11 +9484,17 @@ class MainWindow(QMainWindow):
             if not self.quiet_dialogs:
                 QMessageBox.warning(self, "内核未就绪", KERNEL_MISSING_TEXT)
             return
+        if self._workspace_mode == "preview" and self.batch_bar.explicit:
+            self.switch_workspace("convert", animate=False, persist=False)
+        if self._workspace_mode == "convert":
+            errors = self._batch_validation(check_files=True)
+            if errors:
+                self._notify("；".join(errors[:2]), level="warning", toast=True)
+                return
         selection = self.build_selection()
         if not self.entries or not selection:
             if not self.quiet_dialogs:
-                QMessageBox.warning(self, "缺少输入或信号",
-                                    "请先添加 .blf 文件，并在右侧勾选要导出的报文/信号。")
+                QMessageBox.warning(self, "缺少输入或信号", "请添加日志并选择要导出的信号。")
             return
         time_start_abs_s, time_end_abs_s = self._export_abs_time_range()
         if time_start_abs_s is not None and time_end_abs_s is not None:
@@ -9911,6 +10081,8 @@ class MainWindow(QMainWindow):
         if self.plot_worker is not None and self.plot_worker.isRunning():
             self._notify("取数进行中，请稍候…")
             return
+        if self._workspace_mode == "convert":
+            self.switch_workspace("preview", animate=False, persist=False)
         allowed, current = self._plot_guard()
         if not allowed:
             return
@@ -10099,6 +10271,8 @@ class MainWindow(QMainWindow):
         if self.plot_worker is not None and self.plot_worker.isRunning():
             self._notify("取数进行中，请稍候…")
             return
+        if self._workspace_mode == "convert":
+            self.switch_workspace("preview", animate=False, persist=False)
         allowed, current = self._plot_guard()
         if not allowed:
             return
@@ -10507,7 +10681,7 @@ class MainWindow(QMainWindow):
         self._preview_view_settings = self.preview_workspace.plot_settings()
         # 画布与信号树对账：若画布已绘制普通曲线而树勾选为空（如恢复竞态或空选兜底），同步回信号树与 _selected_order
         canvas_plain_keys = [k for k in self.preview_workspace.canvas.keys() if not str(k).startswith("calc/")]
-        if canvas_plain_keys and self._sig_item_by_key and not (self._checked_keys_cache or set()):
+        if self._workspace_mode == "preview" and canvas_plain_keys and self._sig_item_by_key and not self._checked_keys_cache:
             matchable = [k for k in canvas_plain_keys if k in self._sig_item_by_key]
             if matchable:
                 self._selected_order = list(dict.fromkeys([*matchable, *self._selected_order]))
@@ -11343,6 +11517,8 @@ class MainWindow(QMainWindow):
         except Exception as exc:  # noqa: BLE001
             self._notify(f"无法打开工程文件：{exc}", level="error", toast=True)
             return None
+        self.batch_bar.clear_snapshot()
+        self.dbc_parse_failure = ""
         self.current_fbc_path = loaded["project_path"]
         project = loaded.get("project") if isinstance(loaded.get("project"), dict) else {}
         view_state = project.get("view_state") if isinstance(project.get("view_state"), dict) else {}

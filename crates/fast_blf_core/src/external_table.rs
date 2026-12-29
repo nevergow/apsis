@@ -592,6 +592,14 @@ fn decode_csv_bytes(raw: &[u8], requested_enc: &str) -> (String, String, bool) {
     (txt.into_owned(), "gb18030".to_string(), has_bom)
 }
 
+fn csv_delimiter(text: &str, requested: &str) -> char {
+    if requested == "auto" || requested.is_empty() {
+        detect_csv_delimiter(text)
+    } else {
+        requested.chars().next().unwrap_or(',')
+    }
+}
+
 fn detect_csv_delimiter(text: &str) -> char {
     let candidates = [',', '\t', ';'];
     let mut best = ',';
@@ -1250,6 +1258,17 @@ pub fn inspect_external_table_impl(
     requested_sheet: Option<&str>,
     max_preview_rows: usize,
 ) -> Result<ExternalInspectResult, CoreError> {
+    inspect_with_csv_options(path, requested_sheet, max_preview_rows, "auto", "auto")
+}
+
+/// Same CSV dialect as load_external_source_impl, including explicit recipe settings.
+pub(crate) fn inspect_with_csv_options(
+    path: &Path,
+    requested_sheet: Option<&str>,
+    max_preview_rows: usize,
+    encoding_hint: &str,
+    delimiter_hint: &str,
+) -> Result<ExternalInspectResult, CoreError> {
     if !path.is_file() {
         return Err(CoreError::blf_open(format!("找不到外部数据文件：{}", path.display())));
     }
@@ -1409,8 +1428,8 @@ pub fn inspect_external_table_impl(
         })
     } else {
         // CSV / TSV
-        let (text, encoding, has_bom) = decode_csv_bytes(&raw_bytes, "auto");
-        let delim = detect_csv_delimiter(&text);
+        let (text, encoding, has_bom) = decode_csv_bytes(&raw_bytes, encoding_hint);
+        let delim = csv_delimiter(&text, delimiter_hint);
         let mut preview_rows: Vec<Vec<String>> = Vec::new();
         for line in text.lines() {
             if preview_rows.len() >= preview_cap {
@@ -1677,11 +1696,7 @@ pub fn load_external_table_impl(
         }
     } else {
         let (text, _enc, _bom) = decode_csv_bytes(&raw_bytes, &spec.encoding);
-        let delim = if spec.delimiter == "auto" || spec.delimiter.is_empty() {
-            detect_csv_delimiter(&text)
-        } else {
-            spec.delimiter.chars().next().unwrap_or(',')
-        };
+        let delim = csv_delimiter(&text, &spec.delimiter);
         for (r_idx, line) in text.lines().enumerate() {
             let row = split_csv_line(line, delim);
             process_row(r_idx, row, false);
