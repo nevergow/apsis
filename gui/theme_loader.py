@@ -368,9 +368,18 @@ def _runtime_mono_decl() -> str | None:
 
 def mono_font_family() -> str:
     """返回本机首选等宽字体族名（供 QPainter / 委托绘制数值时跨平台统一使用）。"""
-    return _resolve_mono_family() or (
-        "Consolas" if platform_polish.is_windows() else "Menlo"
-    )
+    resolved = _resolve_mono_family()
+    if resolved:
+        return resolved
+    if platform_polish.is_windows():
+        return "Consolas"
+    if platform_polish.is_linux():
+        if QApplication.instance() is not None:
+            fixed = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont).family()
+            if fixed:
+                return fixed
+        return "DejaVu Sans Mono"
+    return "Menlo"
 
 
 def _ui_font() -> QFont:

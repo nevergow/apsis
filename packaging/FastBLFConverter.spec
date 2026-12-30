@@ -218,6 +218,7 @@ a = Analysis(
 # QtDBus，因此仅排除 PySide6/QtDBus Python 绑定，Windows 上完整排除 QtDBus）。
 _QT_EXCLUDED_SUBSTRINGS = (
     "qtvirtualkeyboard",
+    "qt6virtualkeyboard",
     "qtqml",
     "qt6qml",
     "pyside6qml",
@@ -248,6 +249,24 @@ _QT_EXCLUDED_SUBSTRINGS = (
 )
 if sys.platform == "win32":
     _QT_EXCLUDED_SUBSTRINGS += ("qtdbus", "qt6dbus")
+elif sys.platform.startswith("linux"):
+    # Linux 桌面统一走 xcb（X11 / XWayland）与 offscreen；排除仅 GPL/商业授权的
+    # QtWayland 以及依赖已排除的 QtOpenGL/QtNetwork/QtSvg 的嵌入式/VNC/Wayland 插件，
+    # 保证 onedir 产物零悬空 .so 引用且满足许可边界。
+    _QT_EXCLUDED_SUBSTRINGS += (
+        "qtwayland",
+        "qt6wayland",
+        "wlshellintegration",
+        "plugins/wayland-",
+        "platforms/libqwayland",
+        "egldeviceintegrations/",
+        "qt6eglfs",
+        "platforms/libqeglfs",
+        "platforms/libqminimalegl",
+        "platforms/libqvnc",
+        "platforms/libqvkkhrdisplay",
+        "platforms/libqlinuxfb",
+    )
 
 
 def _is_excluded_qt_entry(entry) -> bool:
