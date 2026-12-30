@@ -341,7 +341,7 @@ def run_v2_export(
         meta = {
             "files": [{"path": p} for p in resolved.blf_paths],
             "dbc_by_channel": {str(k): v for k, v in resolved.dbc_by_channel.items()},
-            "title": cfg["title"] or "Fast BLF Analysis Report",
+            "title": cfg["title"] or "Apsis Analysis Report",
             "conclusion": cfg["conclusion"] or "",
             "annotations": anns,
         }

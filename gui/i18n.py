@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Fast BLF Converter 双语国际化模块（简体中文 / English，按系统语言自动切换）。
+"""Apsis 双语国际化模块（简体中文 / English，按系统语言自动切换）。
 
 设计目标：
 * 默认 `language = "auto"`：启动时读取客户端系统语言（`QLocale.system()` + `locale` 回退），
   简体/繁体中文环境自动显示中文，其他所有语言环境自动显示地道工程英文；
 * 支持在设置抽屉中实时切换「跟随系统 / 简体中文 / English」并即时刷新全界面，无需重启；
-* 支持通过环境变量 `FBC_LANG=en|zh|auto` 覆盖（便于自动化测试与英文截图生成）；
+* 支持通过环境变量 `APSIS_LANG=en|zh|auto`（兼容 FBC_LANG） 覆盖（便于自动化测试与英文截图生成）；
 * 中文模式下零改写原样透传，100% 保持既有测试与中文排版契约。
 """
 
@@ -54,7 +54,7 @@ def has_cjk(text: str | None) -> bool:
 
 def detect_system_language() -> str:
     """检测系统语言：中文环境返回 ``'zh'``，其余全部返回 ``'en'``。"""
-    env_override = str(os.environ.get("FBC_LANG") or "").strip().lower()
+    env_override = str(os.environ.get("APSIS_LANG") or os.environ.get("FBC_LANG") or "").strip().lower()
     if env_override in (LANGUAGE_ZH, "zh_cn", "zh-cn", "zh_tw", "zh-tw"):
         return LANGUAGE_ZH
     if env_override in (LANGUAGE_EN, "en_us", "en-us", "en_gb", "en-gb"):
@@ -97,7 +97,7 @@ def get_language_pref() -> str:
 
 def current_language() -> str:
     global _RESOLVED_LANG
-    env_override = str(os.environ.get("FBC_LANG") or "").strip().lower()
+    env_override = str(os.environ.get("APSIS_LANG") or os.environ.get("FBC_LANG") or "").strip().lower()
     if env_override in (LANGUAGE_ZH, "zh_cn", "zh-cn"):
         return LANGUAGE_ZH
     if env_override in (LANGUAGE_EN, "en_us", "en-us"):
@@ -674,9 +674,9 @@ ZH_TO_EN: dict[str, str] = {
     "快捷键速查…": "Keyboard Shortcuts…",
     "检查更新…": "Check for Updates…",
     "GitHub 项目主页 ↗": "GitHub Repository ↗",
-    "关于 Fast BLF Converter…": "About Fast BLF Converter…",
-    "关于 Fast BLF Converter": "About Fast BLF Converter",
-    "面向汽车电子 CAN / CAN-FD 总线日志的高性能波形分析与批量转换工具": "High-performance waveform analysis & batch converter for automotive CAN / CAN-FD bus logs",
+    "关于 Apsis…": "About Apsis…",
+    "关于 Apsis": "About Apsis",
+    "每道波形，皆有来处。": "Every signal tells a story.",
     "Rust 核心引擎": "Rust Core Engine",
     "运行平台": "Platform",
     "信号统计分析": "Signal Statistics",
@@ -842,7 +842,7 @@ ZH_TO_EN: dict[str, str] = {
     "打开工程文件": "Open Project File",
     "打开工程": "Open Project",
     "保存工程文件 (.fbc)": "Save Project (.fbc)",
-    "Fast BLF 工程 (*.fbc)": "Fast BLF Project (*.fbc)",
+    "Apsis 工程 (*.fbc)": "Apsis Project (*.fbc)",
     "项目地址": "Repository",
     "复制": "Copy",
     "已复制": "Copied",

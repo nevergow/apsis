@@ -45,7 +45,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-GITHUB_REPO = "nevergow/fast-blf-converter"
+GITHUB_REPO = "nevergow/apsis"
 GITHUB_API_LATEST = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 GITHUB_WEB_LATEST = f"https://github.com/{GITHUB_REPO}/releases/latest"
 GITHUB_WEB_EXPANDED_ASSETS = f"https://github.com/{GITHUB_REPO}/releases/expanded_assets/{{tag}}"
@@ -56,7 +56,7 @@ GITHUB_MIRROR_PREFIXES: tuple[str, ...] = (
     "https://ghfast.top/",
 )
 CHECK_INTERVAL_SECONDS = 86400.0
-USER_AGENT = "FastBLFConverter-Updater/1.1"
+USER_AGENT = "Apsis-Updater/3.0"
 _PARALLEL_WORKERS = 4
 _PARALLEL_MIN_BYTES = 2 * 1024 * 1024  # >= 2 MiB 且支持 Range 时启用 4 线程分片下载
 
@@ -279,7 +279,7 @@ def select_platform_asset(assets: list[dict], platform_name: str | None = None) 
     if plat.startswith("win"):
         for a in valid:
             name = str(a.get("name") or "").lower()
-            if name == "fastblfconverter-portable.zip":
+            if name == "apsis-portable.zip":
                 return a
         for a in valid:
             name = str(a.get("name") or "").lower()
@@ -289,7 +289,7 @@ def select_platform_asset(assets: list[dict], platform_name: str | None = None) 
     if plat == "darwin":
         for a in valid:
             name = str(a.get("name") or "").lower()
-            if name == "fastblfconverter-macos-arm64.dmg":
+            if name == "apsis-macos-arm64.dmg":
                 return a
         for a in valid:
             name = str(a.get("name") or "").lower()
@@ -300,8 +300,8 @@ def select_platform_asset(assets: list[dict], platform_name: str | None = None) 
         for a in valid:
             name = str(a.get("name") or "").lower()
             if name in (
-                "fastblfconverter-linux-x86_64.tar.gz",
-                "fastblfconverter-linux-portable.tar.gz",
+                "apsis-linux-x86_64.tar.gz",
+                "apsis-linux-portable.tar.gz",
             ):
                 return a
         for a in valid:
@@ -436,7 +436,7 @@ def prepare_windows_update_script(
     zip_path: Path,
     app_dir: Path,
     *,
-    exe_name: str = "FastBLFConverter.exe",
+    exe_name: str = "Apsis.exe",
     pid: int | None = None,
     stage_parent: Path | None = None,
 ) -> tuple[Path, Path]:
@@ -476,7 +476,7 @@ def prepare_windows_update_script(
         "    Add-Content -Path $logPath -Value \"[$ts] $msg\" -Encoding UTF8 -ErrorAction SilentlyContinue\r\n"
         "}\r\n"
         "\r\n"
-        "Set-Content -Path $logPath -Value \"=== Fast BLF Converter Updater ===\" -Encoding UTF8 -ErrorAction SilentlyContinue\r\n"
+        "Set-Content -Path $logPath -Value \"=== Apsis Updater ===\" -Encoding UTF8 -ErrorAction SilentlyContinue\r\n"
         "Write-Log \"Start update: pid=$waitPid src=$src dst=$dst\"\r\n"
         "\r\n"
         "# 1. 等待旧主进程完全退出并释放 DLL 句柄（最多 35 秒）\r\n"
@@ -497,7 +497,7 @@ def prepare_windows_update_script(
         "    try {\r\n"
         "        $wshell = New-Object -ComObject WScript.Shell\r\n"
         "        $msg = \"自动更新替换程序文件失败（robocopy 退出码 $rc），可能是目录无写入权限或仍有程序占用。`n`n已为您打开新版解压目录与更新日志，可手动覆盖（注意保留 configs 文件夹）。\"\r\n"
-        "        $wshell.Popup($msg, 0, 'Fast BLF Converter 自动更新失败', 48) | Out-Null\r\n"
+        "        $wshell.Popup($msg, 0, 'Apsis 自动更新失败', 48) | Out-Null\r\n"
         "    } catch {}\r\n"
         "    Start-Process explorer.exe -ArgumentList $src -ErrorAction SilentlyContinue\r\n"
         "    Start-Process notepad.exe -ArgumentList $logPath -ErrorAction SilentlyContinue\r\n"
@@ -643,7 +643,7 @@ class UpdateDownloadWorker(QThread):
         use_mirror: bool = False,
         stage_windows: bool = False,
         app_dir: Path | None = None,
-        exe_name: str = "FastBLFConverter.exe",
+        exe_name: str = "Apsis.exe",
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
@@ -987,7 +987,7 @@ class UpdateDialog(QDialog):
         self._dl_stage_prefix = f"正在下载 {self._info.asset_name}"
         is_win_frozen = bool(sys.platform.startswith("win") and getattr(sys, "frozen", False))
         app_dir = Path(sys.executable).resolve().parent if is_win_frozen else None
-        exe_name = Path(sys.executable).name if is_win_frozen else "FastBLFConverter.exe"
+        exe_name = Path(sys.executable).name if is_win_frozen else "Apsis.exe"
         self._dl_worker = UpdateDownloadWorker(
             self._info,
             use_mirror=bool(self._chk_mirror.isVisible() and self._chk_mirror.isChecked()),
@@ -1045,7 +1045,7 @@ class UpdateDialog(QDialog):
             return
         if sys.platform == "darwin" and path.suffix.lower() == ".dmg":
             open_macos_dmg(path)
-            self._lbl_status.setText("已打开安装包（.dmg），请将 FastBLFConverter 拖入「应用程序」完成更新。")
+            self._lbl_status.setText("已打开安装包（.dmg），请将 Apsis 拖入「应用程序」完成更新。")
             self._btn_later.setText("完成")
             self._btn_update.setVisible(False)
             return

@@ -1,4 +1,4 @@
-name: Build & Release (Windows + macOS)
+name: Build & Release (Windows + macOS + Linux)
 
 # 只在手动触发或打 tag 时跑（不在每次 push 时跑，避免消耗 Actions 分钟）。
 on:
@@ -70,22 +70,22 @@ jobs:
         shell: pwsh
         run: |
           $py = ".venv-win\Scripts\python.exe"
-          & $py -m PyInstaller --noconfirm --clean packaging\FastBLFConverter.spec
+          & $py -m PyInstaller --noconfirm --clean packaging\Apsis.spec
           if ($LASTEXITCODE -ne 0) { throw "PyInstaller 打包失败" }
-          if (-not (Test-Path "dist\FastBLFConverter\FastBLFConverter.exe")) { throw "未找到 exe" }
-          if (Test-Path "dist\FastBLFConverter\FastBLFConverter.onefile*") { throw "出现 onefile 产物（禁止）" }
+          if (-not (Test-Path "dist\Apsis\Apsis.exe")) { throw "未找到 exe" }
+          if (Test-Path "dist\Apsis\Apsis.onefile*") { throw "出现 onefile 产物（禁止）" }
 
       - name: 复制使用说明与双主题 + 打包绿色 zip（UTF-8）
         shell: pwsh
         run: |
           $py = ".venv-win\Scripts\python.exe"
-          Copy-Item "使用说明.txt" "dist\FastBLFConverter\" -Force
-          New-Item -ItemType Directory -Force -Path "dist\FastBLFConverter\gui" | Out-Null
-          Copy-Item "gui\theme.qss" "dist\FastBLFConverter\gui\" -Force
-          Copy-Item "gui\theme_light.qss" "dist\FastBLFConverter\gui\" -Force
-          & $py -c "import pathlib, zipfile; root=pathlib.Path('dist/FastBLFConverter'); z=zipfile.ZipFile('dist/FastBLFConverter-portable.zip','w',zipfile.ZIP_DEFLATED); [z.write(p, p.relative_to(root).as_posix()) for p in sorted(root.rglob('*')) if p.is_file()]; z.close()"
+          Copy-Item "使用说明.txt" "dist\Apsis\" -Force
+          New-Item -ItemType Directory -Force -Path "dist\Apsis\gui" | Out-Null
+          Copy-Item "gui\theme.qss" "dist\Apsis\gui\" -Force
+          Copy-Item "gui\theme_light.qss" "dist\Apsis\gui\" -Force
+          & $py -c "import pathlib, zipfile; root=pathlib.Path('dist/Apsis'); z=zipfile.ZipFile('dist/Apsis-portable.zip','w',zipfile.ZIP_DEFLATED); [z.write(p, p.relative_to(root).as_posix()) for p in sorted(root.rglob('*')) if p.is_file()]; z.close()"
           if ($LASTEXITCODE -ne 0) { throw "Python zipfile 打包失败" }
-          $zip = Get-Item "dist\FastBLFConverter-portable.zip"
+          $zip = Get-Item "dist\Apsis-portable.zip"
           Write-Host "zip 大小: $([math]::Round($zip.Length/1MB,1)) MB"
 
       # 关键验收：跑打包后的真 exe（离屏自检），确认内核、双主题与多尺寸图标在冻结态可用
@@ -95,15 +95,17 @@ jobs:
           $env:QT_QPA_PLATFORM = "offscreen"
           $env:FAST_BLF_LOG_DIR = Join-Path $env:TEMP "fblf_ci_logs"
           Remove-Item $env:FAST_BLF_LOG_DIR -Recurse -Force -ErrorAction SilentlyContinue
-          $dir = "dist\FastBLFConverter"
-          if (-not (Test-Path "$dir\FastBLFConverter.exe")) { throw "产物里没有 exe" }
+          $dir = "dist\Apsis"
+          & "$dir\apsis-cli.exe" --help
+          if ($LASTEXITCODE -ne 0) { throw "apsis-cli 自检失败" }
+          if (-not (Test-Path "$dir\Apsis.exe")) { throw "产物里没有 exe" }
           if (-not (Test-Path "$dir\_internal\gui\theme.qss")) { throw "深色主题缺失（_internal/gui/theme.qss）" }
           if (-not (Test-Path "$dir\_internal\gui\theme_light.qss")) { throw "浅色主题缺失（_internal/gui/theme_light.qss）" }
           if (-not (Test-Path "$dir\_internal\gui\assets\icon.png")) { throw "主图标缺失（_internal/gui/assets/icon.png）" }
           if (-not (Test-Path "$dir\_internal\gui\assets\icons\icon_16.png")) { throw "小尺寸专稿图标缺失（_internal/gui/assets/icons/icon_16.png）" }
           $out = Join-Path $env:TEMP "selftest.out"
           $err = Join-Path $env:TEMP "selftest.err"
-          $p = Start-Process -FilePath "$dir\FastBLFConverter.exe" -ArgumentList "--selftest" `
+          $p = Start-Process -FilePath "$dir\Apsis.exe" -ArgumentList "--selftest" `
                -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
           $finished = $p.WaitForExit(180000)
           # 无论是否超时都先打印已捕获的输出：超时也要留诊断信息，不能只有一句"挂死"
@@ -131,10 +133,10 @@ jobs:
         run: |
           $env:QT_QPA_PLATFORM = "offscreen"
           $env:FBLF_CONFIG_DIR = Join-Path $env:TEMP "fblf_cfg_ci"
-          $dir = "dist\FastBLFConverter"
+          $dir = "dist\Apsis"
           $out = Join-Path $env:TEMP "selftest_cfg.out"
           $err = Join-Path $env:TEMP "selftest_cfg.err"
-          $p = Start-Process -FilePath "$dir\FastBLFConverter.exe" -ArgumentList "--selftest-config" `
+          $p = Start-Process -FilePath "$dir\Apsis.exe" -ArgumentList "--selftest-config" `
                -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
           $finished = $p.WaitForExit(180000)
           $log = ((Get-Content $out -Raw) + "`n" + (Get-Content $err -Raw))
@@ -151,11 +153,11 @@ jobs:
       - name: 冻结态预览自检（PlotSession / 帧缓存 打包可用性）
         shell: pwsh
         run: |
-          $dir = "dist\FastBLFConverter"
+          $dir = "dist\Apsis"
           $out = Join-Path $env:TEMP "selftest_plot.out"
           $err = Join-Path $env:TEMP "selftest_plot.err"
           $env:QT_QPA_PLATFORM = "offscreen"
-          $p = Start-Process -FilePath "$dir\FastBLFConverter.exe" -ArgumentList "--selftest-plot" `
+          $p = Start-Process -FilePath "$dir\Apsis.exe" -ArgumentList "--selftest-plot" `
                -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
           $finished = $p.WaitForExit(180000)
           $log = ((Get-Content $out -Raw) + "`n" + (Get-Content $err -Raw))
@@ -172,8 +174,8 @@ jobs:
       - name: 上传 artifact（保留 30 天）
         uses: actions/upload-artifact@v4
         with:
-          name: FastBLFConverter-portable-windows
-          path: dist/FastBLFConverter-portable.zip
+          name: Apsis-portable-windows
+          path: dist/Apsis-portable.zip
           retention-days: 30
 
   macos-arm64:
@@ -233,9 +235,9 @@ jobs:
       - name: PyInstaller 打包 macOS .app
         run: |
           PY=".venv-mac/bin/python"
-          "$PY" -m PyInstaller --noconfirm --clean packaging/FastBLFConverter.spec
-          test -d "dist/FastBLFConverter.app"
-          test -x "dist/FastBLFConverter.app/Contents/MacOS/FastBLFConverter"
+          "$PY" -m PyInstaller --noconfirm --clean packaging/Apsis.spec
+          test -d "dist/Apsis.app"
+          test -x "dist/Apsis.app/Contents/MacOS/Apsis"
 
       - name: 冻结态离屏自检（macOS .app）
         run: |
@@ -243,7 +245,9 @@ jobs:
           export FAST_BLF_LOG_DIR="/tmp/fblf_mac_ci_logs"
           export FBLF_CONFIG_DIR="/tmp/fblf_mac_ci_cfg"
           rm -rf "$FAST_BLF_LOG_DIR" "$FBLF_CONFIG_DIR"
-          APP_BIN="dist/FastBLFConverter.app/Contents/MacOS/FastBLFConverter"
+          APP_BIN="dist/Apsis.app/Contents/MacOS/Apsis"
+          test "$(uname -m)" = arm64
+          "dist/Apsis.app/Contents/MacOS/apsis-cli" --help
           "$APP_BIN" --selftest
           "$APP_BIN" --selftest-config
           "$APP_BIN" --selftest-plot
@@ -251,47 +255,55 @@ jobs:
       - name: 制作 macOS .dmg 安装镜像（含 Applications 快捷方式）
         run: |
           STAGE="dist/dmg_stage"
-          rm -rf "$STAGE" dist/FastBLFConverter-macos-arm64.dmg
+          rm -rf "$STAGE" dist/Apsis-macos-arm64.dmg
           mkdir -p "$STAGE"
-          cp -R "dist/FastBLFConverter.app" "$STAGE/"
+          cp -R "dist/Apsis.app" "$STAGE/"
           cp "使用说明.txt" "$STAGE/"
           cp "LICENSE" "$STAGE/"
           cp "THIRD_PARTY_NOTICES.md" "$STAGE/"
           cp -R "LICENSES" "$STAGE/"
           ln -s /Applications "$STAGE/Applications"
           hdiutil create \
-            -volname "Fast BLF Converter" \
+            -volname "Apsis" \
             -srcfolder "$STAGE" \
             -ov -format UDZO \
-            "dist/FastBLFConverter-macos-arm64.dmg"
-          ls -lh "dist/FastBLFConverter-macos-arm64.dmg"
+            "dist/Apsis-macos-arm64.dmg"
+          ls -lh "dist/Apsis-macos-arm64.dmg"
 
       - name: 上传 macOS artifact（保留 30 天）
         uses: actions/upload-artifact@v4
         with:
-          name: FastBLFConverter-macos-arm64
-          path: dist/FastBLFConverter-macos-arm64.dmg
+          name: Apsis-macos-arm64
+          path: dist/Apsis-macos-arm64.dmg
           retention-days: 30
 
+  linux-portable:
+    uses: ./.github/workflows/build-linux.yml
+    permissions:
+      contents: read
+
   publish-release:
-    needs: [windows-portable, macos-arm64]
+    needs: [windows-portable, macos-arm64, linux-portable]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: 下载双平台构建产物
+      - name: 下载三平台构建产物
         uses: actions/download-artifact@v4
         with:
           path: release-assets
           merge-multiple: true
 
-      - name: 组装发布说明（手写说明 + 双平台产物大小/sha256）
+      - name: 组装发布说明（手写说明 + 三平台产物大小/sha256）
         run: |
           TAG="${GITHUB_REF_NAME}"
-          WIN_FILE="release-assets/FastBLFConverter-portable.zip"
-          MAC_FILE="release-assets/FastBLFConverter-macos-arm64.dmg"
+          WIN_FILE="release-assets/Apsis-portable.zip"
+          MAC_FILE="release-assets/Apsis-macos-arm64.dmg"
+          LINUX_FILE="release-assets/Apsis-linux-x86_64.tar.gz"
+          LINUX_SHA=$(sha256sum "$LINUX_FILE" | awk '{print $1}')
+          LINUX_MB=$(awk -v b="$(stat -c%s "$LINUX_FILE")" 'BEGIN{printf "%.1f", b/1048576}')
           WIN_SHA=$(sha256sum "$WIN_FILE" | awk '{print $1}')
           MAC_SHA=$(sha256sum "$MAC_FILE" | awk '{print $1}')
           WIN_MB=$(awk -v b="$(stat -c%s "$WIN_FILE")" 'BEGIN{printf "%.1f", b/1048576}')
@@ -310,19 +322,19 @@ jobs:
             printf '### 构建产物与校验和\n\n'
             printf '| 平台 | 文件 | 大小 | SHA-256 |\n'
             printf '|---|---|---|---|\n'
-            printf '| Windows (x64 绿色便携版) | `FastBLFConverter-portable.zip` | %s MB | `%s` |\n' "$WIN_MB" "$WIN_SHA"
-            printf '| macOS (Apple Silicon M 系列) | `FastBLFConverter-macos-arm64.dmg` | %s MB | `%s` |\n' "$MAC_MB" "$MAC_SHA"
-            printf '\n> **macOS 首次打开提示**：由于开源构建未做 Apple 商业公证，若拖入「应用程序」后首次打开提示"无法验证开发者 / 已损坏"，在终端执行一次即可：\n'
-            printf '> ```bash\n'
-            printf '> xattr -cr /Applications/FastBLFConverter.app\n'
-            printf '> ```\n'
+            printf '| Linux (x86_64) | `Apsis-linux-x86_64.tar.gz` | %s MB | `%s` |\n' "$LINUX_MB" "$LINUX_SHA"
+            printf '| Windows (x64 绿色便携版) | `Apsis-portable.zip` | %s MB | `%s` |\n' "$WIN_MB" "$WIN_SHA"
+            printf '| macOS (Apple Silicon M 系列) | `Apsis-macos-arm64.dmg` | %s MB | `%s` |\n' "$MAC_MB" "$MAC_SHA"
           } >> release_body.md
           cat release_body.md
 
-      - name: 打 tag 时发布双平台 Release
+      - name: 打 tag 时发布三平台 Release
         uses: softprops/action-gh-release@v2
         with:
+          name: Apsis ${{ github.ref_name }}
+          fail_on_unmatched_files: true
           files: |
-            release-assets/FastBLFConverter-portable.zip
-            release-assets/FastBLFConverter-macos-arm64.dmg
+            release-assets/Apsis-linux-x86_64.tar.gz
+            release-assets/Apsis-portable.zip
+            release-assets/Apsis-macos-arm64.dmg
           body_path: release_body.md

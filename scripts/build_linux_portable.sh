@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # ============================================================================
-# Fast BLF Converter — Linux 便携版一键打包脚本（onedir + tar.gz）
+# Apsis — Linux 便携版一键打包脚本（onedir + tar.gz）
 # ----------------------------------------------------------------------------
-# 产出：dist/FastBLFConverter/ 目录 + dist/FastBLFConverter-linux-<arch>.tar.gz
+# 产出：dist/Apsis/ 目录 + dist/Apsis-linux-<arch>.tar.gz
 #
 # 合规与运行约束（见 docs/CODING_AGENT.md）：
 #   * 坚持 onedir + COLLECT 动态加载 Qt，严禁改为 onefile。
@@ -10,7 +10,7 @@
 #   * 打包后自动校验：
 #       1) 不包含已排除/GPL Qt 模块（QtVirtualKeyboard/QtWayland/QtQml/QtQuick/QtPdf/QtWebEngine/QtSvg/QtOpenGL/QtNetwork）
 #       2) _internal/ 下所有 .so 均无缺失动态库依赖（ldd not found == 0）
-#       3) 隔离配置下 FastBLFConverter --selftest 与 fast-blf-cli --help 退出码为 0
+#       3) 隔离配置下 Apsis --selftest 与 apsis-cli --help 退出码为 0
 #
 # 用法（在仓库根目录执行）：
 #   bash scripts/build_linux_portable.sh
@@ -29,12 +29,12 @@ PY="$VENV/bin/python"
 DIST_ROOT="${DIST_ROOT:-$ROOT/dist}"
 WORK_ROOT="${WORK_ROOT:-$ROOT/build}"
 WHEEL_DIR="${WHEEL_DIR:-$DIST_ROOT/wheels}"
-APP_NAME="FastBLFConverter"
+APP_NAME="Apsis"
 DIST_DIR="$DIST_ROOT/$APP_NAME"
 ARCHIVE_PATH="$DIST_ROOT/${APP_NAME}-linux-${ARCH}.tar.gz"
 
 echo "============================================================================"
-echo " Fast BLF Converter — Linux 便携版打包（onedir + tar.gz）"
+echo " Apsis — Linux 便携版打包（onedir + tar.gz）"
 echo " 仓库根目录：$ROOT"
 echo " 目标架构：  $ARCH"
 echo "============================================================================"
@@ -55,8 +55,8 @@ if [ "${SKIP_RUST_BUILD:-0}" != "1" ]; then
   echo "[3/6] 编译并安装 Release 版 Rust 扩展 fast_blf_core"
   mkdir -p "$WHEEL_DIR"
   export PYO3_PYTHON="$PY"
-  "$VENV/bin/maturin" build --release --features extension-module --out "$WHEEL_DIR"
-  WHL=$(ls -t "$WHEEL_DIR"/fast_blf_converter-*.whl | head -1)
+  PYO3_PYTHON="$PY" "$VENV/bin/maturin" build --release --features extension-module --out "$WHEEL_DIR"
+  WHL=$(ls -t "$WHEEL_DIR"/apsis_workbench-*.whl | head -1)
   "$PY" -m pip install --force-reinstall --no-deps -q "$WHL"
 else
   echo "[3/6] SKIP_RUST_BUILD=1，跳过 Rust 编译，校验已安装扩展"
@@ -75,10 +75,10 @@ PYINSTALLER_CONFIG_DIR="${PYINSTALLER_CONFIG_DIR:-$WORK_ROOT/pyi-cache}" \
   "$PY" -m PyInstaller --noconfirm --clean \
     --distpath "$DIST_ROOT" \
     --workpath "$WORK_ROOT" \
-    packaging/FastBLFConverter.spec
+    packaging/Apsis.spec
 
 echo "[5/6] 合规、动态库与隔离自检"
-for req in LICENSE THIRD_PARTY_NOTICES.md LICENSES FastBLFConverter fast-blf-cli; do
+for req in LICENSE THIRD_PARTY_NOTICES.md LICENSES Apsis apsis-cli; do
   if [ ! -e "$DIST_DIR/$req" ]; then
     echo "错误：发行目录缺少必备文件：$DIST_DIR/$req"
     exit 1
@@ -120,9 +120,9 @@ echo "       合规排除与 ldd 动态库检查通过（0 缺失）"
 
 TMP_CFG="$(mktemp -d)"
 trap 'rm -rf "$TMP_CFG"' EXIT
-"$DIST_DIR/fast-blf-cli" --help >/dev/null
+"$DIST_DIR/apsis-cli" --help >/dev/null
 FBLF_CONFIG_DIR="$TMP_CFG" FAST_BLF_LOG_DIR="$TMP_CFG/logs" QT_QPA_PLATFORM=offscreen \
-  "$DIST_DIR/FastBLFConverter" --selftest
+  "$DIST_DIR/Apsis" --selftest
 
 echo "[6/6] 生成便携归档：$ARCHIVE_PATH"
 tar -C "$DIST_ROOT" -czf "$ARCHIVE_PATH" "$APP_NAME"

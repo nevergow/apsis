@@ -1,7 +1,7 @@
-# cargo-deny configuration for Fast BLF Converter
+# cargo-deny configuration for Apsis
 # Run: cargo deny check licenses
 #
-# Fast BLF Converter itself (workspace crate `fast_blf_core`, `publish = false`)
+# Apsis itself (workspace crate `fast_blf_core`, `publish = false`)
 # is licensed under GPL-3.0-only. All third-party Rust dependencies remain
 # strictly restricted to permissive licenses below so that dual / commercial
 # licensing stays clean.

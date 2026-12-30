@@ -303,7 +303,7 @@ def test_commercial_dialogs_stats_about_and_bilingual_zero_cjk(qapp, tmp_path: P
 
         # 2) 关于弹窗
         about_dlg = win.build_about_dialog()
-        assert about_dlg.windowTitle() == "关于 Fast BLF Converter"
+        assert about_dlg.windowTitle() == "关于 Apsis"
         about_dlg.close()
 
         # 3) 切换英文模式，审计整个菜单栏 + 全部 8 大菜单及嵌套子菜单零中文残留

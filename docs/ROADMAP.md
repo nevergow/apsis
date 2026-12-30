@@ -133,10 +133,9 @@
 ### 品牌焕新与合规（下个大版本发版前执行）
 
 - [x] **开源协议切换为 `GPL-3.0-only`。** 已更新 `LICENSE`、`Cargo.toml`、`crates/fast_blf_core/Cargo.toml`（`publish = false`）、`deny.toml`（第三方 crate 保持严格宽松白名单，workspace 私有豁免）、`pyproject.toml`、`README.md`、`README.zh-CN.md`、`THIRD_PARTY_NOTICES.md` 及 `scripts/gen_third_party_notices.py`，并在中英文 README 注明「如需闭源集成或商业授权，请联系作者」。发版说明中需补充“自本版本起开源协议由 MIT 变更为 GPL-3.0-only”。
-- [ ] **品牌更名与视觉统一（`Apsis`，待本轮 UI 重构收尾后统一落地）。**
+- [x] **品牌更名与视觉统一（[Apsis v3.0.0](releases/v3.0.0.md)）。**
   - **品牌定案**：名称 **`Apsis`**；英文 Slogan：**`Every signal tells a story.`**；中文 Slogan：**「每道波形，皆有来处。」**；图标沿用现有拱弧 + 朱红极值点 + 游标设计（`gui/assets/icon.png` / `icon_light.png`）。
-  - **待同步清单**：窗口标题与 `AboutDialog`、中英文 README 标题/Banner（副标题保留 `BLF · MDF4 · DBC` 搜索关键词）、打包脚本与产物名（`packaging/FastBLFConverter.spec`、`build_windows_portable.bat`、`.github/workflows/build-windows.yml`）、CLI 入口名（`apsis`）及 GitHub 仓库更名（`nevergow/apsis`，旧地址自动重定向）；保持旧 `.fbc` 工程文件完全向后兼容。
-  - **第三方商标独立声明**：在中英文 README 许可证段落补充声明（Vector 为 Vector Informatik GmbH 商标、INCA 为 ETAS GmbH 商标等；本项目为独立开源项目，与上述公司无隶属或官方授权关系）。
+  - 已同步窗口、关于页、HTML 报告、更新器、中英文 README、四张日夜横幅、商标声明及三平台打包。GUI 使用 Apsis，命令行使用 `apsis-cli` 以兼容大小写不敏感的文件系统。仓库为 `nevergow/apsis`，保留 `.fbc` 工程格式。
 
 ### 阶段 D：按需扩展（后续迭代）
 

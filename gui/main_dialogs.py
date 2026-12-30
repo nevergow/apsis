@@ -642,7 +642,7 @@ class SignalStatsDialog(QDialog):
 class AboutDialog(QDialog):
     """商业化关于软件弹窗：版本、内核与运行环境信息及快捷操作。"""
 
-    DEFAULT_REPO_URL = "https://github.com/nevergow/fast-blf-converter"
+    DEFAULT_REPO_URL = "https://github.com/nevergow/apsis"
 
     def __init__(
         self,
@@ -655,7 +655,7 @@ class AboutDialog(QDialog):
     ) -> None:
         super().__init__(parent)
         self.setObjectName("aboutDialog")
-        self.setWindowTitle("关于 Fast BLF Converter")
+        self.setWindowTitle("关于 Apsis")
         self.setModal(True)
         review = hasattr(parent, "workspace_prototype")
         self.setMinimumSize(*((500, 310) if review else (440, 300)))
@@ -681,16 +681,17 @@ class AboutDialog(QDialog):
             hero.addWidget(self.icon_label, 0, Qt.AlignmentFlag.AlignTop)
 
         else:
-            badge = QLabel("FBC", self)
+            badge = QLabel("Apsis", self)
             badge.setObjectName("brandMark")
             badge.setProperty("i18nSkip", True)
             badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            badge.setFixedSize(44, 44)
+            badge.setFixedHeight(44)
+            badge.setMinimumWidth(badge.sizeHint().width() + 12)
             hero.addWidget(badge, 0, Qt.AlignmentFlag.AlignTop)
 
         title_col = QVBoxLayout()
         title_col.setSpacing(3)
-        lbl_name = QLabel("Fast BLF Converter", self)
+        lbl_name = QLabel("Apsis", self)
         lbl_name.setObjectName("settingsDrawerTitle")
         lbl_name.setProperty("i18nSkip", True)
         title_col.addWidget(lbl_name)
@@ -701,7 +702,7 @@ class AboutDialog(QDialog):
         lbl_ver.setProperty("i18nSkip", True)
         title_col.addWidget(lbl_ver)
 
-        lbl_desc = QLabel("面向汽车电子 CAN / CAN-FD 总线日志的高性能波形分析与批量转换工具", self)
+        lbl_desc = QLabel("每道波形，皆有来处。", self)
         lbl_desc.setObjectName("hintLabel")
         lbl_desc.setWordWrap(True)
         title_col.addWidget(lbl_desc)
@@ -715,7 +716,7 @@ class AboutDialog(QDialog):
         grid.setHorizontalSpacing(14)
         grid.setVerticalSpacing(6)
         meta_rows = [
-            ("Rust 核心引擎", f"fast_blf_core v{info.get('kernel_version', '—')}"),
+            ("Rust 核心引擎", f"v{info.get('kernel_version', '—')}"),
             ("Python / Qt", f"Python {info.get('python_version', '—')} · PySide6 {info.get('qt_version', '—')}"),
             ("运行平台", str(info.get("platform") or "—")),
         ]

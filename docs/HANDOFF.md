@@ -1,4 +1,10 @@
-# Fast BLF Converter — 当前交接（2026-12-30 CST）
+# Apsis · 版本交接
+
+[3.0.0 发布说明](releases/v3.0.0.md) · [品牌资产](assets/brand/README.md) · [仓库](https://github.com/nevergow/apsis)
+
+三平台构建入口为 `packaging/Apsis.spec`。旧工程扩展名、Rust 模块名和已有用户配置路径沿用。以下按原版本保留历史记录。
+
+## Fast BLF Converter — 历史交接（2026-12-30 CST）
 
 执行协议见 `docs/EXECUTION_PROTOCOL.md`，任务清单与验收标准见 `docs/ROADMAP.md`，编码规范见 `docs/CODING_AGENT.md`。历史切片 `docs/tasks/step*.md` 不作为本轮 TODO。
 

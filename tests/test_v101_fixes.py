@@ -194,16 +194,16 @@ def test_items_2_3_4_5_6_8_9_10_gui_fixes(qapp, tmp_path, monkeypatch):
 
 def test_item7_windows_ps1_updater_and_mirror_candidates(tmp_path):
     """#7: Windows PowerShell 自更新脚本（UTF-8 BOM / 中文路径 / Wait-Process / 排除 configs）与镜像安全门禁。"""
-    src_zip = tmp_path / "FastBLFConverter-portable.zip"
+    src_zip = tmp_path / "Apsis-portable.zip"
     with zipfile.ZipFile(src_zip, "w") as zf:
-        zf.writestr("FastBLFConverter.exe", b"new-exe")
+        zf.writestr("Apsis.exe", b"new-exe")
         zf.writestr("configs/default.json", b"{}")
     app_dir = tmp_path / "测试中文目录"
     app_dir.mkdir()
     script_path, _content = updater.prepare_windows_update_script(
         src_zip,
         app_dir,
-        exe_name="FastBLFConverter.exe",
+        exe_name="Apsis.exe",
         pid=54321,
         stage_parent=tmp_path / "暂存目录",
     )
@@ -212,12 +212,12 @@ def test_item7_windows_ps1_updater_and_mirror_candidates(tmp_path):
     assert raw.startswith(b"\xef\xbb\xbf")  # UTF-8 BOM
     text = script_path.read_text(encoding="utf-8-sig")
     assert "/XD configs" in text
-    assert "FastBLFConverter.exe" in text
+    assert "Apsis.exe" in text
     assert "Get-Process -Id $waitPid" in text
     assert "timeout /t" not in text
     assert "测试中文目录" in text
 
-    url = "https://github.com/nevergow/fast-blf-converter/releases/download/v1.0.1/FastBLFConverter-portable.zip"
+    url = "https://github.com/nevergow/apsis/releases/download/v1.0.1/Apsis-portable.zip"
     # 无 SHA-256 时绝不走第三方镜像
     cands_no_sha = updater.build_download_candidates(url, use_mirror=True, has_sha256=False)
     assert len(cands_no_sha) == 1 and cands_no_sha[0][1] == url

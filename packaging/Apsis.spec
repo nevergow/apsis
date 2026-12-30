@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller 打包配置 —— Fast BLF Converter（Windows 绿色便携版）。
+"""PyInstaller 打包配置 —— Apsis（Windows 绿色便携版）。
 
 合规约束（见 docs/SPEC.md §1）：
 * 只用 ``onedir`` + ``COLLECT``，**严禁 onefile**：onefile 每次启动都会把
@@ -9,7 +9,7 @@
 
 用法（由 build_windows_portable.bat 调用）::
 
-    pyinstaller --noconfirm --clean packaging\\FastBLFConverter.spec
+    pyinstaller --noconfirm --clean packaging\\Apsis.spec
 """
 
 from pathlib import Path
@@ -290,7 +290,7 @@ pyz = PYZ(a.pure)
 
 # ------------------------------------------------------ 无界面 CLI / MCP 控制台入口 (B1) --
 # 与 GUI 共享同一 onedir 目录与原生 fast_blf_core，独立 console=True 可执行体，
-# 便于在未安装 Python 的 Windows / macOS 环境直接调用 `fast-blf-cli --help` 或 `fast-blf-cli mcp`。
+# 便于在未安装 Python 的 Windows / macOS 环境直接调用 `apsis-cli --help` 或 `apsis-cli mcp`。
 cli_a = Analysis(
     [str(ROOT / "cli" / "entrypoint.py")],
     pathex=[str(ROOT)],
@@ -358,7 +358,7 @@ def _read_workspace_version(root: Path) -> str:
         m = _re.search(r'(?m)^version\s*=\s*"([^"]+)"', cargo.read_text(encoding="utf-8"))
         if m:
             return m.group(1)
-    return "2.0.7"
+    return "3.0.0"
 
 _APP_VERSION = _read_workspace_version(ROOT)
 _ICON_ICO = ROOT / "packaging" / "icon.ico"
@@ -377,7 +377,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,  # onedir 关键：依赖不塞进 exe，交给下面的 COLLECT
-    name="FastBLFConverter",
+    name="Apsis",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -396,7 +396,7 @@ cli_exe = EXE(
     cli_a.scripts,
     [],
     exclude_binaries=True,
-    name="fast-blf-cli",
+    name="apsis-cli",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -425,26 +425,26 @@ coll = COLLECT(
     strip=False,
     upx=False,
     upx_exclude=[],
-    name="FastBLFConverter",
+    name="Apsis",
 )
 
 # macOS 生成标准 .app 捆绑包（Apple Silicon / Universal 均适用，支持 Retina 高清渲染）。
 if sys.platform == "darwin":
     app = BUNDLE(
         coll,
-        name="FastBLFConverter.app",
+        name="Apsis.app",
         icon=str(_ICON_ICNS) if _ICON_ICNS.is_file() else None,
         bundle_identifier="com.fastblf.converter",
         info_plist={
-            "CFBundleName": "Fast BLF Converter",
-            "CFBundleDisplayName": "Fast BLF Converter",
+            "CFBundleName": "Apsis",
+            "CFBundleDisplayName": "Apsis",
             "CFBundleShortVersionString": _APP_VERSION,
             "CFBundleVersion": _APP_VERSION,
             "NSHighResolutionCapable": True,
             "LSMinimumSystemVersion": "12.0",
             "CFBundleDocumentTypes": [
                 {
-                    "CFBundleTypeName": "Fast BLF Converter Project",
+                    "CFBundleTypeName": "Apsis Project",
                     "CFBundleTypeExtensions": ["fbc"],
                     "CFBundleTypeRole": "Editor",
                     "CFBundleTypeIconFile": "icon.icns",
@@ -457,8 +457,8 @@ if sys.platform == "darwin":
 # --------------------------------------------------------- 开源合规声明随包落位 --
 # 除 _internal/（及 macOS .app/Contents/Resources/）内已通过 datas 打包外，
 # 同步复制 LICENSE、THIRD_PARTY_NOTICES.md、LICENSES/ 到发行目录顶层：
-# * onedir 目录（dist/FastBLFConverter/，与可执行文件同级，Windows zip 直接可见）
-# * macOS 下同步放到 dist/ 根（与 FastBLFConverter.app 同级，便于验收与 DMG 分发）
+# * onedir 目录（dist/Apsis/，与可执行文件同级，Windows zip 直接可见）
+# * macOS 下同步放到 dist/ 根（与 Apsis.app 同级，便于验收与 DMG 分发）
 def _copy_compliance_notices(target_dir: Path) -> None:
     target_dir.mkdir(parents=True, exist_ok=True)
     for filename in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
@@ -482,6 +482,6 @@ def _copy_compliance_notices(target_dir: Path) -> None:
 
 
 _DIST_ROOT = Path(DISTPATH).resolve()  # noqa: F821 - PyInstaller 注入的全局变量
-_copy_compliance_notices(_DIST_ROOT / "FastBLFConverter")
+_copy_compliance_notices(_DIST_ROOT / "Apsis")
 if sys.platform == "darwin":
     _copy_compliance_notices(_DIST_ROOT)

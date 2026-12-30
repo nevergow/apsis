@@ -1,6 +1,6 @@
 # Third-Party Notices & Open-Source Licenses
 
-**Fast BLF Converter** 本身以 [GNU General Public License v3.0 (`GPL-3.0-only`)](LICENSE) 开源发布（如需闭源集成或商业授权，请联系作者）。
+**Apsis** 本身以 [GNU General Public License v3.0 (`GPL-3.0-only`)](LICENSE) 开源发布（如需闭源集成或商业授权，请联系作者）。
 
 本应用及桌面发行包（Windows 便携版 / macOS `.app`）使用并随包分发以下第三方开源组件。各类开源许可证全文保存在同级目录 [`LICENSES/`](LICENSES/) 与根目录 [`LICENSE`](LICENSE) 中。
 
@@ -18,9 +18,9 @@
   - Qt Open Source：https://www.qt.io/download-open-source
   - PySide6 / shiboken6：https://code.qt.io/cgit/pyside/pyside-setup.git/
 - **动态库替换说明（LGPL-3.0 合规声明）**：
-  - Fast BLF Converter 桌面发行包采用 PyInstaller `onedir` 目录结构动态加载 PySide6、shiboken6 与 Qt 共享库，未对 Qt 进行静态链接，也不限制用户替换动态库。
-  - 用户可自行编译同版本兼容的 Qt 6.12 / PySide6 6.12 / shiboken6 6.12 动态库，并直接替换发行目录中的对应动态库文件（Windows 位于 `_internal/PySide6/` 与 `_internal/shiboken6/` 下的 `.dll` / `.pyd`；macOS 位于 `FastBLFConverter.app/Contents/Frameworks/PySide6/` 与 `shiboken6/` 下的 `.framework` / `.dylib` / `.so`），无需重新编译本应用。
-  - *(English summary: Fast BLF Converter dynamically links to Qt 6.12, PySide6, and shiboken6 under LGPL-3.0-only. Users are free to replace the bundled Qt / PySide6 / shiboken6 shared libraries in the distribution directory with compatible self-built versions. Official Qt open-source code is available at https://www.qt.io/download-open-source.)*
+  - Apsis 桌面发行包采用 PyInstaller `onedir` 目录结构动态加载 PySide6、shiboken6 与 Qt 共享库，未对 Qt 进行静态链接，也不限制用户替换动态库。
+  - 用户可自行编译同版本兼容的 Qt 6.12 / PySide6 6.12 / shiboken6 6.12 动态库，并直接替换发行目录中的对应动态库文件（Windows 位于 `_internal/PySide6/` 与 `_internal/shiboken6/` 下的 `.dll` / `.pyd`；macOS 位于 `Apsis.app/Contents/Frameworks/PySide6/` 与 `shiboken6/` 下的 `.framework` / `.dylib` / `.so`），无需重新编译本应用。
+  - *(English summary: Apsis dynamically links to Qt 6.12, PySide6, and shiboken6 under LGPL-3.0-only. Users are free to replace the bundled Qt / PySide6 / shiboken6 shared libraries in the distribution directory with compatible self-built versions. Official Qt open-source code is available at https://www.qt.io/download-open-source.)*
 
 ---
 
@@ -445,7 +445,7 @@
 
 ## 6. 许可证全文索引（`LICENSES/`）
 
-- [`LICENSE`](LICENSE) — MIT License（Fast BLF Converter 项目自身）
+- [`LICENSE`](LICENSE) — GPL-3.0-only（Apsis 项目自身）
 - [`LICENSES/LGPL-3.0.txt`](LICENSES/LGPL-3.0.txt) — GNU Lesser General Public License v3.0（PySide6 / shiboken6 / Qt 6.12）
 - [`LICENSES/GPL-3.0.txt`](LICENSES/GPL-3.0.txt) — GNU General Public License v3.0（仅作为 LGPL-3.0 §4(b) 引用之配套文本随附，本应用不包含 GPL-only Qt 模块）
 - [`LICENSES/Apache-2.0.txt`](LICENSES/Apache-2.0.txt) — Apache License 2.0（Apache ECharts、OpenSSL 3 及 Apache-2.0 Rust crates）

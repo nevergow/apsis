@@ -1,6 +1,6 @@
-# Fast BLF Converter — AI CLI & MCP 接入指南
+# Apsis — AI CLI & MCP 接入指南
 
-Fast BLF Converter 提供一套完全无 GUI（无需 PySide6/显示器）的低 Token CAN/BLF/INCA 分析接口，所有解码、统计、公式求值、事件扫描与极值包络抽稀均在原生 Rust 内核（`fast_blf_core`）中完成。
+Apsis 提供一套完全无 GUI（无需 PySide6/显示器）的低 Token CAN/BLF/INCA 分析接口，所有解码、统计、公式求值、事件扫描与极值包络抽稀均在原生 Rust 内核（`fast_blf_core`）中完成。
 
 - **外部 Agent 技能说明（推荐挂载）**：[skills/fast-blf-analysis/SKILL.md](../skills/fast-blf-analysis/SKILL.md)
 - **接口版本**：同时支持 **v2.0 组合原语与 Toolbox v1.0**（[AI_INTERFACE_SPEC.md](AI_INTERFACE_SPEC.md) / [TOOLBOX_DEV.md](TOOLBOX_DEV.md)）以及已验收的 **v1.0 兼容入口**（`schema_version: "1.0"`）。底层服务、CLI 与 MCP 共用同一实现。
@@ -18,12 +18,12 @@ Fast BLF Converter 提供一套完全无 GUI（无需 PySide6/显示器）的低
 .venv/bin/python -m cli --help
 ```
 
-### V2.0.0 桌面发行包内置入口（免安装 Python）
+### v3.0.0 桌面发行包内置入口（免安装 Python）
 
-V2.0.0 桌面打包配置（`packaging/FastBLFConverter.spec`）在同一 `onedir` 目录中内置了无界面控制台入口 `fast-blf-cli`（与 GUI 共享 `fast_blf_core`，不单独发布 CLI-only 压缩包）：
+v3.0.0 桌面打包配置（`packaging/Apsis.spec`）在同一 `onedir` 目录中内置了无界面控制台入口 `apsis-cli`（与 GUI 共享 `fast_blf_core`，不单独发布 CLI-only 压缩包）：
 
-- Windows（解压 `FastBLFConverter-portable.zip` 后）：`fast-blf-cli.exe --help` / `fast-blf-cli.exe mcp`
-- macOS（`FastBLFConverter-macos-arm64.dmg` 内的 `.app`）：`/Applications/FastBLFConverter.app/Contents/MacOS/fast-blf-cli --help` / `... mcp`
+- Windows（解压 `Apsis-portable.zip` 后）：`apsis-cli.exe --help` / `apsis-cli.exe mcp`
+- macOS（`Apsis-macos-arm64.dmg` 内的 `.app`）：`/Applications/Apsis.app/Contents/MacOS/apsis-cli --help` / `... mcp`
 
 ---
 
@@ -51,21 +51,21 @@ V2.0.0 桌面打包配置（`packaging/FastBLFConverter.spec`）在同一 `onedi
 
 ### 桌面端 MCP 客户端配置示例（Claude Desktop / Cursor / Codex 等）
 
-在客户端的 JSON 配置文件中添加（Codex 可在 `~/.codex/config.toml` 中使用 `[mcp_servers.fast-blf-converter]`）：
+在客户端的 JSON 配置文件中添加（Codex 可在 `~/.codex/config.toml` 中使用 `[mcp_servers.apsis]`）：
 
 ```json
 {
   "mcpServers": {
-    "fast-blf-converter": {
-      "command": "/ABSOLUTE/PATH/TO/fast_blf_converter/.venv/bin/python",
+    "apsis": {
+      "command": "/ABSOLUTE/PATH/TO/apsis/.venv/bin/python",
       "args": ["-m", "cli.mcp_server"],
-      "cwd": "/ABSOLUTE/PATH/TO/fast_blf_converter"
+      "cwd": "/ABSOLUTE/PATH/TO/apsis"
     }
   }
 }
 ```
 
-> 也可使用 `"args": ["-m", "cli", "mcp"]` 启动同一 stdio 服务；使用 V2.0.0 桌面包内置二进制时，可将 `command` 设为 `fast-blf-cli.exe`（Windows）或 `/Applications/FastBLFConverter.app/Contents/MacOS/fast-blf-cli`（macOS），`args` 设为 `["mcp"]`。Windows 源码环境将 `command` 替换为 `.venv\\Scripts\\python.exe`。
+> 也可使用 `"args": ["-m", "cli", "mcp"]` 启动同一 stdio 服务；使用 v3.0.0 桌面包内置二进制时，可将 `command` 设为 `apsis-cli.exe`（Windows）或 `/Applications/Apsis.app/Contents/MacOS/apsis-cli`（macOS），`args` 设为 `["mcp"]`。Windows 源码环境将 `command` 替换为 `.venv\\Scripts\\python.exe`。
 
 ---
 

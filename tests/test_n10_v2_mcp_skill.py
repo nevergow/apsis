@@ -64,7 +64,7 @@ def test_n10_mcp_v2_and_toolbox_parity_and_png_image_block(tmp_path: Path, capsy
     )
     try:
         init = _send_rpc(proc, {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05"}})
-        assert init["result"]["serverInfo"]["name"] == "fast-blf-converter"
+        assert init["result"]["serverInfo"]["name"] == "apsis"
         _send_rpc(proc, {"jsonrpc": "2.0", "method": "notifications/initialized"})
 
         # filter -> context_ref

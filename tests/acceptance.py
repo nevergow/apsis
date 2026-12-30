@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fast BLF Converter —— 端到端验收脚本（纯标准库，由 Hermes 主会话执行）。
+"""Apsis —— 端到端验收脚本（纯标准库，由 Hermes 主会话执行）。
 
 验收项（对应 docs/INTERFACE.md §6）：
   A3  扩展可导入：fast_blf_core.version()
@@ -79,7 +79,7 @@ def xlsx_sheets(path: Path) -> tuple[list[str], list[int], bool]:
 
 
 def main() -> int:
-    print("=== Fast BLF Converter 验收 ===")
+    print("=== Apsis 验收 ===")
     try:
         import fast_blf_core  # noqa: PLC0415
     except Exception as exc:  # noqa: BLE001

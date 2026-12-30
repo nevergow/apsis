@@ -1,4 +1,4 @@
-"""Ultra-thin stdlib MCP Server (JSON-RPC 2.0 over stdio) for Fast BLF Converter (Roadmap 4.7).
+"""Ultra-thin stdlib MCP Server (JSON-RPC 2.0 over stdio) for Apsis (Roadmap 4.7).
 
 Design principles:
 - Zero third-party runtime dependencies (pure Python stdlib + existing `cli.cmd_*` + Rust `fast_blf_core`).
@@ -38,7 +38,7 @@ from cli.v2_schema import SCHEMA_VERSION_V2, v2_error_payload
 from cli.v2_service import execute_v2_request
 
 MCP_PROTOCOL_VERSION = "2024-11-05"
-SERVER_NAME = "fast-blf-converter"
+SERVER_NAME = "apsis"
 
 
 def _server_version() -> str:

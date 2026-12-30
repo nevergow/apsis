@@ -333,7 +333,7 @@ def export_ai_sample_payload(inspect_res: dict[str, Any], *, max_rows: int = AI_
     raw_rows = list(inspect_res.get("preview_rows") or [])[:cap]
     return {
         "schema_version": RECIPE_SCHEMA_VERSION,
-        "purpose": "fast-blf-converter external bench import recipe sample (strictly <= 20 raw rows)",
+        "purpose": "apsis external bench import recipe sample (strictly <= 20 raw rows)",
         "file_name": Path(str(inspect_res.get("file_path") or "")).name,
         "file_kind": str(inspect_res.get("file_kind") or ""),
         "encoding": str(inspect_res.get("encoding") or ""),

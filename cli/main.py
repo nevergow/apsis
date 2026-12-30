@@ -1,4 +1,4 @@
-"""Main entrypoint for the Fast BLF Converter headless AI analysis CLI."""
+"""Main entrypoint for the Apsis headless AI analysis CLI."""
 from __future__ import annotations
 
 import argparse
@@ -152,8 +152,8 @@ def _add_v2_envelope_args(parser: argparse.ArgumentParser, *, default_version: s
 
 def build_parser() -> argparse.ArgumentParser:
     parser = _CliArgumentParser(
-        prog="fast-blf-cli",
-        description="Headless, low-token CAN/BLF/INCA analysis CLI for AI Agents and automation.",
+        prog="apsis-cli",
+        description="Apsis offline time-series analysis for AI agents and automation.",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 

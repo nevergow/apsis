@@ -420,9 +420,9 @@ def test_plot_settings_dialog_lane_popup_fit_and_about_dialog(review) -> None:
         about = w.build_about_dialog()
         assert about.findChild(QLabel, "brandMark") is None
         assert about.icon_label.pixmap() is not None and not about.icon_label.pixmap().isNull()
-        assert "github.com/nevergow/fast-blf-converter" in about.lbl_repo_link.text()
+        assert "github.com/nevergow/apsis" in about.lbl_repo_link.text()
         about.btn_copy_repo.click()
-        assert QApplication.clipboard().text() == "https://github.com/nevergow/fast-blf-converter"
+        assert QApplication.clipboard().text() == "https://github.com/nevergow/apsis"
         assert about.btn_copy_repo.text() == i18n.tr("已复制")
         about.close()
 

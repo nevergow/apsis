@@ -168,12 +168,31 @@ def test_linux_xdg_config_home_and_updater_asset(monkeypatch, tmp_path):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(xdg_dir))
     monkeypatch.setattr(presets.sys, "platform", "linux")
     cands = presets._candidate_dirs()
-    assert cands[-1] == xdg_dir / "FastBLFConverter" / "configs"
+    assert cands[-1] == xdg_dir / "Apsis" / "configs"
+    legacy = xdg_dir / "FastBLFConverter" / "configs"
+    legacy.mkdir(parents=True)
+    assert presets._candidate_dirs()[-1] == legacy
 
     assets = [
-        {"name": "FastBLFConverter-portable.zip", "browser_download_url": "https://example/win.zip"},
-        {"name": "FastBLFConverter-macos-arm64.dmg", "browser_download_url": "https://example/mac.dmg"},
-        {"name": "FastBLFConverter-linux-x86_64.tar.gz", "browser_download_url": "https://example/linux.tar.gz"},
+        {"name": "Apsis-portable.zip", "browser_download_url": "https://example/win.zip"},
+        {"name": "Apsis-macos-arm64.dmg", "browser_download_url": "https://example/mac.dmg"},
+        {"name": "Apsis-linux-x86_64.tar.gz", "browser_download_url": "https://example/linux.tar.gz"},
     ]
     picked = updater.select_platform_asset(assets, "linux")
-    assert picked is not None and picked["name"] == "FastBLFConverter-linux-x86_64.tar.gz"
+    assert picked is not None and picked["name"] == "Apsis-linux-x86_64.tar.gz"
+
+
+def test_apsis_release_assets_preferred_over_legacy_names():
+    from gui import updater
+
+    for platform, suffix in (
+        ("win32", "-portable.zip"),
+        ("darwin", "-macos-arm64.dmg"),
+        ("linux", "-linux-x86_64.tar.gz"),
+    ):
+        old, new = [
+            {"name": name + suffix, "browser_download_url": "https://example.org/" + name + suffix}
+            for name in ("FastBLFConverter", "Apsis")
+        ]
+        assert updater.select_platform_asset([old, new], platform) == new
+        assert updater.select_platform_asset([old], platform) == old

@@ -1,8 +1,8 @@
 @echo off
 rem ============================================================================
-rem  Fast BLF Converter —— Windows 绿色便携版一键打包脚本（Step 4）
+rem  Apsis —— Windows 绿色便携版一键打包脚本（Step 4）
 rem ----------------------------------------------------------------------------
-rem  产出：dist\FastBLFConverter\ 目录 + dist\FastBLFConverter-portable.zip
+rem  产出：dist\Apsis\ 目录 + dist\Apsis-portable.zip
 rem
 rem  安全铁律（见 docs/SPEC.md §1）：
 rem    * 只允许 --onedir，严禁 --onefile。onefile 每次启动都会把 DLL 释放到
@@ -29,12 +29,12 @@ set "VENV=%ROOT%.venv-win"
 set "VPY=%VENV%\Scripts\python.exe"
 set "WHEEL_DIR=%ROOT%dist\wheels"
 set "OFFLINE_DIR=%ROOT%wheels"
-set "APP_NAME=FastBLFConverter"
+set "APP_NAME=Apsis"
 set "DIST_DIR=%ROOT%dist\%APP_NAME%"
 set "ZIP_PATH=%ROOT%dist\%APP_NAME%-portable.zip"
 
 echo ============================================================================
-echo  Fast BLF Converter —— Windows 绿色打包（onedir + zip）
+echo  Apsis —— Windows 绿色打包（onedir + zip）
 echo  项目根目录：%ROOT%
 echo ============================================================================
 
@@ -136,9 +136,9 @@ if not "%MATURIN_RC%"=="0" (
 
 rem cmd 不会展开通配符，这里用 for 自己解析出唯一 wheel；--force-reinstall 覆盖旧版本。
 set "WHEEL="
-for %%W in ("%WHEEL_DIR%\fast_blf_core-*.whl") do set "WHEEL=%%~fW"
+for %%W in ("%WHEEL_DIR%\apsis_workbench-*.whl") do set "WHEEL=%%~fW"
 if not exist "!WHEEL!" (
-    set "ERRMSG=未找到编译产物 %WHEEL_DIR%\fast_blf_core-*.whl"
+    set "ERRMSG=未找到编译产物 %WHEEL_DIR%\apsis_workbench-*.whl"
     goto :fail
 )
 echo [4/8] 安装 wheel：!WHEEL!
@@ -154,7 +154,7 @@ rem       --clean 清掉上次缓存，--noconfirm 覆盖输出、禁止交互�
 rem       onedir 形态不会在启动时向 %TEMP% 释放 DLL，符合 EDR 合规要求。
 rem ============================================================================
 echo [5/8] PyInstaller onedir 打包
-"%VPY%" -m PyInstaller --noconfirm --clean packaging\FastBLFConverter.spec
+"%VPY%" -m PyInstaller --noconfirm --clean packaging\Apsis.spec
 if errorlevel 1 (
     set "ERRMSG=PyInstaller 打包失败，请查看上方日志。"
     goto :fail

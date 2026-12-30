@@ -3,8 +3,8 @@ requires = ["maturin>=1.15,<2"]
 build-backend = "maturin"
 
 [project]
-name = "fast-blf-converter"
-description = "Fast BLF Converter — BLF 高速多通道批量解码与分析导出器"
+name = "apsis-workbench"
+description = "Apsis — offline time-series and waveform analysis workbench"
 requires-python = ">=3.10"
 license = { text = "GPL-3.0-only" }
 dependencies = ["PySide6>=6.6"]

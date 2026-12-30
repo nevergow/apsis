@@ -85,13 +85,16 @@ def _candidate_dirs() -> list[Path]:
     home = Path.home()
     if sys.platform.startswith("win"):
         appdata = os.environ.get("APPDATA") or str(home / "AppData" / "Roaming")
-        dirs.append(Path(appdata) / "FastBLFConverter" / "configs")
+        cfg_root = Path(appdata)
     elif sys.platform == "darwin":
-        dirs.append(home / "Library" / "Application Support" / "FastBLFConverter" / "configs")
+        cfg_root = home / "Library" / "Application Support"
     else:
         xdg = (os.environ.get("XDG_CONFIG_HOME") or "").strip()
         cfg_root = Path(xdg).expanduser() if xdg else (home / ".config")
-        dirs.append(cfg_root / "FastBLFConverter" / "configs")
+    # Existing installations retain their user settings after the rename.
+    legacy = cfg_root / "FastBLFConverter" / "configs"
+    current = cfg_root / "Apsis" / "configs"
+    dirs.append(legacy if legacy.is_dir() and not current.is_dir() else current)
     return dirs
 
 

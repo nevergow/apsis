@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Fast BLF Converter —— PySide6 图形界面（Step 3 + Step 6a）。
+"""Apsis —— PySide6 图形界面（Step 3 + Step 6a）。
 
 * 内核延迟导入：``fast_blf_core`` 未编译时 GUI 仍可构造与自检，只禁用转换按钮。
 * 线程安全：``scan``/``convert`` 的 ``progress_cb`` 由 Rust 工作线程调用，
@@ -374,8 +374,8 @@ else:
 KERNEL_READY: bool = core is not None
 
 # ------------------------------------------------------------------- 常量 ----
-APP_TITLE = "Fast BLF Converter"
-GITHUB_REPO_URL = "https://github.com/nevergow/fast-blf-converter"
+APP_TITLE = "Apsis"
+GITHUB_REPO_URL = "https://github.com/nevergow/apsis"
 _CACHED_APP_VERSION: str | None = None
 
 
@@ -534,7 +534,7 @@ DUMP_CHECK_WIDTH = 420
 
 
 if sys.version_info < (3, 10):  # PySide6 6.10 与 Rust 扩展都要求 3.10+
-    raise SystemExit("Fast BLF Converter 需要 Python 3.10 或更高版本，当前为 "
+    raise SystemExit("Apsis 需要 Python 3.10 或更高版本，当前为 "
                      f"{sys.version.split()[0]}")
 
 
@@ -1298,7 +1298,7 @@ class MainWindow(QMainWindow):
         start_dir = self._pref_dir("last_fbc_dir", self._pref_dir("last_blf_dir", ""))
         path, _filter = QFileDialog.getOpenFileName(
             self, i18n.tr("打开工程文件"), start_dir,
-            i18n.tr("Fast BLF 工程 (*.fbc)"),
+            i18n.tr("Apsis 工程 (*.fbc)"),
         )
         if path:
             self.open_fbc_project(path)
@@ -1709,7 +1709,7 @@ class MainWindow(QMainWindow):
         self._menu_check_updates = command(help_menu, "检查更新…", self.check_for_updates)
         command(help_menu, "GitHub 项目主页 ↗", self._on_open_github, icon_name="link")
         help_menu.addSeparator()
-        self._menu_about = command(help_menu, "关于 Fast BLF Converter…", self.open_about_dialog)
+        self._menu_about = command(help_menu, "关于 Apsis…", self.open_about_dialog)
 
         for menu in (
             file_menu, self._preset_menu, self._menu_quick_presets, self._menu_manage_presets,
@@ -2031,11 +2031,12 @@ class MainWindow(QMainWindow):
         row.setContentsMargins(14, 0, 14, 0)
         row.setSpacing(8)
 
-        self.brand_mark = QLabel("FBC", bar)
+        self.brand_mark = QLabel(APP_TITLE, bar)
         self.brand_mark.setObjectName("brandMark")
         self.brand_mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.brand_mark.setFixedSize(26, 26)
-        self.brand_mark.setToolTip("Fast BLF Converter")
+        self.brand_mark.setFixedHeight(26)
+        self.brand_mark.setMinimumWidth(self.brand_mark.sizeHint().width() + 12)
+        self.brand_mark.setToolTip("Apsis")
         row.addWidget(self.brand_mark, 0)
 
         self.btn_source_pill = QToolButton(bar)
@@ -3406,7 +3407,7 @@ class MainWindow(QMainWindow):
         # ---- 4. 关于与版本更新 ----
         v.addWidget(_sec("关于与版本更新"))
         ver_str = app_version()
-        self.lbl_about_version = QLabel(f"Fast BLF Converter  v{ver_str}", body)
+        self.lbl_about_version = QLabel(f"Apsis  v{ver_str}", body)
         self.lbl_about_version.setObjectName("aboutVersionLabel")
         v.addWidget(self.lbl_about_version)
 
@@ -3619,7 +3620,7 @@ class MainWindow(QMainWindow):
             qt_ver = "—"
         kernel_ver = core.version() if (KERNEL_READY and core is not None) else "未就绪"
         lines = [
-            f"App: Fast BLF Converter v{app_version()}",
+            f"App: Apsis v{app_version()}",
             f"Kernel: fast_blf_core v{kernel_ver} (ready={KERNEL_READY})",
             f"Python: {py_ver} | PySide6: {qt_ver}",
             f"Platform: {platform.system()} {platform.release()} ({platform.machine()})",
@@ -10805,7 +10806,7 @@ class MainWindow(QMainWindow):
                   "ok": entry.status != STATUS_FAILED, "error": entry.error}
                  for entry in self.entries]
         return {
-            "title": "Fast BLF Converter · 数据预览报告",
+            "title": "Apsis · 数据预览报告",
             "generated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
             "version": core.version() if KERNEL_READY else "—",
             "theme": theme_tokens.get_mode(),
@@ -11763,7 +11764,7 @@ class MainWindow(QMainWindow):
             start_dir = self._pref_dir("last_fbc_dir", self._pref_dir("last_blf_dir", ""))
             picked, _f = QFileDialog.getSaveFileName(
                 self, i18n.tr("保存工程文件 (.fbc)"), start_dir,
-                i18n.tr("Fast BLF 工程 (*.fbc)"),
+                i18n.tr("Apsis 工程 (*.fbc)"),
             )
             if not picked:
                 return None
@@ -12114,8 +12115,8 @@ def _main_impl(argv: list[str] | None = None) -> int:
     # 后面 setWindowIcon / setStyleSheet 这类 QApplication 专有 API 的类型检查才干净。
     assert isinstance(app, QApplication), "QApplication 构造失败"
     _APP_KEEPALIVE = app
-    app.setApplicationName("Fast BLF Converter")
-    app.setApplicationDisplayName("Fast BLF Converter")
+    app.setApplicationName("Apsis")
+    app.setApplicationDisplayName("Apsis")
     app.setStyle("Fusion")
     app.setAttribute(Qt.ApplicationAttribute.AA_DontShowShortcutsInContextMenus, False)
     font = _ui_font()

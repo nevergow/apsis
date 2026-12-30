@@ -8,7 +8,7 @@ Verifies on ONE unified synthetic golden BLF + DBC:
 - Missing signal & `STALE_CONTEXT` handling
 - Cross-entry CLI == MCP == Toolbox identical numerical outputs & error codes
 - 64 KiB compact JSON budget enforcement
-- `packaging/FastBLFConverter.spec` completeness (all `gui/` + `cli/` modules, `fast-blf-cli` console EXE,
+- `packaging/Apsis.spec` completeness (all `gui/` + `cli/` modules, `apsis-cli` console EXE,
   `skills/` + `docs/schemas/`, `onedir` COLLECT, LGPLv3 `QtVirtualKeyboard` excluded)
 - Standalone `cli/entrypoint.py --help` execution without PySide6.
 """
@@ -251,13 +251,13 @@ def test_n11_golden_cross_entry_parity_spikes_enums_and_segments(tmp_path: Path)
 
 
 def test_b1_packaging_spec_and_standalone_cli_entrypoint() -> None:
-    spec_text = (ROOT / "packaging" / "FastBLFConverter.spec").read_text(encoding="utf-8")
+    spec_text = (ROOT / "packaging" / "Apsis.spec").read_text(encoding="utf-8")
     # 1. Must stay onedir + COLLECT (no onefile), exclude GPLv3 QtVirtualKeyboard
     assert "exclude_binaries=True" in spec_text
     assert "COLLECT(" in spec_text
     assert "PySide6.QtVirtualKeyboard" in spec_text
     # 2. Must include standalone console CLI/MCP entry & resources
-    assert 'name="fast-blf-cli"' in spec_text
+    assert 'name="apsis-cli"' in spec_text
     assert "console=True" in spec_text
     assert "skills/fast-blf-analysis" in spec_text
     assert "docs/schemas" in spec_text

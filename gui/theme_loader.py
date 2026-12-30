@@ -31,7 +31,7 @@ except ImportError:
 logger = logging.getLogger(LOGGER_NAME)
 
 APP_ICON_SIZES = (16, 24, 32, 48, 64, 128, 256)
-WINDOWS_APP_USER_MODEL_ID = "FastBLFConverter.Desktop"
+WINDOWS_APP_USER_MODEL_ID = "Apsis.Desktop"
 
 _APP_ICON_CACHE: dict[str, QIcon] = {}
 _FONT_FAMILIES_CACHE: set[str] | None = None
