@@ -5295,9 +5295,12 @@ class PlotCanvas(QWidget):
             return
         hit_cursor = self._hit_test_cursor(position)
         if hit_cursor is None and self._on_time_axis(position):
+            had_hover = self._hover_t is not None or self._hover_pos is not None
             self._hovered_cursor = None
             self.setCursor(Qt.CursorShape.PointingHandCursor)
             self._hover_t = self._hover_pos = None
+            if had_hover and self._has_visible_enum():
+                self._publish_readout(moving=True)
             self.update()
             return
         hit_act = self._hit_lane_action(position) if hit_cursor is None else None

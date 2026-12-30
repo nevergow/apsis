@@ -19,6 +19,7 @@ from test_dbc_enum_gui import (
     _drag,
     _hover,
     _mount,
+    _move_mouse,
     _until,
     _workspace,
     app as app,
@@ -128,12 +129,12 @@ def test_live_readouts_across_all_time_views_and_xy_with_enums(app, recording, t
         idx_b = min(range(len(ts)), key=lambda i: abs(ts[i] - 0.25))
         assert idx_a != idx_b
 
-        QTest.mouseMove(ws.xy_canvas, xy_point_px(idx_a))
+        _move_mouse(ws.xy_canvas, xy_point_px(idx_a))
         _until(app, lambda: "Zero" in _table_rows(panel).get(STANDARD, [""] * 8)[3])
         assert panel.capture_a.isEnabled()
         QTest.mouseClick(panel.capture_a, Qt.MouseButton.LeftButton)
 
-        QTest.mouseMove(ws.xy_canvas, xy_point_px(idx_b))
+        _move_mouse(ws.xy_canvas, xy_point_px(idx_b))
         _until(app, lambda: "Two" in _table_rows(panel).get(STANDARD, [""] * 8)[3])
         QTest.mouseClick(panel.capture_b, Qt.MouseButton.LeftButton)
 

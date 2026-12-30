@@ -23,6 +23,7 @@ from gui.plot_selected_list import (
     format_adaptive_value,
 )
 from gui.workspace_plot_settings import MIXED_TOKEN, PlotSettingsDialog
+from test_dbc_enum_gui import _move_mouse
 
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
@@ -776,7 +777,7 @@ def test_independent_topbar_fold_arrows_merged_strip_and_pure_mode_exit_restore(
             and w.centralWidget().mapFromGlobal(w.cursor().pos()).y() < 40):
         assert not bars.exit.isVisible()
 
-    QTest.mouseMove(w.centralWidget(), QPoint(300, 8))
+    _move_mouse(w.centralWidget(), QPoint(300, 8))
     QApplication.processEvents()
     assert bars.exit.isVisible()
     bars.exit.click()

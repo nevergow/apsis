@@ -9,7 +9,7 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 
 from gui import plot_lane_heights
-from test_dbc_enum_gui import KEYS, _hover, _mount, _workspace, app as app
+from test_dbc_enum_gui import KEYS, _hover, _mount, _move_mouse, _workspace, app as app
 from test_dbc_enum_native import recording as recording
 from tests.test_dbc_filter import _click_menu_action
 
@@ -62,7 +62,7 @@ def test_gui_lane_separator_drag_persists_across_resize_and_cursor_and_resets(ap
         sep_x = round(rects_before[0][2].center().x())
 
         # Hover over separator -> SplitVCursor
-        QTest.mouseMove(ws.canvas, QPoint(sep_x, sep_y))
+        _move_mouse(ws.canvas, QPoint(sep_x, sep_y))
         app.processEvents()
         assert ws.canvas.cursor().shape() == Qt.CursorShape.SplitVCursor
 

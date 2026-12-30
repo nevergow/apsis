@@ -82,8 +82,27 @@ def _point(canvas, t):
     return QPoint(round(rect.left() + (t - lo) * rect.width() / (hi - lo)), round(rect.top() + 75))
 
 
+def _move_mouse(widget, pos: QPoint, delay: int = -1) -> None:
+    """Send a window-system mouse move that works on macOS Cocoa and offscreen.
+
+    On macOS Cocoa, Qt's QWidget* overload of QTest.mouseMove calls QCursor.setPos()
+    when no button is pressed, which macOS suppresses without delivering a QMouseEvent.
+    Targeting the top-level QWindow goes through QWindowSystemInterface::handleMouseEvent
+    and exercises real Qt hit-testing without warping the physical cursor.
+    """
+    win = widget.window()
+    handle = win.windowHandle()
+    if handle is None:
+        win.winId()
+        handle = win.windowHandle()
+    if handle is not None:
+        QTest.mouseMove(handle, widget.mapTo(win, pos), delay)
+    else:
+        QTest.mouseMove(widget, pos, delay)
+
+
 def _hover(canvas, t):
-    QTest.mouseMove(canvas, _point(canvas, t))
+    _move_mouse(canvas, _point(canvas, t))
 
 
 def _drag(canvas, marker, t):
@@ -148,6 +167,12 @@ def test_real_hover_uses_frames_not_view_mean(app, recording, tmp_path):
         assert _rows(events[-1])[STANDARD]["hover_val"] is None
         assert _item(ws).data(plot_view._SEL_VAL_ROLE) == "—" and "Neg" not in _item(ws).toolTip()
         ws.canvas.set_signal_outlier_filter(STANDARD, None)
+        _wait_row(app, events, "hover_enum", "Neg")
+        axis_band = ws.canvas._time_axis_band()
+        _move_mouse(ws.canvas, QPoint(round(axis_band.center().x()), round(axis_band.center().y())))
+        _wait_row(app, events, "hover_val", None)
+        assert _item(ws).data(plot_view._SEL_VAL_ROLE) == "—" and "Neg" not in _item(ws).toolTip()
+        _hover(ws.canvas, .8)
         _wait_row(app, events, "hover_enum", "Neg")
 
 
