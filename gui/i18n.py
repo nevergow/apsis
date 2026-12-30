@@ -846,6 +846,7 @@ ZH_TO_EN: dict[str, str] = {
     "项目地址": "Repository",
     "复制": "Copy",
     "已复制": "Copied",
+    "复制失败": "Copy failed",
     "信号": "Signals",
     "信号栏": "Signals Sidebar",
     "添加信号": "Add Signals",

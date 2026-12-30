@@ -280,6 +280,15 @@ def _cached_font_families() -> set[str]:
         return set()
     if _FONT_FAMILIES_CACHE is None:
         _FONT_FAMILIES_CACHE = set(QFontDatabase.families())
+        # Windows 的 offscreen 插件可能没有枚举系统字体，导致每个字符都按方块计宽。
+        if (not _FONT_FAMILIES_CACHE and platform_polish.is_windows()
+                and QApplication.platformName() == "offscreen"):
+            fonts = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
+            for name in ("msyh.ttc", "msyhbd.ttc", "segoeui.ttf", "consola.ttf", "consolab.ttf"):
+                path = fonts / name
+                if path.is_file():
+                    QFontDatabase.addApplicationFont(str(path))
+            _FONT_FAMILIES_CACHE = set(QFontDatabase.families())
     return _FONT_FAMILIES_CACHE
 
 

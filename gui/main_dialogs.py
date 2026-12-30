@@ -830,6 +830,8 @@ class AboutDialog(QDialog):
 
     def _copy_repo_url(self) -> None:
         cb = QApplication.clipboard()
-        if cb is not None:
+        # Windows 上快速重复写入同一链接可能丢失剪贴板所有权。
+        if cb is not None and not (cb.ownsClipboard() and cb.text() == self._repo_url):
             cb.setText(self._repo_url)
-        self.btn_copy_repo.setText(i18n.tr("已复制"))
+        copied = cb is not None and cb.text() == self._repo_url
+        self.btn_copy_repo.setText(i18n.tr("已复制" if copied else "复制失败"))

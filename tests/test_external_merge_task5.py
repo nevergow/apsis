@@ -5,6 +5,8 @@ seg3 25..35s（与 seg2 之间存在 6.0s 的明显断档）；seg3 多一列 Pr
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from PySide6.QtCore import QPoint
 from PySide6.QtWidgets import QFrame
@@ -90,7 +92,7 @@ def test_merge_split_policy_gap_and_persist(app, tmp_path):  # noqa: F811
         recs = win.external_sources.list_sources()
         assert len(recs) == 3
         assert all(not r.is_merged and r.status == "ready" for r in recs), [r.error_message for r in recs]
-        by_name = {r.path.rsplit("/", 1)[-1]: r for r in recs}
+        by_name = {Path(r.path).name: r for r in recs}
         id1, id2, id3 = (by_name[f"seg{i}.csv"].source_id for i in (1, 2, 3))
         ids = [id1, id2, id3]
         for i in range(3):

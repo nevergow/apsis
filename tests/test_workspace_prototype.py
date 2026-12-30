@@ -423,7 +423,16 @@ def test_plot_settings_dialog_lane_popup_fit_and_about_dialog(review) -> None:
         assert "github.com/nevergow/fast-blf-converter" in about.lbl_repo_link.text()
         about.btn_copy_repo.click()
         assert QApplication.clipboard().text() == "https://github.com/nevergow/fast-blf-converter"
+        assert about.btn_copy_repo.text() == i18n.tr("已复制")
         about.close()
+
+
+def test_about_copy_reports_unavailable_clipboard(review, monkeypatch):
+    about = review.build_about_dialog()
+    monkeypatch.setattr(QApplication, "clipboard", staticmethod(lambda: None))
+    about.btn_copy_repo.click()
+    assert about.btn_copy_repo.text() == i18n.tr("复制失败")
+    about.close()
 
 
 @pytest.fixture
