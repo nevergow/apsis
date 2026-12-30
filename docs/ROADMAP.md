@@ -20,7 +20,7 @@
 
 阶段 4 [外部数据导入与批量导出](UI_PHASE4_IMPORT_EXPORT.md)已完成，已独立提交至本地。实测预览时间和信号单位与导入结果一致，波形选择、视窗和 A/B 可独立复制，空选与失效来源阻止启动。实机 CSV 核对 201 行。Pytest 382/382、Rust 228/228（默认忽略 4）、Acceptance 56/56、GUI 自检 9/9 和 macOS 双打包启动自检通过。
 
-阶段 5 [全局验收](UI_PHASE5_ACCEPTANCE.md)与[扩展指南](UI_EXTENSION_GUIDE.md)已交付。[悬停与信号库复测、交互截图](assets/ui-phase5/followup/README.md)已收录于测试分支 `test/phase5-windows`。首绘 21.78 → 15.02 ms，万信号搜索 391.15 → 281.01 ms，全部展开 86.31 → 16.11 ms。游标精度复核通过，冷载和百信号延迟仍有波动。实机平台缺口与上轮 Cocoa 超时单列。阶段 5 整体部分通过。
+阶段 5 [全局验收](UI_PHASE5_ACCEPTANCE.md)与[扩展指南](UI_EXTENSION_GUIDE.md)已交付。[悬停与信号库复测、交互截图](assets/ui-phase5/followup/README.md)已收录于测试分支 `test/phase5-windows`。首绘 21.78 → 15.02 ms，万信号搜索 391.15 → 281.01 ms，全部展开 86.31 → 16.11 ms。游标精度复核通过，冷载和百信号延迟仍有波动。Windows 开发版和 Linux 便携包已实测，Cocoa 枚举联动通过，双击后悬停的组合测试已修复。Windows 正式包及实机多屏等发布验证仍待补齐。
 
 ## 总体进度
 

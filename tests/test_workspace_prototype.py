@@ -960,14 +960,20 @@ def test_double_click_axis_and_lane_border_targets_only_that_object(plotted):
     ws.apply_mode("lanes")
     QApplication.processEvents()
     c = ws.canvas
+
+    def double_click(pos):
+        # QTest.mouseDClick on QWidget leaves the button pressed across tests.
+        QTest.mouseDClick(c, Qt.LeftButton, pos=pos)
+        QTest.mouseRelease(c, Qt.LeftButton, pos=pos)
+
     point = c._y_axis_bands()[1][2].center().toPoint()
-    QTest.mouseDClick(c, Qt.LeftButton, pos=point)
+    double_click(point)
     QApplication.processEvents()
     assert ws.view_popover.isVisible()
     assert keys[1] in ws.axis_view_panel._current_y_axis_entry()["keys"]
     ws.view_popover.close()
     c.set_y_override_keys([keys[1]], -20.0, 80.0)
-    QTest.mouseDClick(c, Qt.LeftButton, pos=point)
+    double_click(point)
     assert c.y_override(keys[1]) is None
 
     original = c._lane_group_rects()
@@ -975,7 +981,7 @@ def test_double_click_axis_and_lane_border_targets_only_that_object(plotted):
     QApplication.processEvents()
     enlarged = c._lane_group_rects()
     r = enlarged[0][2]
-    QTest.mouseDClick(c, Qt.LeftButton, pos=QPoint(round(r.center().x()), round(r.bottom())))
+    double_click(QPoint(round(r.center().x()), round(r.bottom())))
     QApplication.processEvents()
     restored = c._lane_group_rects()
     assert restored[0][2].height() == pytest.approx(original[0][2].height())

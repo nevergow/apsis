@@ -1,8 +1,12 @@
-# Fast BLF Converter — 当前交接（2026-12-29 CST）
+# Fast BLF Converter — 当前交接（2026-12-30 CST）
 
 执行协议见 `docs/EXECUTION_PROTOCOL.md`，任务清单与验收标准见 `docs/ROADMAP.md`，编码规范见 `docs/CODING_AGENT.md`。历史切片 `docs/tasks/step*.md` 不作为本轮 TODO。
 
-## 当前入口 · 阶段 5 续测（test/phase5-windows · Windows 实测待验）
+## 当前入口 · 阶段 5 合并前复核
+
+Windows 工程恢复、读数及开发版 EXE 自检通过，修复后定向复测覆盖初次离屏失败项，未重跑 Windows 全量。Linux X11 与便携包已实测。macOS 枚举悬停组合超时定位为前置双击测试残留按键状态，补发释放后原序 58/58。详见[验收报告与待验项](UI_PHASE5_ACCEPTANCE.md)。
+
+## 历史记录 · 阶段 5 续测
 
 波形悬停首绘中位 21.78 → 15.02 ms，稳定 23.31 → 16.63 ms。万信号搜索 391.15 → 281.01 ms、全部展开 86.31 → 16.11 ms、每步滚动 1.80 → 1.68 ms。[完整样本、慢样本与截图](assets/ui-phase5/followup/README.md)
 

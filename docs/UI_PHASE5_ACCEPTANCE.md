@@ -1,5 +1,19 @@
 # 阶段 5 · 全局验收
 
+## 合并前复核 · 枚举悬停（2026-12-30）
+
+在 `71c6955` 上，macOS Cocoa 的读数和枚举两个测试文件连续三轮各 10/10。此前 Cocoa 跨视图用例已通过。另一个超时与运行顺序有关。离屏九文件原序 57/58，将枚举文件提前后 58/58。
+
+最小复现为先双击泳道边界，再在新工作台悬停。双击测试结束后 Qt 仍报告左键按下，随后等待 `Zero` 超时。仅在该测试的三次双击后补发左键释放，未改应用、读数断言或等待时限。修复后离屏最小组合连续三轮各 2/2，Cocoa 2/2，离屏原序 58/58。
+
+```sh
+QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q \
+  tests/test_workspace_prototype.py::test_double_click_axis_and_lane_border_targets_only_that_object \
+  tests/test_dbc_enum_gui.py::test_real_hover_uses_frames_not_view_mean
+```
+
+本轮未在 Windows 重跑，无法确定 Windows 首轮超时是否同因。Windows 正式发布包、实机 1080p 最大化、异缩放双屏拔插及早期用户样本仍待验证。净绘图区沿用方案 A，原 70% 目标未达。以下按轮次保留历史结果。
+
 ## Windows 续测 · 2026-12-30
 
 **部分通过。** `7562278` 双视图工程重开、隐藏状态、A/B 读数和开发版 EXE 自检通过。原生定向 88/90，离屏全量 383/389。剪贴板、按钮对齐、间歇超时和离屏文字宽度仍需排查。逻辑 1920×1080 模拟净绘图区 57.97%，实机 1080p、异缩放双屏拔插及正式发布构建仍待验。[Windows 报告、复测和截图](assets/ui-phase5/windows/README.md)
