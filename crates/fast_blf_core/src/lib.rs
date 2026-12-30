@@ -1,4 +1,4 @@
-//! fast_blf_core —— Fast BLF Converter 的 Rust/PyO3 内核。
+//! fast_blf_core —— Apsis 的 Rust/PyO3 内核。
 //!
 //! Step 1：`error`（稳定错误模型）与 `bit_slice`（Intel/Motorola 跨字节位运算）。
 //! Step 2a：`decoder`（DBC 解码计划 + BLF 只读扫描）与 Python 侧 `scan`。

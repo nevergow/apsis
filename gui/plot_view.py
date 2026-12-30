@@ -5630,7 +5630,7 @@ class PreviewWindow(QWidget):
                  parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("plotWindow")
-        self.setWindowTitle("Fast BLF Converter · 数据预览")
+        self.setWindowTitle("Apsis · 数据预览")
         self.resize(1300, 780)
 
         self._session = session

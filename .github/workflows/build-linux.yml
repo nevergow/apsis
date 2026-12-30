@@ -3,6 +3,7 @@ name: Build Linux Portable
 # 手动触发构建 Linux x86_64 绿色便携包（onedir + tar.gz），避免普通 push 消耗构建分钟。
 on:
   workflow_dispatch:
+  workflow_call:
 
 jobs:
   linux-portable:
@@ -22,7 +23,7 @@ jobs:
             libegl1 libgl1 libdbus-1-3 libxkbcommon0 libxkbcommon-x11-0 \
             libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
             libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 \
-            fonts-noto-cjk fonts-noto-mono xvfb openbox
+            fonts-noto-cjk fonts-noto-mono xvfb xauth openbox
 
       - name: 安装 Python 3.12
         uses: actions/setup-python@v5
@@ -51,12 +52,12 @@ jobs:
             sleep 0.5
             trap "kill $WM_PID 2>/dev/null || true" EXIT
             FBLF_CONFIG_DIR="$1" FAST_BLF_LOG_DIR="$1/logs" QT_QPA_PLATFORM=xcb \
-              ./dist/FastBLFConverter/FastBLFConverter --selftest
+              ./dist/Apsis/Apsis --selftest
           ' _ "$TMP_CFG"
 
       - name: 上传 Linux 便携包 artifact（保留 30 天）
         uses: actions/upload-artifact@v4
         with:
-          name: FastBLFConverter-linux-x86_64
-          path: dist/FastBLFConverter-linux-x86_64.tar.gz
+          name: Apsis-linux-x86_64
+          path: dist/Apsis-linux-x86_64.tar.gz
           retention-days: 30

@@ -7,7 +7,7 @@
   Tableau 钢蓝主色（#2B6CB0 / #4E79A7）+ 标志性浅蓝维度胶囊 / 翠绿度量状态；
 * 深色模式：沉稳中性石墨画布（#16191E）+ 炭灰卡片（#1E2229）+
   提亮版 Tableau 钢蓝（#4E89C5）与暗底校准 Tableau 10 曲线色板；
-* 品牌徽标 FBC 保留克制的暖橙红标识点缀（Tableau Orange-Red），呼应项目图标。
+* 品牌徽标 Apsis 保留克制的暖橙红标识点缀（Tableau Orange-Red），呼应项目图标。
 
 本模块是全应用（主窗口、自绘勾选框、曲线画布、离线 HTML 报告）的唯一配色真相源；
 主题偏好保存在 ``<config_dir>/ui_prefs.v1``（不碰 ``settings.json``，不污染预设扫描）。

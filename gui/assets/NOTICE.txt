@@ -1,7 +1,7 @@
 gui/assets/echarts.min.js —— 溯源与许可
 ==========================================
 
-用途：Fast BLF Converter 导出的 **离线 HTML 报告**（v0.3 起）内嵌的图表库。
+用途：Apsis 导出的 **离线 HTML 报告**（v0.3 起）内嵌的图表库。
     报告必须能发给同事、对方断网也能打开，因此**禁止 CDN**，库文件随包分发。
 
 来源：https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js

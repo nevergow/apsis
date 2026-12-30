@@ -633,7 +633,7 @@ _TEMPLATE = """<!DOCTYPE html>
   <header class="hero">
     <div class="hero-top">
       <div class="hero-title">
-        <span class="brand-chip">FBC</span>
+        <span class="brand-chip">Apsis</span>
         <h1>@@TITLE@@</h1>
       </div>
       <button id="themeToggle" class="theme-btn" type="button">切换深色 / 浅色</button>
@@ -1238,7 +1238,7 @@ def build_report_html(plot_data: dict, meta: dict | None = None,
         "annotations": list(meta.get("annotations") or []),
     }
 
-    title = str(meta.get("title") or "Fast BLF Converter · 数据预览报告")
+    title = str(meta.get("title") or "Apsis · 数据预览报告")
     footer = [
         decimation_note(buckets, total_points),
         f"版本号：{_html.escape(str(meta.get('version') or '—'))}",

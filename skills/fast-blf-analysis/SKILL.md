@@ -1,9 +1,9 @@
 ---
 name: fast-blf-analysis
-description: Low-token CAN/BLF/INCA vehicle log analysis workflow using Fast BLF Converter's headless Rust CLI or MCP Server. Use when inspecting BLF/MDF/DAT logs with DBC files, computing signal statistics or formulas, detecting threshold or state-transition anomalies, inspecting narrow waveform envelopes, or generating offline HTML/Parquet/CSV diagnostic reports.
+description: Low-token CAN/BLF/INCA vehicle log analysis workflow using Apsis's headless Rust CLI or MCP Server. Use when inspecting BLF/MDF/DAT logs with DBC files, computing signal statistics or formulas, detecting threshold or state-transition anomalies, inspecting narrow waveform envelopes, or generating offline HTML/Parquet/CSV diagnostic reports.
 ---
 
-# Fast BLF Analysis Skill (Low-Token Workflow)
+# Apsis Analysis Skill (Low-Token Workflow)
 
 Use this skill whenever analyzing CAN/BLF/MDF/DAT logs with DBC files via `python -m cli` (or the equivalent MCP tools `blf_*`). All heavy decoding, aggregation, formula evaluation, and event scanning execute natively in Rust (`fast_blf_core`) so you **never** load raw multi-million-row waveform arrays into the LLM context window.
 
@@ -144,7 +144,7 @@ Common error codes: `BAD_ARGS`, `FILE_NOT_FOUND`, `DBC_ERROR`, `SIGNAL_NOT_FOUND
 
 ## MCP Tool Mapping
 
-When connected via the Fast BLF Converter MCP Server (`python -m cli.mcp_server` or `python -m cli mcp`), the same 5 thin primitives are exposed directly with identical Rust backends and JSON payloads:
+When connected via the Apsis MCP Server (`python -m cli.mcp_server` or `python -m cli mcp`), the same 5 thin primitives are exposed directly with identical Rust backends and JSON payloads:
 
 | Workflow Stage | CLI Subcommand | MCP Tool Name |
 |---|---|---|

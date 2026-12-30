@@ -174,7 +174,7 @@ def run_export_report(
             for k, v in dbc_map.items()
         }
         meta = {
-            "title": str(title or "Fast BLF Converter · AI Analysis Report"),
+            "title": str(title or "Apsis · AI Analysis Report"),
             "conclusion": str(conclusion or ""),
             "annotations": ann_list,
             "files": file_entries,

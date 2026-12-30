@@ -123,7 +123,7 @@ def test_item1_version_and_diagnostics(qapp, tmp_path, monkeypatch):
     assert gui_main.app_version() == expected
     win = _make_window(tmp_path, monkeypatch)
     try:
-        assert f"v{expected}" in win.windowTitle()
+        assert f"Apsis v{expected}" in win.windowTitle()
         diag = win._collect_diagnostics_text()
         assert expected in diag
         assert "Config Dir:" in diag
@@ -148,20 +148,20 @@ def test_item2_updater_version_sha_and_configs_preservation(tmp_path):
         "## 文件校验（SHA-256）\n"
         "| 文件 | SHA-256 |\n"
         "| --- | --- |\n"
-        "| `FastBLFConverter-portable.zip` | `0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef` |\n"
-        "| `FastBLFConverter-macos-arm64.dmg` | `fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210` |\n"
+        "| `Apsis-portable.zip` | `0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef` |\n"
+        "| `Apsis-macos-arm64.dmg` | `fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210` |\n"
     )
-    sha_win = updater.extract_sha256_from_notes(notes, "FastBLFConverter-portable.zip")
-    sha_mac = updater.extract_sha256_from_notes(notes, "FastBLFConverter-macos-arm64.dmg")
+    sha_win = updater.extract_sha256_from_notes(notes, "Apsis-portable.zip")
+    sha_mac = updater.extract_sha256_from_notes(notes, "Apsis-macos-arm64.dmg")
     assert sha_win == "0123456789abcdef" * 4
     assert sha_mac == "fedcba9876543210" * 4
 
     assets = [
-        {"name": "FastBLFConverter-portable.zip", "browser_download_url": "https://example.com/win.zip", "size": 1024},
-        {"name": "FastBLFConverter-macos-arm64.dmg", "browser_download_url": "https://example.com/mac.dmg", "size": 2048},
+        {"name": "Apsis-portable.zip", "browser_download_url": "https://example.com/win.zip", "size": 1024},
+        {"name": "Apsis-macos-arm64.dmg", "browser_download_url": "https://example.com/mac.dmg", "size": 2048},
     ]
-    assert updater.select_platform_asset(assets, "win32")["name"] == "FastBLFConverter-portable.zip"
-    assert updater.select_platform_asset(assets, "darwin")["name"] == "FastBLFConverter-macos-arm64.dmg"
+    assert updater.select_platform_asset(assets, "win32")["name"] == "Apsis-portable.zip"
+    assert updater.select_platform_asset(assets, "darwin")["name"] == "Apsis-macos-arm64.dmg"
 
     # Zip-Slip 防护
     evil_zip = tmp_path / "evil.zip"
@@ -174,18 +174,18 @@ def test_item2_updater_version_sha_and_configs_preservation(tmp_path):
     app_dir = tmp_path / "app"
     (app_dir / "configs").mkdir(parents=True)
     (app_dir / "configs" / "my_preset.json").write_text('{"name": "keep_me"}', encoding="utf-8")
-    (app_dir / "FastBLFConverter.exe").write_text("old-binary", encoding="utf-8")
+    (app_dir / "Apsis.exe").write_text("old-binary", encoding="utf-8")
 
     stage_zip = tmp_path / "portable.zip"
     with zipfile.ZipFile(stage_zip, "w") as zf:
-        zf.writestr("FastBLFConverter/FastBLFConverter.exe", "new-binary-v0.11")
-        zf.writestr("FastBLFConverter/configs/default.json", '{"overwrite": true}')
-        zf.writestr("FastBLFConverter/new_file.txt", "hello")
+        zf.writestr("Apsis/Apsis.exe", "new-binary-v0.11")
+        zf.writestr("Apsis/configs/default.json", '{"overwrite": true}')
+        zf.writestr("Apsis/new_file.txt", "hello")
     extracted_root = updater.safe_extract_zip(stage_zip, tmp_path / "stage")
     res = updater.apply_portable_dir_update(extracted_root, app_dir)
     assert res["copied"] >= 2
     assert res["skipped_configs"] >= 1
-    assert (app_dir / "FastBLFConverter.exe").read_text(encoding="utf-8") == "new-binary-v0.11"
+    assert (app_dir / "Apsis.exe").read_text(encoding="utf-8") == "new-binary-v0.11"
     assert (app_dir / "new_file.txt").read_text(encoding="utf-8") == "hello"
     # 用户原有 configs/ 文件原封不动，且新包里的 configs/ 未覆盖
     assert (app_dir / "configs" / "my_preset.json").read_text(encoding="utf-8") == '{"name": "keep_me"}'
@@ -195,35 +195,35 @@ def test_item2_updater_version_sha_and_configs_preservation(tmp_path):
     bat_path, _content = updater.prepare_windows_update_script(
         stage_zip,
         app_dir,
-        exe_name="FastBLFConverter.exe",
+        exe_name="Apsis.exe",
         pid=12345,
         stage_parent=tmp_path / "scripts",
     )
     bat_text = bat_path.read_text(encoding="utf-8")
     assert "/XD configs" in bat_text
-    assert "FastBLFConverter.exe" in bat_text
+    assert "Apsis.exe" in bat_text
 
     # GitHub API 403 限流时的网页端点解析降级测试
     sample_html = (
         '<div class="markdown-body my-3"><h2>发布说明</h2>'
-        '<table><tr><td>FastBLFConverter-portable.zip</td>'
+        '<table><tr><td>Apsis-portable.zip</td>'
         '<td>0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef</td></tr></table>'
         '</div>'
     )
     sample_assets = (
-        '<a href="/nevergow/fast-blf-converter/releases/download/v0.11.1/FastBLFConverter-portable.zip">win</a>'
-        '<a href="/nevergow/fast-blf-converter/releases/download/v0.11.1/FastBLFConverter-macos-arm64.dmg">mac</a>'
+        '<a href="/nevergow/apsis/releases/download/v0.11.1/Apsis-portable.zip">win</a>'
+        '<a href="/nevergow/apsis/releases/download/v0.11.1/Apsis-macos-arm64.dmg">mac</a>'
     )
     web_info = updater.parse_web_release_html(
-        "https://github.com/nevergow/fast-blf-converter/releases/tag/v0.11.1",
+        "https://github.com/nevergow/apsis/releases/tag/v0.11.1",
         sample_html,
         sample_assets,
         platform_name="win32",
     )
     assert web_info is not None
     assert web_info.tag_name == "v0.11.1"
-    assert web_info.asset_name == "FastBLFConverter-portable.zip"
-    assert web_info.asset_url.endswith("/v0.11.1/FastBLFConverter-portable.zip")
+    assert web_info.asset_name == "Apsis-portable.zip"
+    assert web_info.asset_url.endswith("/v0.11.1/Apsis-portable.zip")
     assert web_info.expected_sha256 == "0123456789abcdef" * 4
 
 

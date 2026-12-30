@@ -66,7 +66,7 @@ def test_mcp_stdio_end_to_end_all_five_tools(recording, tmp_path: Path):
             "method": "initialize",
             "params": {"protocolVersion": "2024-11-05", "capabilities": {}},
         })
-        assert init_resp["result"]["serverInfo"]["name"] == "fast-blf-converter"
+        assert init_resp["result"]["serverInfo"]["name"] == "apsis"
         assert "tools" in init_resp["result"]["capabilities"]
         _send_rpc(proc, {"jsonrpc": "2.0", "method": "notifications/initialized"})
         ping_resp = _send_rpc(proc, {"jsonrpc": "2.0", "id": 2, "method": "ping"})

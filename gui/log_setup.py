@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Fast BLF Converter —— 日志落盘（Step 22）。
+"""Apsis —— 日志落盘（Step 22）。
 
 窗口化（PyInstaller ``console=False``）时 ``sys.stderr is None``，原先的
 ``print(..., file=sys.stderr)`` 会被静默丢弃，事后完全无法排查。这里统一把
@@ -26,7 +26,7 @@ import threading
 from pathlib import Path
 
 #: 落盘用的目录名（Windows 走 ``%LOCALAPPDATA%\<APP_DIR>``，其它平台同理）。
-APP_DIR = "fast_blf_converter"
+APP_DIR = "Apsis"
 LOG_FILE_NAME = "gui.log"
 CRASH_FILE_NAME = "crash.log"
 #: 滚动：单文件 10 MB、保留 5 份（含当前那份共 5 个 gui.log*）。
