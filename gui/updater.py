@@ -296,6 +296,19 @@ def select_platform_asset(assets: list[dict], platform_name: str | None = None) 
             if name.endswith(".dmg"):
                 return a
         return None
+    if plat.startswith("linux"):
+        for a in valid:
+            name = str(a.get("name") or "").lower()
+            if name in (
+                "fastblfconverter-linux-x86_64.tar.gz",
+                "fastblfconverter-linux-portable.tar.gz",
+            ):
+                return a
+        for a in valid:
+            name = str(a.get("name") or "").lower()
+            if "linux" in name and (name.endswith(".tar.gz") or name.endswith(".appimage")):
+                return a
+        return None
     return None
 
 

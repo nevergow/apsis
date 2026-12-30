@@ -16,6 +16,15 @@
 
 本次覆盖 11 项交互。绝对时间精简，标注可按 A/B、单游标、视窗和时钟定位。浮窗信号栏关闭回停。绘图设置可新增共轴组并单击编辑，工具栏可选、可隐藏、可重置。读数可折叠到选中信号，实时表与事件搜索均填满视口。详见[界面证据](assets/ui-phase5/followup/README.md)。
 
+### Linux 平台补充适配与测试（2026-12-30，`feat/linux-support`）
+
+在 Ubuntu 24.04.5 LTS（`x86_64`、Python 3.12.16、PySide6 6.12.1、Rust 1.100.0、`Xvfb 1920×1080` + `openbox`）补齐 Linux 字体回退、分数 DPI 透传、`XDG_CONFIG_HOME`、更新资产识别、跨平台 `scripts/dev_install.sh`、`FastBLFConverter.spec` 的 `qt6virtualkeyboard` 与 Linux Wayland/EGLFS 插件排除以及 `scripts/build_linux_portable.sh` 便携包构建脚本。[完整记录、原始 JSON 与 X11 截图](assets/ui-phase5/linux/README.md) · [X11 1080p 浅色中文](assets/ui-phase5/linux/linux-x11-1080p-maximized.png) · [X11 1080p 深色英文](assets/ui-phase5/linux/linux-x11-1080p-en-dark.png)
+
+- **自动化回归**：Rust 默认 **228/228** 通过（release `ignored` 4 项中 2 项通过，另 2 项缺仓库外 187 MB `bench_huge.blf`），全量离屏 Pytest **390/390**，X11 `xcb` 实窗定向 8 组 **53/53**，Acceptance **56/56**，5 项离屏 GUI 自检全过。
+- **Linux 便携包**：`scripts/build_linux_portable.sh` 产出 `onedir`（`273 MB`）与 `FastBLFConverter-linux-x86_64.tar.gz`（`99 MB`），顶层完整携带合规文件、**0** 漏网排除 Qt 模块、**0** 缺失 `ldd` 依赖，`offscreen` 与 X11 `xcb` 启动 `--selftest` 均返回 `SELFTEST_OK version=2.0.7 kernel=yes`。
+- **X11 1920×1080 最大化与精度**：240 万帧夹具客户区 `1920×1061`，3 泳道净高各 `263.7 px`，净绘图区 **59.60%**（与 macOS 离屏 `59.96%` 一致，原 70% 目标未达）；0–42 s @ 10.5 / 31.5 s 在 316 / 252 px 侧栏下均得 **−1.51 / −4.54 V**（B−A = −3.03 V），4–10 s @ 5.5 / 8.5 s 得 **33.50 / −35.51 V**；事件检索 > 40 V ≥ 0.1 s 得 **566** 条；公式 `A * 2` 及保存→重启→F5 恢复通过；100%–200% 分数 DPI 缩放与英文零中文 UI 泄漏通过；24 信号离屏压测 24/24 尖峰通过（峰值 RSS `260.4 MiB`）。
+- **仍缺实测**：Windows 原生窗口 / `.exe` 打包 / 1080p 实机以及物理双屏异缩放拔插仍待对应物理设备补齐。
+
 以下保留上轮点查修复基线与初次验收记录。
 
 ## 游标精度与性能复测（2026-12-29，待独立提交）

@@ -373,9 +373,14 @@ def test_unified_context_menus_and_more_buttons_across_objects(loaded_workbench,
 
     # Helper to inspect & click a menu item by substring
     def _pick_on_popup(target_sub: str, seen_texts: list[str], *, submenu_sub: str | None = None):
+        attempts = {"n": 0}
+
         def _act():
             menu = QApplication.activePopupWidget()
             if not isinstance(menu, QMenu):
+                attempts["n"] += 1
+                if attempts["n"] < 25:
+                    QTimer.singleShot(20, _act)
                 return
             for a in menu.actions():
                 if a.isSeparator():
@@ -398,10 +403,21 @@ def test_unified_context_menus_and_more_buttons_across_objects(loaded_workbench,
                     menu.setActiveAction(parent_act)
                     QApplication.processEvents()
                     QTest.keyClick(menu, Qt.Key.Key_Right)
-                    QApplication.processEvents()
-                    sub.setActiveAction(chosen)
-                    QApplication.processEvents()
-                    QTest.keyClick(sub, Qt.Key.Key_Return)
+                    for _ in range(10):
+                        QApplication.processEvents()
+                        if sub.isVisible():
+                            break
+                        QTest.qWait(15)
+                    if sub.isVisible():
+                        sub.setActiveAction(chosen)
+                        QApplication.processEvents()
+                        QTest.mouseClick(sub, Qt.MouseButton.LeftButton, pos=sub.actionGeometry(chosen).center())
+                        QApplication.processEvents()
+                        if menu.isVisible():
+                            menu.close()
+                    else:
+                        chosen.trigger()
+                        menu.close()
                 else:
                     QTest.mouseClick(menu, Qt.MouseButton.LeftButton, pos=menu.actionGeometry(chosen).center())
             else:

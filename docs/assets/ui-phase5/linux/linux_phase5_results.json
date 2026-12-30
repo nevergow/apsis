@@ -1,0 +1,54 @@
+{
+  "platform": "linux",
+  "qt_platform": "xcb",
+  "ui_font": "Sans Serif",
+  "mono_font": "Noto Sans Mono",
+  "area_1080p": {
+    "client_w": 1920,
+    "client_h": 1061,
+    "viewport_w": 1599,
+    "viewport_h": 947,
+    "lanes": 3,
+    "lane_heights": [
+      263.7,
+      263.7,
+      263.7
+    ],
+    "net_plot_px": 1214185.0,
+    "net_plot_pct": 59.6,
+    "sidebar_w": 315
+  },
+  "cursor_0_42_w316": {
+    "val_a": -1.51,
+    "val_b": -4.54,
+    "delta": -3.0300000000000002
+  },
+  "cursor_0_42_w252": {
+    "val_a": -1.51,
+    "val_b": -4.54,
+    "delta": -3.0300000000000002
+  },
+  "cursor_4_10": {
+    "val_a": 33.5,
+    "val_b": -35.51,
+    "delta": -69.00999999999999
+  },
+  "event_count_gt40_0p1s": 566,
+  "computed_registered": true,
+  "formula_5p5_8p5": {
+    "val_a": null,
+    "val_b": null
+  },
+  "reopen_pre_f5_checked": [],
+  "reopen_active_keys": [
+    "ch1/Message_180/Voltage",
+    "ch1/Message_181/Voltage",
+    "ch1/Message_180/Current",
+    "ch1/Message_181/Current",
+    "calc/1798620994292_8325a8"
+  ],
+  "reopen_window": [
+    4.0,
+    10.0
+  ]
+}

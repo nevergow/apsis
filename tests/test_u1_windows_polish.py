@@ -33,15 +33,21 @@ def test_font_family_priority_by_platform():
     _app()
     win_ui = platform_polish.ui_font_families("win32")
     mac_ui = platform_polish.ui_font_families("darwin")
+    linux_ui = platform_polish.ui_font_families("linux")
     assert win_ui[0].startswith("Segoe UI")
     assert "Microsoft YaHei UI" in win_ui
     assert mac_ui[0] == "PingFang SC"
+    assert "Noto Sans CJK SC" in linux_ui and "DejaVu Sans" in linux_ui
 
     win_mono = platform_polish.mono_font_families("win32")
     mac_mono = platform_polish.mono_font_families("darwin")
+    linux_mono = platform_polish.mono_font_families("linux")
     assert "Cascadia Mono" in win_mono and "Consolas" in win_mono
     assert "SF Mono" in mac_mono and "Menlo" in mac_mono
+    assert "DejaVu Sans Mono" in linux_mono and "Noto Sans Mono" in linux_mono
     assert theme_loader.mono_font_family() != ""
+    if sys.platform.startswith("linux"):
+        assert theme_loader.mono_font_family() != "Menlo"
 
 
 def test_configure_app_font_windows_vs_mac():
@@ -148,3 +154,26 @@ def test_load_theme_syncs_palette():
     assert app.palette().color(QPalette.ColorRole.Window) == QColor(theme_tokens.DARK_PALETTE.canvas)
     theme_loader.load_theme(app, theme_tokens.LIGHT_MODE)
     assert app.palette().color(QPalette.ColorRole.Window) == QColor(theme_tokens.LIGHT_PALETTE.canvas)
+
+
+def test_linux_xdg_config_home_and_updater_asset(monkeypatch, tmp_path):
+    from gui import presets, updater
+
+    assert platform_polish.is_linux("linux")
+    assert not platform_polish.is_linux("win32")
+    assert platform_polish.windows_qss_overlay(theme_tokens.DARK_MODE, platform="linux") == ""
+
+    xdg_dir = tmp_path / "xdg_cfg"
+    monkeypatch.delenv("FBLF_CONFIG_DIR", raising=False)
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(xdg_dir))
+    monkeypatch.setattr(presets.sys, "platform", "linux")
+    cands = presets._candidate_dirs()
+    assert cands[-1] == xdg_dir / "FastBLFConverter" / "configs"
+
+    assets = [
+        {"name": "FastBLFConverter-portable.zip", "browser_download_url": "https://example/win.zip"},
+        {"name": "FastBLFConverter-macos-arm64.dmg", "browser_download_url": "https://example/mac.dmg"},
+        {"name": "FastBLFConverter-linux-x86_64.tar.gz", "browser_download_url": "https://example/linux.tar.gz"},
+    ]
+    picked = updater.select_platform_asset(assets, "linux")
+    assert picked is not None and picked["name"] == "FastBLFConverter-linux-x86_64.tar.gz"
