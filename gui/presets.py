@@ -89,7 +89,9 @@ def _candidate_dirs() -> list[Path]:
     elif sys.platform == "darwin":
         dirs.append(home / "Library" / "Application Support" / "FastBLFConverter" / "configs")
     else:
-        dirs.append(home / ".config" / "FastBLFConverter" / "configs")
+        xdg = (os.environ.get("XDG_CONFIG_HOME") or "").strip()
+        cfg_root = Path(xdg).expanduser() if xdg else (home / ".config")
+        dirs.append(cfg_root / "FastBLFConverter" / "configs")
     return dirs
 
 

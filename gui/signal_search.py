@@ -47,6 +47,7 @@ class SignalQuery:
     def __init__(self, raw: str | None = "") -> None:
         cleaned = str(raw or "").strip().lower()
         self.raw: str = cleaned
+        self.has_wildcard = "*" in cleaned or "?" in cleaned
         self._tokens: list[tuple[str, re.Pattern[str] | None]] = []
         for term in cleaned.split():
             if not term:
@@ -75,6 +76,10 @@ class SignalQuery:
             else:
                 if term in hay:
                     continue
+                # A subsequence must contain every character of the term.
+                # Skip splitting long DBC metadata on an impossible match.
+                if any(ch not in hay for ch in term):
+                    return False
                 if len(term) >= 2:
                     if segments is None:
                         segments = [s for s in _SEGMENT_SPLIT_RE.split(hay) if s]

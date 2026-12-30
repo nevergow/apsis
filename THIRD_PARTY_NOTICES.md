@@ -1,6 +1,6 @@
 # Third-Party Notices & Open-Source Licenses
 
-**Fast BLF Converter** 本身以 [MIT License](LICENSE) 开源发布。
+**Fast BLF Converter** 本身以 [GNU General Public License v3.0 (`GPL-3.0-only`)](LICENSE) 开源发布（如需闭源集成或商业授权，请联系作者）。
 
 本应用及桌面发行包（Windows 便携版 / macOS `.app`）使用并随包分发以下第三方开源组件。各类开源许可证全文保存在同级目录 [`LICENSES/`](LICENSES/) 与根目录 [`LICENSE`](LICENSE) 中。
 
@@ -13,7 +13,7 @@
 - **适用许可**：**GNU Lesser General Public License v3.0 (`LGPL-3.0-only`)**
   - 上游 wheel 元数据声明为 `LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only`；本项目仅选用 `LGPL-3.0-only` 授权，并在打包阶段排除仅以 GPL/商业授权提供的 Qt 模块（如 `QtVirtualKeyboard`）及本应用未使用的模块（`QtQml*`、`QtQuick`、`QtPdf`、`QtSvg`、`QtOpenGL`、`QtNetwork`）。
   - 实际使用的 Qt 模块为 `QtCore`、`QtGui`、`QtWidgets`（以及平台运行库依赖，如 macOS/Linux 上被 `QtGui` 动态链接的 `QtDBus`）。
-- **许可全文**：[`LICENSES/LGPL-3.0.txt`](LICENSES/LGPL-3.0.txt)（依据 LGPL-3.0 §4(b)，一并随附其引用的基础条款文本 [`LICENSES/GPL-3.0.txt`](LICENSES/GPL-3.0.txt)；仅作 LGPL-3.0 配套文本，本项目本身仍以 MIT 许可发布）
+- **许可全文**：[`LICENSES/LGPL-3.0.txt`](LICENSES/LGPL-3.0.txt)（依据 LGPL-3.0 §4(b)，一并随附其引用的基础条款文本 [`LICENSES/GPL-3.0.txt`](LICENSES/GPL-3.0.txt)；本项目自身亦以 `GPL-3.0-only` 许可发布，全文位于根目录 [`LICENSE`](LICENSE)）
 - **开源源码获取地址**：
   - Qt Open Source：https://www.qt.io/download-open-source
   - PySide6 / shiboken6：https://code.qt.io/cgit/pyside/pyside-setup.git/
@@ -65,7 +65,7 @@
 
 - 全部运行时与构建期 Rust 依赖均采用宽松开源许可（`MIT`、`Apache-2.0`、`Apache-2.0 WITH LLVM-exception`、`BSD-2-Clause`、`BSD-3-Clause`、`Zlib`、`Unicode-3.0`、`ISC`、`BSL-1.0`、`Unlicense`、`0BSD`、`CC0-1.0`、`MIT-0`）。
 - 注：`r-efi` 为三选一许可 `MIT OR Apache-2.0 OR LGPL-2.1-or-later`，本项目按 `MIT` / `Apache-2.0` 选用。
-- 对应许可全文保存在本仓库与发行目录的 `LICENSES/` 目录下（项目自身 MIT 许可位于根目录 `LICENSE`）。
+- 对应许可全文保存在本仓库与发行目录的 `LICENSES/` 目录下（项目自身 GPL-3.0-only 许可位于根目录 `LICENSE`）。
 
 | Crate | Version | License | Repository |
 | --- | --- | --- | --- |

@@ -5,7 +5,7 @@ resolver = "2"
 [workspace.package]
 version = "2.0.7"
 edition = "2021"
-license = "MIT"
+license = "GPL-3.0-only"
 authors = ["Neil"]
 
 # panic 必须保持 unwind：PyO3 依赖 unwinding 把 Rust panic 转成 Python 异常。

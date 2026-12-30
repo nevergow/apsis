@@ -16,11 +16,16 @@ cd "$(dirname "$0")/.."
 PROFILE_FLAG="${1:-release}"      # release | debug
 VENV=".venv"
 PY="$VENV/bin/python"
-SO="$VENV/lib/python3.12/site-packages/fast_blf_core/fast_blf_core.abi3.so"
 OUT="target/wheels"
+OS_NAME="$(uname -s)"
 
 source "$HOME/.cargo/env" 2>/dev/null || true
-export DYLD_FALLBACK_LIBRARY_PATH=/opt/anaconda3/lib
+if [ "$OS_NAME" = "Darwin" ]; then
+  export DYLD_FALLBACK_LIBRARY_PATH="${DYLD_FALLBACK_LIBRARY_PATH:-/opt/anaconda3/lib}"
+else
+  # 覆盖 .cargo/config.toml 中 macOS 开发机默认 PYO3_PYTHON=/opt/anaconda3/bin/python3
+  export PYO3_PYTHON="$PWD/$PY"
+fi
 mkdir -p "$OUT"
 
 if [ "$PROFILE_FLAG" = "debug" ]; then
@@ -35,11 +40,20 @@ WHL=$(ls -t "$OUT"/*.whl | head -1)
 echo "wheel: $WHL"
 "$PY" -m pip install --force-reinstall --no-deps -q "$WHL"
 
+SO=$("$PY" -c "import fast_blf_core as c; print(c.fast_blf_core.__file__)")
 echo "== 断言：装进去的 .so 不得链接 libpython =="
-if otool -L "$SO" | grep -qi libpython; then
-  echo "错误：$SO 链接了 libpython —— extension-module 未生效，import 会 SIGSEGV"
-  otool -L "$SO" | grep -i libpython
-  exit 1
+if [ "$OS_NAME" = "Darwin" ]; then
+  if otool -L "$SO" | grep -qi libpython; then
+    echo "错误：$SO 链接了 libpython —— extension-module 未生效，import 会 SIGSEGV"
+    otool -L "$SO" | grep -i libpython
+    exit 1
+  fi
+else
+  if ldd "$SO" | grep -qi libpython; then
+    echo "错误：$SO 链接了 libpython —— extension-module 未生效，import 会 SIGSEGV"
+    ldd "$SO" | grep -i libpython
+    exit 1
+  fi
 fi
 ls -l "$SO" | awk '{printf "%s  %.1f MB  %s %s %s\n", $9, $5/1048576, $6, $7, $8}'
 

@@ -9,15 +9,16 @@ Key guarantees:
   * Red: 时间/数值解析失败
 - Plain-language cleaning toggles (去除反引号 / 去除配对引号 / 去除首尾空格 / 跳过空行与备注行).
 - Time column + optional Date+Time dual-column merge + format preset + ambiguity warning banner.
-- C4 AI collaboration: "导出前 20 行样例给 AI" (strictly <= 20 raw rows) & "粘贴配方 JSON" + "保存为设备配方".
+- C4 AI collaboration: _text("导出前 20 行样例给 AI", "Export 20-row AI sample") (strictly <= 20 raw rows) & _text("粘贴配方 JSON", "Paste JSON recipe") + _text("保存为设备配方", "Save device recipe").
 """
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSignalBlocker, Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QApplication,
@@ -34,6 +35,7 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QSpinBox,
+    QSplitter,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -43,13 +45,18 @@ from PySide6.QtWidgets import (
 import fast_blf_core as core
 
 try:
+    import i18n
     import external_preview
     import external_recipes
     import theme_tokens
 except ImportError:
-    from gui import external_preview, external_recipes, theme_tokens
+    from gui import i18n, external_preview, external_recipes, theme_tokens
 
 MAX_PREVIEW_ROWS = 50
+
+
+def _text(zh: str, en: str) -> str:
+    return en if i18n.is_english() else zh
 
 
 class ExternalImportDialog(QDialog):
@@ -63,17 +70,13 @@ class ExternalImportDialog(QDialog):
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
-        self.setWindowTitle(f"导入外部台架数据 — {Path(file_path).name}")
+        self.setWindowTitle(_text("导入外部台架数据", "Import external data") + " — " + Path(file_path).name)
         self.setSizeGripEnabled(True)
-        self.resize(1080, 680)
+        self.resize(1160, 680)
         self.setMinimumSize(860, 560)
 
         self._file_path = str(Path(file_path).expanduser().resolve())
-        self._inspect = core.inspect_external_table(
-            self._file_path,
-            (initial_recipe or {}).get("sheet_name"),
-            MAX_PREVIEW_ROWS,
-        )
+        self._inspect = self._inspect_recipe(initial_recipe or {})
         if initial_recipe is not None:
             # Editing a saved recipe: keep the user's explicit choices.
             self._recipe = external_recipes.validate_recipe(initial_recipe)
@@ -82,10 +85,7 @@ class ExternalImportDialog(QDialog):
                 # 使预览与正式导入读取同一工作表。
                 self._recipe["sheet_name"] = self._inspect.get("selected_sheet")
         else:
-            self._recipe = external_recipes.make_default_recipe_from_inspect(self._inspect)
-            # New imports always open in "auto" mode; the 50-row probe/preview
-            # runs immediately at the end of __init__.
-            self._recipe["time_config"]["format"] = "auto"
+            self._recipe = self._default_recipe()
         self._header_row = int(self._recipe["header_row"])
         self._data_start_row = int(self._recipe.get("data_start_row", self._header_row + 1))
         self._selected_cols: dict[int, tuple[str, str]] = {
@@ -95,15 +95,28 @@ class ExternalImportDialog(QDialog):
         self._build_ui()
         self._refresh_preview_table()
 
+    def _inspect_recipe(self, recipe: dict) -> dict:
+        return core.inspect_external_table(
+            self._file_path, recipe.get("sheet_name"), MAX_PREVIEW_ROWS,
+            encoding=recipe.get("encoding", "auto"), delimiter=recipe.get("delimiter", "auto"),
+        )
+
+    def _default_recipe(self) -> dict:
+        recipe = external_recipes.make_default_recipe_from_inspect(self._inspect)
+        # Auto treats small numeric timestamps as seconds. Respect detected ms.
+        if recipe["time_config"]["format"] != "relative_ms":
+            recipe["time_config"]["format"] = "auto"
+        return recipe
+
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
         root.setContentsMargins(16, 14, 16, 14)
         root.setSpacing(10)
 
-        # ---- Top bar: Sheet selector (xlsx) + cleaning toggles + AI recipe buttons ----
+        # File and sheet stay visible while editing the mapping.
         top = QHBoxLayout()
         top.setSpacing(10)
-        self.lbl_sheet = QLabel("工作表：", self)
+        self.lbl_sheet = QLabel(_text("工作表：", "Sheet"), self)
         self.combo_sheet = QComboBox(self)
         sheets = list(self._inspect.get("sheets") or [])
         for sh in sheets:
@@ -120,80 +133,123 @@ class ExternalImportDialog(QDialog):
         has_sheets = bool(sheets)
         self.lbl_sheet.setVisible(has_sheets)
         self.combo_sheet.setVisible(has_sheets)
+        file_label = QLabel(Path(self._file_path).name, self)
+        file_label.setToolTip(self._file_path)
+        file_label.setMaximumWidth(265)
+        file_label.setObjectName("sectionTitle")
+        top.addWidget(file_label)
+        self.combo_sheet.setMaximumWidth(235)
         top.addWidget(self.lbl_sheet)
         top.addWidget(self.combo_sheet)
 
-        top.addWidget(QLabel("表头行：", self))
+        top.addWidget(QLabel(_text("表头行：", "Header"), self))
         self.spin_header = QSpinBox(self)
-        self.spin_header.setRange(0, MAX_PREVIEW_ROWS - 1)
+        self.spin_header.setRange(0, max(0, len(self._inspect.get("preview_rows", [])) - 1))
+        self.spin_header.setMaximumWidth(72)
         self.spin_header.setValue(self._header_row)
         self.spin_header.valueChanged.connect(self._on_header_row_changed)
         top.addWidget(self.spin_header)
 
+        self.spin_header.setToolTip(_text("第一行为 0。双击行可设置表头，右键可指定时间列和选择信号",
+                                          "Zero-based. Double-click a row to use as header."))
         top.addStretch(1)
-
-        self.btn_export_ai = QPushButton("导出前 20 行样例给 AI", self)
-        self.btn_export_ai.clicked.connect(self._on_export_ai_sample)
-        top.addWidget(self.btn_export_ai)
-
-        self.btn_paste_recipe = QPushButton("粘贴配方 JSON", self)
-        self.btn_paste_recipe.clicked.connect(self._on_paste_recipe)
-        top.addWidget(self.btn_paste_recipe)
-
-        self.btn_save_recipe = QPushButton("保存为设备配方", self)
-        self.btn_save_recipe.clicked.connect(self._on_save_recipe)
-        top.addWidget(self.btn_save_recipe)
+        self.details = QPushButton(_text("清洗与配方 ▾", "Cleaning & recipes ▾"), self)
+        self.details.setCheckable(True)
+        self.details.setAutoDefault(False)
+        top.addWidget(self.details)
         root.addLayout(top)
 
-        # ---- Cleaning & Time config strip ----
+        advanced = QWidget(self)
+        advanced.setVisible(False)
+        self.details.toggled.connect(advanced.setVisible)
+        extra = QVBoxLayout(advanced)
+        extra.setContentsMargins(0, 0, 0, 0)
+        recipes = QHBoxLayout()
+        self.csv_encoding = QComboBox(self)
+        self.csv_delimiter = QComboBox(self)
+        for label, value in ((_text("自动", "Auto"), "auto"), ("UTF-8", "utf-8"),
+                             ("UTF-8 BOM", "utf-8-sig"), ("GB18030", "gb18030")):
+            self.csv_encoding.addItem(label, value)
+        for label, value in ((_text("自动", "Auto"), "auto"), (_text("逗号", "Comma"), ","),
+                             ("Tab", "\t"), (_text("分号", "Semicolon"), ";")):
+            self.csv_delimiter.addItem(label, value)
+        if self._inspect.get("file_kind") == "csv":
+            recipes.addWidget(QLabel(_text("编码", "Encoding"), self))
+            recipes.addWidget(self.csv_encoding)
+            recipes.addWidget(QLabel(_text("分隔符", "Delimiter"), self))
+            recipes.addWidget(self.csv_delimiter)
+        else:
+            self.csv_encoding.hide()
+            self.csv_delimiter.hide()
+        self._set_csv_controls()
+        self.csv_encoding.currentIndexChanged.connect(self._on_csv_options_changed)
+        self.csv_delimiter.currentIndexChanged.connect(self._on_csv_options_changed)
+        recipes.addStretch()
+
+        self.btn_export_ai = QPushButton(_text("导出前 20 行样例给 AI", "Export 20-row AI sample"), self)
+        self.btn_export_ai.clicked.connect(self._on_export_ai_sample)
+        recipes.addWidget(self.btn_export_ai)
+
+        self.btn_paste_recipe = QPushButton(_text("粘贴配方 JSON", "Paste JSON recipe"), self)
+        self.btn_paste_recipe.clicked.connect(self._on_paste_recipe)
+        recipes.addWidget(self.btn_paste_recipe)
+
+        self.btn_save_recipe = QPushButton(_text("保存为设备配方", "Save device recipe"), self)
+        self.btn_save_recipe.clicked.connect(self._on_save_recipe)
+        recipes.addWidget(self.btn_save_recipe)
+        extra.addLayout(recipes)
+
+        # Existing cleaning rules are shared with the preview and saved recipe.
         opt_row = QHBoxLayout()
         opt_row.setSpacing(12)
         cleaning = self._recipe.get("cleaning") or {}
         self.chk_backticks = QCheckBox("去除包裹反引号 (`)", self)
+        if i18n.is_english():
+            self.chk_backticks.setText("Strip backticks")
         self.chk_backticks.setChecked(bool(cleaning.get("strip_backticks", True)))
-        self.chk_quotes = QCheckBox("去除配对引号", self)
+        self.chk_quotes = QCheckBox(_text("去除配对引号", "Strip quotes"), self)
         self.chk_quotes.setChecked(bool(cleaning.get("strip_quotes", True)))
-        self.chk_ws = QCheckBox("去除首尾空格", self)
+        self.chk_ws = QCheckBox(_text("去除首尾空格", "Trim whitespace"), self)
         self.chk_ws.setChecked(bool(cleaning.get("strip_whitespace", True)))
-        self.chk_skip_empty = QCheckBox("跳过空行/备注行", self)
+        self.chk_skip_empty = QCheckBox(_text("跳过空行/备注行", "Skip empty/comment rows"), self)
         self.chk_skip_empty.setChecked(bool(cleaning.get("skip_empty_rows", True)))
-        self.chk_time_suffix = QCheckBox("剥离时间末尾单位 (s / sec)", self)
+        self.chk_time_suffix = QCheckBox(_text("剥离时间末尾单位 (s / sec)", "Strip s / sec suffix"), self)
         self.chk_time_suffix.setChecked(bool(cleaning.get("strip_time_suffix", True)))
         self.chk_time_suffix.setToolTip("如 2026/11/24 18:52:33.0s → 2026/11/24 18:52:33.0（仅当前一字符为数字时剥离）")
         for cb in (self.chk_backticks, self.chk_quotes, self.chk_ws, self.chk_skip_empty, self.chk_time_suffix):
             cb.toggled.connect(self._refresh_preview_table)
             opt_row.addWidget(cb)
         opt_row.addStretch(1)
-        root.addLayout(opt_row)
+        extra.addLayout(opt_row)
 
         time_row = QHBoxLayout()
         time_row.setSpacing(8)
-        time_row.addWidget(QLabel("时间列：", self))
+        time_row.addWidget(QLabel(_text("时间列：", "Time"), self))
         self.combo_time_col = QComboBox(self)
         time_row.addWidget(self.combo_time_col, 1)
 
-        time_row.addWidget(QLabel("日期列（可选拼合）：", self))
+        time_row.addWidget(QLabel(_text("日期列（可选拼合）：", "Date (optional)"), self))
         self.combo_date_col = QComboBox(self)
         time_row.addWidget(self.combo_date_col, 1)
 
-        time_row.addWidget(QLabel("时间格式：", self))
+        time_row.addWidget(QLabel(_text("时间格式：", "Time format"), self))
         self.combo_time_fmt = QComboBox(self)
         for fmt_id, fmt_lbl in (
-            ("auto", "自动识别"),
+            ("auto", _text("自动识别", "Auto")),
             ("iso", "ISO (YYYY-MM-DD HH:MM:SS)"),
-            ("slash_ymd", "斜杠日期 (YYYY/MM/DD HH:MM:SS)"),
-            ("compact_ymd", "紧凑日期 (YYYYMMDDHHMMSS)"),
-            ("excel_serial_1900", "Excel 1900 序列"),
-            ("excel_serial_1904", "Excel 1904 序列"),
-            ("unix_s", "Unix 秒"),
-            ("unix_ms", "Unix 毫秒"),
-            ("unix_us", "Unix 微秒"),
-            ("relative_s", "相对秒 (s)"),
-            ("relative_ms", "相对毫秒 (ms)"),
+            ("slash_ymd", _text("斜杠日期 (YYYY/MM/DD HH:MM:SS)", "YYYY/MM/DD HH:MM:SS")),
+            ("compact_ymd", _text("紧凑日期 (YYYYMMDDHHMMSS)", "YYYYMMDDHHMMSS")),
+            ("excel_serial_1900", _text("Excel 1900 序列", "Excel 1900")),
+            ("excel_serial_1904", _text("Excel 1904 序列", "Excel 1904")),
+            ("unix_s", _text("Unix 秒", "Unix seconds")),
+            ("unix_ms", _text("Unix 毫秒", "Unix ms")),
+            ("unix_us", _text("Unix 微秒", "Unix μs")),
+            ("relative_s", _text("相对秒 (s)", "Relative seconds")),
+            ("relative_ms", _text("相对毫秒 (ms)", "Relative ms")),
         ):
             self.combo_time_fmt.addItem(fmt_lbl, fmt_id)
         self.combo_time_fmt.addItem(
-            "自定义 (Excel 样式)", external_preview.CUSTOM_FORMAT_OPTION
+            _text("自定义 (Excel 样式)", "Custom (Excel)"), external_preview.CUSTOM_FORMAT_OPTION
         )
         combo_id, custom_text = external_preview.split_time_format(
             str(self._recipe["time_config"]["format"])
@@ -203,12 +259,15 @@ class ExternalImportDialog(QDialog):
             self.combo_time_fmt.setCurrentIndex(fidx)
         self.combo_time_fmt.currentIndexChanged.connect(self._on_time_format_changed)
         time_row.addWidget(self.combo_time_fmt, 1)
+        for combo in (self.combo_time_col, self.combo_date_col, self.combo_time_fmt):
+            combo.setMinimumContentsLength(8)
+            combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         root.addLayout(time_row)
 
         # ---- Excel-like custom time format + presets ----
         custom_row = QHBoxLayout()
         custom_row.setSpacing(8)
-        self.lbl_custom_fmt = QLabel("自定义时间格式：", self)
+        self.lbl_custom_fmt = QLabel(_text("自定义时间格式：", "Custom pattern"), self)
         self.edit_custom_fmt = QLineEdit(self)
         self.edit_custom_fmt.setObjectName("externalCustomTimeFormatEdit")
         self.edit_custom_fmt.setPlaceholderText('例如 yyyy/MM/dd HH:mm:ss.f"s"  （Excel 风格）')
@@ -217,11 +276,13 @@ class ExternalImportDialog(QDialog):
         self.edit_custom_fmt.textChanged.connect(self._refresh_preview_table)
         custom_row.addWidget(self.lbl_custom_fmt)
         custom_row.addWidget(self.edit_custom_fmt, 1)
-        root.addLayout(custom_row)
+        self.custom_box = QWidget(self)
+        self.custom_box.setLayout(custom_row)
+        root.addWidget(self.custom_box)
 
         preset_row = QHBoxLayout()
         preset_row.setSpacing(6)
-        preset_row.addWidget(QLabel("常用预设：", self))
+        preset_row.addWidget(QLabel(_text("常用预设：", "Presets"), self))
         for preset in external_preview.PREVIEW_TIME_FORMAT_PRESETS:
             btn_preset = QPushButton(preset, self)
             btn_preset.setObjectName("externalTimeFormatPresetBtn")
@@ -232,33 +293,19 @@ class ExternalImportDialog(QDialog):
             )
             preset_row.addWidget(btn_preset)
         preset_row.addStretch(1)
-        root.addLayout(preset_row)
+        extra.addLayout(preset_row)
+        root.addWidget(advanced)
         self._sync_time_format_enabled()
 
-        # ---- Color Legend + Ambiguity/Status Banner ----
-
-        # ---- Color Legend + Ambiguity/Status Banner ----
-        leg_row = QHBoxLayout()
-        leg_row.setSpacing(12)
-        for bg_hex, label in (
-            ("#ECEAE4", "灰：备注 / 跳过行"),
-            ("#DFECF7", "蓝：表头行（右键任意行可设为表头）"),
-            ("#E4F3EA", "绿：有效时间戳"),
-            ("#FBE6E5", "红：解析失败值"),
-        ):
-            chip = QLabel(f"  {label}  ", self)
-            chip.setStyleSheet(
-                f"background: {bg_hex}; color: #1C1B19; border-radius: 4px; font-size: 11px; padding: 2px 4px;"
-            )
-            leg_row.addWidget(chip)
-        leg_row.addStretch(1)
+        # Only report issues in the sampled rows and current mapping.
         self.lbl_stats = QLabel("", self)
-        leg_row.addWidget(self.lbl_stats)
-        root.addLayout(leg_row)
+        self.lbl_stats.setWordWrap(True)
+        root.addWidget(self.lbl_stats)
 
         self.lbl_warning = QLabel("", self)
         self.lbl_warning.setWordWrap(True)
         self.lbl_warning.setVisible(False)
+        self.lbl_warning.setTextFormat(Qt.TextFormat.PlainText)
         root.addWidget(self.lbl_warning)
 
         # ---- Preview Table (strictly <= 50 raw rows) ----
@@ -267,23 +314,54 @@ class ExternalImportDialog(QDialog):
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._on_table_context_menu)
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
-        root.addWidget(self.table, 3)
+        splitter = QSplitter(Qt.Orientation.Horizontal, self)
+        splitter.setChildrenCollapsible(False)
+        splitter.addWidget(self.table)
+        self.table.horizontalHeader().setDefaultSectionSize(112)
+        self.table.horizontalHeader().sectionClicked.connect(self._focus_column)
+        self.table.setMinimumWidth(320)
+        root.addWidget(splitter, 1)
 
         # ---- Selected columns & units table ----
-        root.addWidget(QLabel("选择待导入数值列及单位：", self))
+        mapping = QWidget(splitter)
+        box = QVBoxLayout(mapping)
+        box.setContentsMargins(10, 0, 0, 0)
+        self.search_columns = QLineEdit(mapping)
+        self.search_columns.setPlaceholderText(_text("搜索原列名、信号名或单位", "Search column, signal or unit"))
+        self.search_columns.setClearButtonEnabled(True)
+        self.search_columns.textChanged.connect(self._filter_columns)
+        box.addWidget(self.search_columns)
         self.col_table = QTableWidget(self)
         self.col_table.setColumnCount(4)
-        self.col_table.setHorizontalHeaderLabels(["导入", "列索引", "信号名", "单位"])
+        self.col_table.setMinimumWidth(344)
+        self.col_table.setHorizontalHeaderLabels([
+            _text("导入", "Import"), _text("列索引", "Index"), _text("信号名", "Name"), _text("单位", "Unit"),
+        ])
         self.col_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
-        self.col_table.setMaximumHeight(150)
-        root.addWidget(self.col_table, 1)
+        for col, width in ((0, 72), (1, 62), (3, 76)):
+            self.col_table.setColumnWidth(col, width)
+        self.col_table.verticalHeader().hide()
+        self.col_table.setAlternatingRowColors(True)
+        self.table.horizontalHeader().setStretchLastSection(False)
+        self.col_table.setShowGrid(False)
+        self.table.setShowGrid(False)
+        self.table.setAlternatingRowColors(True)
+        box.addWidget(self.col_table)
+        splitter.addWidget(mapping)
+        splitter.setSizes([735, 385])
 
         # ---- Footer ----
         foot = QHBoxLayout()
+        self.lbl_mapping = QLabel(self)
+        foot.addWidget(self.lbl_mapping)
+        self.btn_numeric = QPushButton(_text("取消勾选样本纯文本列", "Uncheck text-only columns"), self)
+        self.btn_numeric.setToolTip("仅处理当前预览中有文本且没有有效数值的已选列，可在右侧重新勾选")
+        self.btn_numeric.clicked.connect(self._select_numeric_candidates)
+        foot.addWidget(self.btn_numeric)
         foot.addStretch(1)
-        btn_cancel = QPushButton("取消", self)
+        btn_cancel = QPushButton(_text("取消", "Cancel"), self)
         btn_cancel.clicked.connect(self.reject)
-        self.btn_ok = QPushButton("确认导入", self)
+        self.btn_ok = QPushButton(_text("确认导入", "Import"), self)
         self.btn_ok.setObjectName("primaryButton")
         self.btn_ok.setDefault(True)
         self.btn_ok.clicked.connect(self.accept)
@@ -292,34 +370,113 @@ class ExternalImportDialog(QDialog):
         root.addLayout(foot)
 
         self._rebuild_column_controls()
+        self.table.cellDoubleClicked.connect(lambda row, _col: self.spin_header.setValue(row))
         self.col_table.itemChanged.connect(self._on_column_selection_changed)
-        self.combo_time_col.currentIndexChanged.connect(self._refresh_preview_table)
-        self.combo_date_col.currentIndexChanged.connect(self._refresh_preview_table)
+        self.combo_time_col.currentIndexChanged.connect(self._time_columns_changed)
+        self.combo_date_col.currentIndexChanged.connect(self._time_columns_changed)
+
+    def _set_csv_controls(self) -> None:
+        for field, combo in (("encoding", self.csv_encoding), ("delimiter", self.csv_delimiter)):
+            value = self._recipe.get(field) or "auto"
+            with QSignalBlocker(combo):
+                combo.setCurrentIndex(max(0, combo.findData(value)))
+            combo.setToolTip(repr(self._inspect.get(field, "")))
+
+    def _on_csv_options_changed(self) -> None:
+        opts = {"encoding": self.csv_encoding.currentData(), "delimiter": self.csv_delimiter.currentData()}
+        try:
+            inspected = self._inspect_recipe(opts)
+        except Exception as exc:  # noqa: BLE001
+            self._set_csv_controls()
+            QMessageBox.warning(self, _text("无法预览", "Preview unavailable"), str(exc))
+            return
+        self._inspect = inspected
+        previous = self._recipe
+        self._recipe = self._default_recipe()
+        self._recipe.update(opts)
+        self._recipe["cleaning"] = self._cleaning_config()
+        self._recipe["id"] = previous["id"]
+        self._recipe["name"] = previous["name"]
+        self._reset_sheet_mapping()
 
     def _on_sheet_changed(self) -> None:
         sheet = str(self.combo_sheet.currentData() or "")
         if not sheet:
             return
         self._inspect = core.inspect_external_table(self._file_path, sheet, MAX_PREVIEW_ROWS)
-        self._recipe = external_recipes.make_default_recipe_from_inspect(self._inspect)
-        self._recipe["time_config"]["format"] = "auto"
+        self._recipe = self._default_recipe()
+        self._reset_sheet_mapping()
+
+    def _reset_sheet_mapping(self) -> None:
         self._header_row = int(self._recipe["header_row"])
         self._data_start_row = int(self._recipe.get("data_start_row", self._header_row + 1))
         self.spin_header.blockSignals(True)
+        self.spin_header.setMaximum(max(0, len(self._inspect.get("preview_rows", [])) - 1))
         self.spin_header.setValue(self._header_row)
         self.spin_header.blockSignals(False)
         self._selected_cols = {
             int(c["index"]): (str(c["name"]), str(c.get("unit") or ""))
             for c in self._recipe["columns"]
         }
+        self._set_csv_controls()
+        self._apply_recipe_to_controls()
+        self.search_columns.clear()
         self._rebuild_column_controls()
         self._refresh_preview_table()
 
     def _on_header_row_changed(self, row: int) -> None:
         self._header_row = int(row)
         self._data_start_row = self._header_row + 1
+        self._selected_cols.clear()
+        self.search_columns.clear()
         self._rebuild_column_controls()
         self._refresh_preview_table()
+
+    @staticmethod
+    def _text_columns(rows: list[dict]) -> set[int]:
+        numeric = {i for row in rows for i, cell in enumerate(row["cells"])
+                   if cell.get("value_ok") is True}
+        text = {i for row in rows for i, cell in enumerate(row["cells"])
+                if cell.get("value_ok") is False}
+        return text - numeric
+
+    def _select_numeric_candidates(self) -> None:
+        with QSignalBlocker(self.col_table):
+            for i in self._text_columns(self._evaluate_preview()["rows"]):
+                self.col_table.item(i, 0).setCheckState(Qt.CheckState.Unchecked)
+        self._refresh_preview_table()
+
+    def _filter_columns(self) -> None:
+        query = self.search_columns.text().strip().casefold()
+        for i in range(self.col_table.rowCount()):
+            names = [self.combo_time_col.itemText(i), self.col_table.item(i, 2).text(),
+                     self.col_table.item(i, 3).text()]
+            self.col_table.setRowHidden(i, query not in " ".join(names).casefold())
+
+    def _focus_column(self, index: int) -> None:
+        if 0 <= index < self.col_table.rowCount():
+            self.search_columns.clear()
+            self.col_table.setCurrentCell(index, 2)
+            self.col_table.scrollToItem(self.col_table.item(index, 2))
+
+    def _time_columns_changed(self) -> None:
+        self._sync_time_roles()
+        self._refresh_preview_table()
+
+    def _sync_time_roles(self) -> None:
+        roles = {self.combo_time_col.currentData(), self.combo_date_col.currentData()}
+        with QSignalBlocker(self.col_table):
+            for row in range(self.col_table.rowCount()):
+                item = self.col_table.item(row, 0)
+                flags = Qt.ItemFlag.ItemIsEnabled
+                if row in roles:
+                    item.setCheckState(Qt.CheckState.Unchecked)
+                    item.setText(_text("时间", "Time") if row == self.combo_time_col.currentData()
+                                 else _text("日期", "Date"))
+                else:
+                    item.setText("")
+                    flags |= Qt.ItemFlag.ItemIsUserCheckable
+                item.setFlags(flags)
 
     def _on_column_selection_changed(self, _item) -> None:  # noqa: ANN001
         # 勾选/取消数值列后，预览只对这些列做数值校验。
@@ -332,7 +489,26 @@ class ExternalImportDialog(QDialog):
         r = item.row()
         menu = QMenu(self)
         act_hdr = menu.addAction(f"将第 {r + 1} 行设为表头行")
-        if menu.exec(self.table.viewport().mapToGlobal(pos)) is act_hdr:
+        col = item.column()
+        act_time = act_map = act_data = None
+        if col < self.col_table.rowCount():
+            act_time = menu.addAction(_text("设为时间列", "Use as time"))
+            act_map = menu.addAction(_text("编辑信号名与单位", "Edit signal and unit"))
+            if col not in (self.combo_time_col.currentData(), self.combo_date_col.currentData()):
+                act_data = menu.addAction(_text("切换导入此列", "Toggle import"))
+        action = menu.exec(self.table.viewport().mapToGlobal(pos))
+        if action is None:
+            return
+        if action is act_time:
+            self.combo_time_col.setCurrentIndex(self.combo_time_col.findData(col))
+        elif action is act_map:
+            self._focus_column(col)
+            self.col_table.editItem(self.col_table.item(col, 2))
+        elif action is act_data:
+            check = self.col_table.item(col, 0)
+            state = Qt.CheckState
+            check.setCheckState(state.Unchecked if check.checkState() == state.Checked else state.Checked)
+        elif action is act_hdr:
             self.spin_header.setValue(r)
 
     def _sync_time_format_enabled(self) -> None:
@@ -340,6 +516,7 @@ class ExternalImportDialog(QDialog):
             self.combo_time_fmt.currentData()
             == external_preview.CUSTOM_FORMAT_OPTION
         )
+        self.custom_box.setVisible(is_custom)
         self.edit_custom_fmt.setEnabled(is_custom)
         self.lbl_custom_fmt.setEnabled(is_custom)
 
@@ -434,7 +611,7 @@ class ExternalImportDialog(QDialog):
         self.combo_date_col.blockSignals(True)
         self.combo_time_col.clear()
         self.combo_date_col.clear()
-        self.combo_date_col.addItem("（无 — 单列时间）", None)
+        self.combo_date_col.addItem(_text("（无 — 单列时间）", "None"), None)
         for i, h in enumerate(headers):
             lbl = f"[{i}] {h or f'Col{i+1}'}"
             self.combo_time_col.addItem(lbl, i)
@@ -468,26 +645,70 @@ class ExternalImportDialog(QDialog):
             self.col_table.setItem(i, 2, QTableWidgetItem(def_name))
             self.col_table.setItem(i, 3, QTableWidgetItem(def_unit))
         self.col_table.blockSignals(False)
+        self._sync_time_roles()
+        self._filter_columns()
 
     def _refresh_preview_table(self) -> None:
         rows = list(self._inspect.get("preview_rows") or [])[:MAX_PREVIEW_ROWS]
         ncols = max((len(r) for r in rows), default=0)
         self.table.setRowCount(len(rows))
-        self.table.setColumnCount(ncols)
-        self.table.setHorizontalHeaderLabels([f"列 {i}" for i in range(ncols)])
-
+        self.table.clearContents()
+        self.table.setColumnCount(ncols + 1)
+        mapped = set(self._selected_column_indices())
+        labels = [self.col_table.item(i, 2).text() if i in mapped else self.combo_time_col.itemText(i)
+                  for i in range(ncols)]
+        for i in mapped:
+            unit = self.col_table.item(i, 3).text().strip()
+            labels[i] = "✓ " + labels[i] + (f" [{unit}]" if unit else "")
+        axis_title = _text("解析时间", "Parsed time")
+        self.table.setHorizontalHeaderLabels(labels + [axis_title])
+        self.table.horizontalHeaderItem(ncols).setToolTip(
+            _text("导入前的原始时间；相对值换算成秒，绝对值显示 UTC。悬停单元格可查秒值。",
+                  "Parsed source time before alignment: relative seconds or UTC. Hover for exact seconds.")
+        )
+        header = self.table.horizontalHeader()
+        if header.visualIndex(ncols) != 0:
+            header.moveSection(header.visualIndex(ncols), 0)
         ev = self._evaluate_preview()
         ev_rows = ev.get("rows") or []
+        width = 230 if any(row.get("absolute") for row in ev_rows) else 167
+        self.table.setColumnWidth(ncols, width)
+        for idx, unit_label in enumerate(labels):
+            self.table.horizontalHeaderItem(idx).setToolTip(unit_label)
+            if idx in mapped and len(mapped) <= 60:
+                self.table.setColumnWidth(idx, max(120, min(240, 24 + self.fontMetrics().horizontalAdvance(unit_label))))
+        self.lbl_mapping.setText(_text(f"已选 {len(mapped)} 个数值信号", f"{len(mapped)} numeric signals"))
 
+        dark = self.palette().base().color().lightness() < 128
+        self.btn_numeric.setEnabled(bool(self._text_columns(ev_rows)))
         c_gray = QColor("#ECEAE4")
         c_blue = QColor("#DFECF7")
         c_green = QColor("#E4F3EA")
         c_red = QColor("#FBE6E5")
 
+        if dark:
+            c_gray, c_blue, c_green, c_red = map(QColor, ("#34363B", "#244466", "#214B39", "#662D35"))
         for r_idx, raw_row in enumerate(rows):
             row_ev = ev_rows[r_idx] if r_idx < len(ev_rows) else {}
             kind = str(row_ev.get("kind") or "before")
             cells = row_ev.get("cells") or []
+            parsed = row_ev.get("parsed_seconds")
+            if parsed is not None:
+                if row_ev.get("absolute"):
+                    try:
+                        stamp = datetime.fromtimestamp(parsed, timezone.utc)
+                        caption = stamp.isoformat(sep=" ", timespec="milliseconds")[:-6] + " UTC"
+                    except (ValueError, OverflowError, OSError):
+                        caption = f"Unix {parsed} s"
+                else:
+                    caption = _text(f"相对 {parsed:.12g} s", f"Relative {parsed:.12g} s")
+                axis = QTableWidgetItem(caption)
+                axis.setToolTip(f"{parsed} s")
+                axis.setForeground(QColor("#F4F4F4" if dark else "#183325"))
+                axis.setBackground(c_green)
+                self.table.setItem(r_idx, ncols, axis)
+            elif kind == "data":
+                self.table.setItem(r_idx, ncols, QTableWidgetItem(_text("时间解析失败", "Invalid time")))
             for c_idx in range(ncols):
                 raw_val = raw_row[c_idx] if c_idx < len(raw_row) else ""
                 cell_ev = cells[c_idx] if c_idx < len(cells) else {}
@@ -506,6 +727,8 @@ class ExternalImportDialog(QDialog):
                         it.setBackground(c_red)
                     elif cell_ev.get("value_ok") is False:
                         it.setBackground(c_red)
+                if it.background().style() != Qt.BrushStyle.NoBrush:
+                    it.setForeground(QColor("#F4F4F4" if dark else "#242524"))
                 self.table.setItem(r_idx, c_idx, it)
 
         ok_time = int(ev.get("ok_time") or 0)
@@ -513,23 +736,38 @@ class ExternalImportDialog(QDialog):
         fail_vals = int(ev.get("fail_values") or 0)
         data_rows = int(ev.get("data_rows") or 0)
         self.lbl_stats.setText(
-            f"预览 {len(rows)} 行（封顶 50）· 有效时间 {ok_time} 行"
+            f"仅校验预览 {len(rows)} 行（上限 50）· 有效时间 {ok_time} 行"
             f" · 时间失败 {fail_time} 行 · 异常数值 {fail_vals} 格"
         )
+
+        if i18n.is_english():
+            self.lbl_stats.setText(f"Preview only (first {len(rows)} rows, max. 50) · {ok_time} valid times"
+                                   f" · {fail_time} invalid times · {fail_vals} invalid values")
 
         warn_msgs: list[str] = []
         fmt_err = ev.get("format_error")
         if fmt_err:
-            warn_msgs.append(f"自定义时间格式无效：{fmt_err}")
+            warn_msgs.append(_text(f"自定义时间格式无效：{fmt_err}", f"Invalid custom time format: {fmt_err}"))
         tcands = list(self._inspect.get("time_candidates") or [])
         for cand in tcands[:2]:
+            if cand.get("col_index") != self.combo_time_col.currentData() or self._current_time_format() != "auto":
+                continue
             if cand.get("warning"):
                 warn_msgs.append(str(cand["warning"]))
+        if not mapped:
+            warn_msgs.append(_text("请选择数值列", "Select a numeric column"))
         if data_rows > 0 and ok_time == 0 and not fmt_err:
             warn_msgs.append(
                 "当前设置下没有任何一行能解析出有效时间，直接确认导入会失败；"
                 "请调整时间列 / 时间格式（可试自定义格式）或清洗选项。"
             )
+        conflict = self.combo_date_col.currentData() == self.combo_time_col.currentData()
+        if conflict:
+            warn_msgs.append(_text("日期和时间请使用不同的列", "Select different columns for date and time"))
+        self.btn_ok.setEnabled(bool(mapped and not fmt_err and not conflict and (ok_time or not data_rows)))
+        if (self._current_time_format() == "auto" and
+                self.combo_time_col.currentText().lower().endswith(("_ms", "[ms]", "(ms)"))):
+            warn_msgs.append(_text("相对毫秒请明确选择 ms", "Select relative ms for millisecond offsets"))
         if warn_msgs:
             pal = theme_tokens.current()
             self.lbl_warning.setStyleSheet(f"color: {pal.warning}; font-size: 12px;")
@@ -543,6 +781,8 @@ class ExternalImportDialog(QDialog):
         fmt_err = ev.get("format_error")
         if fmt_err:
             raise ValueError(f"自定义时间格式无效：{fmt_err}")
+        if self.combo_date_col.currentData() == self.combo_time_col.currentData():
+            raise ValueError("日期和时间请使用不同的列")
         headers = self._current_headers()
         cols: list[dict[str, Any]] = []
         for r in range(self.col_table.rowCount()):
@@ -602,7 +842,7 @@ class ExternalImportDialog(QDialog):
         lay.addWidget(ed, 1)
         btns = QHBoxLayout()
         btns.addStretch(1)
-        b_c = QPushButton("取消", dlg)
+        b_c = QPushButton(_text("取消", "Cancel"), dlg)
         b_c.clicked.connect(dlg.reject)
         b_o = QPushButton("校验并应用到预览", dlg)
         b_o.clicked.connect(dlg.accept)
@@ -671,6 +911,8 @@ class ExternalImportDialog(QDialog):
             if str(insp.get("selected_sheet") or "") != sheet_name:
                 raise ValueError(f"无法读取配方指定的工作表：{sheet_name!r}")
             target["sheet_name"] = sheet_name
+        elif file_kind == "csv":
+            insp = self._inspect_recipe(target)
         label = str(target.get("sheet_name") or Path(self._file_path).name)
         rows = list(insp.get("preview_rows") or [])[:MAX_PREVIEW_ROWS]
         hrow = int(parsed["header_row"])
@@ -733,7 +975,9 @@ class ExternalImportDialog(QDialog):
                 self.combo_sheet.blockSignals(True)
                 self.combo_sheet.setCurrentIndex(idx)
                 self.combo_sheet.blockSignals(False)
+        self._set_csv_controls()
         self._apply_recipe_to_controls()
+        self.search_columns.clear()
         self._rebuild_column_controls()
         self._refresh_preview_table()
 

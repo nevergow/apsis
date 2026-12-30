@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fast BLF Converter 全局 UI/UX 重构 5 阶段模型选型对比表</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght,ROND,wdth@1..1000,0..100,25..151&family=Google+Sans+Code:ital,wght@0,300..700;1,300..700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --ff-sans: "Google Sans Flex", "Google Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      --ff-mono: "Google Sans Code", "Google Sans Mono", ui-monospace, SFMono-Regular, monospace;
+      /* 4px spacing scale & nested radius cascade */
+      --sp-xs: 4px; --sp-s: 8px; --sp-m: 12px; --sp-l: 16px; --sp-xl: 20px; --sp-2xl: 24px;
+      --r-sm: 12px; --r-sub: 16px; --r-well: 20px; --r-l: 24px; --r-card: 40px; --r-pill: 9999px;
+      --ease: cubic-bezier(0.2, 0, 0, 1);
+      /* Carbon Luminous surfaces & ink (Light) */
+      --surface: #faf9f9;
+      --surface-bright: #ffffff;
+      --surface-dim: #f2f0f0;
+      --surface-high: #e6e6e6;
+      --on-surface: #000000;
+      --on-surface-variant: rgba(0, 0, 0, 0.55);
+      --on-surface-low: rgba(0, 0, 0, 0.08);
+      --stroke: rgba(0, 0, 0, 0.12);
+      /* Whisper-muted semantic container tints */
+      --accent: #3186ff;     --accent-bg: #f0f5fa;
+      --positive: #008052;   --positive-bg: #eef6f0;
+      --warning: #7a5200;    --warning-bg: #f8f5ec;
+      --error: #c52824;      --error-bg: #faf1f1;
+      /* 5-color Carbon dataviz sequence (Light) */
+      --data-1: #000000; --data-2: #6a64fd; --data-3: #3186ff; --data-4: #00bba4; --data-5: #9ce337;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        color-scheme: dark;
+        --surface: #0f0f0f; --surface-bright: #1f1f1f; --surface-dim: #171717; --surface-high: #2a2a2a;
+        --on-surface: #e6e6e6; --on-surface-variant: rgba(255,255,255,0.58); --on-surface-low: rgba(255,255,255,0.12); --stroke: rgba(255,255,255,0.14);
+        --accent: #9dd2ff; --accent-bg: #18202c; --positive: #0ebc5f; --positive-bg: #15241c; --warning: #d9b566; --warning-bg: #221f18; --error: #ff6b66; --error-bg: #29191a;
+        --data-1: #e0e0e0; --data-2: #8b87ff; --data-3: #5ea1ff; --data-4: #2dd4bf; --data-5: #b2f058;
+      }
+    }
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --surface: #0f0f0f; --surface-bright: #1f1f1f; --surface-dim: #171717; --surface-high: #2a2a2a;
+      --on-surface: #e6e6e6; --on-surface-variant: rgba(255,255,255,0.58); --on-surface-low: rgba(255,255,255,0.12); --stroke: rgba(255,255,255,0.14);
+      --accent: #9dd2ff; --accent-bg: #18202c; --positive: #0ebc5f; --positive-bg: #15241c; --warning: #d9b566; --warning-bg: #221f18; --error: #ff6b66; --error-bg: #29191a;
+      --data-1: #e0e0e0; --data-2: #8b87ff; --data-3: #5ea1ff; --data-4: #2dd4bf; --data-5: #b2f058;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { max-width: 100%; overflow-x: clip; }
+    figure { margin: 0; }
+    body {
+      margin: 0;
+      background: var(--surface);
+      color: var(--on-surface);
+      font: 400 17px/24px var(--ff-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+    main.lumi-root {
+      --page-px: 16px;
+      width: 100%;
+      max-width: 680px;
+      margin-inline: auto;
+      padding: 64px var(--page-px) 48px;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: var(--sp-2xl);
+      container-type: inline-size;
+      container-name: lumi;
+    }
+    @media (min-width: 560px) {
+      main.lumi-root { --page-px: 24px; padding: 72px var(--page-px) 56px; }
+    }
+    main.lumi-root > section { width: 100%; }
+    main.lumi-root > :not(.pan-container), .lumi-card > * { min-width: 0; max-width: 100%; }
+
+    /* Typography */
+    h1 {
+      font-size: 28px; line-height: 36px; font-weight: 350;
+      font-variation-settings: "wght" 350, "ROND" 20;
+      margin: 0 0 8px; text-wrap: balance;
+    }
+    .intro { font-size: 16px; line-height: 23px; color: var(--on-surface-variant); margin: 0; }
+    h2 {
+      font-size: 22px; line-height: 28px; font-weight: 380;
+      font-variation-settings: "wght" 380, "ROND" 20;
+      margin: 0 0 12px; text-wrap: balance;
+    }
+    p, ul, ol { margin: 0 0 12px; }
+    p:last-child, ul:last-child, ol:last-child { margin-bottom: 0; }
+    strong, b { font-weight: 540; font-variation-settings: "wght" 540; }
+    .tnum { font-variant-numeric: tabular-nums; }
+    code {
+      font-family: var(--ff-mono);
+      font-size: 13px;
+      padding: 1px 5px;
+      border-radius: 6px;
+      background: var(--surface-dim);
+    }
+    a {
+      color: inherit;
+      text-decoration-line: underline;
+      text-decoration-style: dotted;
+      text-decoration-color: currentColor;
+      text-decoration-thickness: 0.08em;
+      text-decoration-skip-ink: none;
+      text-underline-offset: 0.23em;
+    }
+    a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    /* Count-Balanced Key Facts Strip */
+    .facts {
+      width: 100%; margin: 0;
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;
+    }
+    @container lumi (max-width: 520px) {
+      .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .fact {
+      background: var(--surface-bright); border-radius: var(--r-l);
+      padding: 14px 16px; min-width: 0; overflow-wrap: anywhere;
+    }
+    .fact b {
+      display: block; font-size: 22px; line-height: 28px; font-weight: 340;
+      font-variation-settings: "wght" 340, "ROND" 100;
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 2px;
+    }
+    .fact span { font-size: 13px; line-height: 18px; color: var(--on-surface-variant); }
+    @container lumi (max-width: 420px) {
+      .fact { border-radius: 18px; padding: 12px 14px; }
+      .fact b { font-size: 20px; line-height: 26px; }
+    }
+
+    /* Open Uncontained Tables (ONLY tables bleed off the right margin) */
+    .pan-container {
+      overflow-x: auto; -webkit-overflow-scrolling: touch;
+      margin-inline-start: 0; margin-inline-end: calc(-1 * var(--page-px));
+      width: calc(100% + var(--page-px)); max-width: calc(100% + var(--page-px));
+    }
+    table {
+      border-collapse: collapse; width: 100%;
+      font-size: 14px; line-height: 20px;
+    }
+    table.stage-table { min-width: 610px; }
+    table.model-table { min-width: 520px; }
+    th, td { text-align: left; padding: 12px 12px; vertical-align: top; }
+    th:first-child, td:first-child { padding-inline-start: 0; }
+    th:last-child, td:last-child { padding-inline-end: var(--page-px); }
+    th {
+      font-size: 13px; font-weight: 540;
+      color: var(--on-surface-variant);
+      border-bottom: 1px solid var(--stroke);
+      white-space: nowrap;
+    }
+    td { border-top: 1px solid var(--on-surface-low); }
+    tbody tr:first-child td { border-top: 0; }
+    td:first-child { font-weight: 540; }
+    td.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    @container lumi (max-width: 460px) {
+      th:first-child, td:first-child {
+        position: sticky; inset-inline-start: 0; background: var(--surface);
+      }
+    }
+
+    .stage-title {
+      display: block; font-size: 14px; line-height: 20px;
+      font-weight: 540; color: var(--on-surface);
+      margin-bottom: 3px;
+    }
+    .stage-scope {
+      display: block; font-size: 13px; line-height: 18px;
+      font-weight: 400; color: var(--on-surface-variant);
+    }
+    .cell-note {
+      display: block; font-size: 13px; line-height: 18px;
+      color: var(--on-surface-variant); margin-top: 4px;
+    }
+    .tag {
+      display: inline-flex; align-items: center; gap: 4px; width: fit-content;
+      font-size: 13px; line-height: 17px; font-weight: 540;
+      padding: 2px 8px; border-radius: var(--r-pill);
+      background: var(--surface-dim); color: var(--on-surface);
+      margin-bottom: 4px;
+    }
+    .tag--pos { margin-top: 4px; background: var(--positive-bg); color: var(--positive); }
+    .tag--info { background: var(--accent-bg); color: #1957b8; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) .tag--info { color: var(--accent); }
+    }
+    [data-theme="dark"] .tag--info { color: var(--accent); }
+
+    /* Callouts */
+    .callout-stack { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+    .callout {
+      width: 100%; margin: 0;
+      background: var(--surface-dim); border-radius: var(--r-well);
+      padding: 14px 16px;
+      font-size: 14px; line-height: 21px;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .callout--warn { background: var(--warning-bg); }
+    .callout--warn .callout-title { color: var(--warning); }
+    .callout--info { background: var(--accent-bg); }
+    .callout--info .callout-title { color: var(--on-surface); }
+    .callout-title { font-size: 14px; line-height: 20px; font-weight: 540; }
+    .callout p { margin: 0; color: var(--on-surface); }
+    .callout--info code { background: rgba(49, 134, 255, 0.12); }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) .callout--info code { background: rgba(157, 210, 255, 0.14); }
+    }
+    [data-theme="dark"] .callout--info code { background: rgba(157, 210, 255, 0.14); }
+
+    .section-note {
+      font-size: 13px; line-height: 18px; color: var(--on-surface-variant);
+      margin: 8px 0 0;
+    }
+    .intro a { color: inherit; text-underline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <main class="lumi-root">
+    <header>
+      <h1>Fast BLF Converter UI/UX 重构模型选型</h1>
+      <p class="intro">以 <a href="UI_REFACTOR_SPEC.md">重构规范</a> 为准。每次从 <a href="UI_TASK_PROMPT.md">阶段任务提示词</a> 选择一个阶段。模型分工仅供参考，不自动调用其他模型。</p>
+    </header>
+
+    <section aria-label="关键概览">
+      <div class="facts">
+        <div class="fact">
+          <b>5 阶段</b>
+          <span>原型到跨平台验收</span>
+        </div>
+        <div class="fact">
+          <b>4 家</b>
+          <span>主流模型序列对比</span>
+        </div>
+        <div class="fact">
+          <b>Codex · Plus</b>
+          <span>推荐使用 High 或 Extra High</span>
+        </div>
+        <div class="fact">
+          <b>8 场景</b>
+          <span>阶段 1 真实 GUI 评审</span>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="sec-stages">
+      <h2 id="sec-stages">五阶段模型选型对比</h2>
+      <div class="pan-container">
+        <table class="stage-table">
+          <thead>
+            <tr>
+              <th scope="col" style="width: 34%;">重构阶段与范围</th>
+              <th scope="col" style="width: 24%;">推荐主力与思考档位</th>
+              <th scope="col" style="width: 21%;">备选</th>
+              <th scope="col" style="width: 21%;">省钱档 / 兜底</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <span class="stage-title">阶段 1 · 工作区原型与设计确认</span>
+                <span class="stage-scope">记录基线，验证真实 GUI 的八个场景。提交对比截图与设计取舍后暂停，等待 Neil 确认。</span>
+              </td>
+              <td>
+                <b>GPT-6.3 Astra</b><br><span class="tag tag--pos">Extra High</span><span class="cell-note">或 Gemini 4 Neon (High)</span>
+              </td>
+              <td>Claude Opus 5.6</td>
+              <td>GPT-6.2 Sol</td>
+            </tr>
+            <tr>
+              <td>
+                <span class="stage-title">阶段 2 · 左侧数据与信号工作台</span>
+                <span class="stage-scope">整合数据源、信号库、图例与读数。验证向上折叠、显隐与移除、共轴排序、跨泳道拖拽及多视图恢复。</span>
+              </td>
+              <td>
+                <b>GPT-6.3 Astra</b><br><span class="tag tag--pos">Extra High</span>
+                <span class="cell-note">重点审查跨视图状态一致性</span>
+              </td>
+              <td>Claude Opus 5.6 / Gemini 4 Neon (High)</td>
+              <td>GPT-6.2 Sol</td>
+            </tr>
+            <tr>
+              <td>
+                <span class="stage-title">阶段 3 · 全局导航、画布与辅助面板</span>
+                <span class="stage-scope">精简顶栏和画布工具栏，统一上下文菜单。验证键盘操作、事件与读数并用、停靠及多屏恢复。</span>
+              </td>
+              <td>
+                <b>GPT-6.2 Sol</b><br><span class="tag tag--pos">Extra High</span><span class="cell-note">或 Claude Sonnet 5.6</span>
+              </td>
+              <td>Gemini 4 Neon (High)</td>
+              <td>GPT-6.1 Terra / DeepSeek</td>
+            </tr>
+            <tr>
+              <td>
+                <span class="stage-title">阶段 4 · 外部数据导入与批量导出</span>
+                <span class="stage-scope">核对时间轴、单位与导入结果。验证波形配置主动复制、独立编辑、空选保护和实际导出内容。</span>
+              </td>
+              <td>
+                <b>GPT-6.2 Sol</b><br><span class="tag tag--pos">High</span><span class="cell-note">或 Claude Sonnet 5.6</span>
+                <span class="cell-note">重点核对预览与实际输出</span>
+              </td>
+              <td>GPT-6.1 Terra</td>
+              <td>DeepSeek</td>
+            </tr>
+            <tr>
+              <td>
+                <span class="stage-title">阶段 5 · 全局验收与扩展指南</span>
+                <span class="stage-scope">对比画布占比、万级信号库与百信号读数性能，验证跨平台、主题、语言及旧工程，交付 UI_EXTENSION_GUIDE.md。</span>
+              </td>
+              <td>
+                <b>GPT-6.1 Terra</b><br><span class="tag tag--pos">Extra High</span><span class="cell-note">或 DeepSeek</span>
+              </td>
+              <td>
+                GPT-6 Luna
+                <span class="cell-note">适合补测和局部样式调整</span>
+              </td>
+              <td>
+                <span class="tag tag--info">高保真兜底</span><br>
+                GPT-6.2 Sol / Claude Sonnet 5.6
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="section-note">按 ChatGPT Plus 在 Codex 中使用的场景推荐。档位仅适用于每行首选的 GPT 模型。若当前模型没有 Extra High（XHigh），就选 High。阶段 3–5 无需 Astra。</p>
+    </section>
+
+    <section aria-labelledby="sec-openai">
+      <h2 id="sec-openai">原选型记录 · OpenAI 型号速查（未核验）</h2>
+      <div class="pan-container">
+        <table class="model-table">
+          <thead>
+            <tr>
+              <th scope="col" style="width: 24%;">型号</th>
+              <th scope="col" style="width: 18%;">发布时间</th>
+              <th scope="col" style="width: 58%;">定位与定价参考</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>GPT-6.3 Astra</td>
+              <td class="num">2026-12-11</td>
+              <td>旗舰，擅长复杂编码、视觉设计与长程任务，Codex CLI 默认档；API 约 $8 输入 / $0.40 缓存 / $40 输出（每百万 tokens）。</td>
+            </tr>
+            <tr>
+              <td>GPT-6.2 Sol</td>
+              <td class="num">2026-11-17</td>
+              <td>日常与编码主力，替代即将退役的 GPT-5.6 Sol。</td>
+            </tr>
+            <tr>
+              <td>GPT-6.1 Terra</td>
+              <td class="num">2026-10-26</td>
+              <td>均衡中端档，替代即将退役的 GPT-5.6 Terra。</td>
+            </tr>
+            <tr>
+              <td>GPT-6 Luna</td>
+              <td class="num">2026-09-22</td>
+              <td>高速低成本档，适合补测试、修样式和小改动。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="sec-notes">
+      <h2 id="sec-notes">使用说明与阶段交接</h2>
+      <div class="callout-stack">
+        <div class="callout callout--warn">
+          <div class="callout-title">选型说明</div>
+          <p>型号、能力、日期和价格沿用原表，未核验。选用前请核对实际可用型号与计费信息。</p>
+        </div>
+        <div class="callout callout--info">
+          <div class="callout-title">每阶段单独交接</div>
+          <p>用 <code>rg</code> 定位大型文件的相关片段。每阶段记录测试结果、截图、设计取舍和未验证项，按项目分工独立提交。阶段 1 未获 Neil 明确确认前不得进入阶段 2。</p>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -21,6 +21,7 @@ from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
+    QDateTimeEdit,
     QDoubleSpinBox,
     QFormLayout,
     QHBoxLayout,
@@ -38,8 +39,10 @@ from PySide6.QtWidgets import (
 
 try:  # 脚本方式运行时 gui/ 已在 sys.path 首位
     import i18n
+    from plot_format import _abs_datetime
 except ImportError:  # 作为包导入（gui.event_annotations）
     from gui import i18n
+    from gui.plot_format import _abs_datetime
 
 
 DEFAULT_ANNOTATION_COLOR = "#F59E0B"
@@ -528,6 +531,7 @@ class AnnotationEditDialog(QDialog):
         peak: float | None = None,
         color: str | None = None,
         annotation: Annotation | None = None,
+        canvas=None,
     ) -> None:
         super().__init__(parent)
         self._annotation_id: str | None = None
@@ -547,8 +551,43 @@ class AnnotationEditDialog(QDialog):
         form = QFormLayout()
         self.start_spin = _time_spin(start)
         self.end_spin = _time_spin(end)
-        form.addRow(i18n.tr("开始时间 (s)"), self.start_spin)
-        form.addRow(i18n.tr("结束时间 (s)"), self.end_spin)
+        self.range_combo = QComboBox()
+        self.range_combo.addItem(i18n.tr("自定义范围"), (start, end))
+        a, b, c = (getattr(canvas, "_cursor_" + tag, None) for tag in "abc")
+        if _is_number(a) and _is_number(b):
+            self.range_combo.addItem(i18n.tr("A/B 游标区间"), tuple(sorted((a, b))))
+        for tag, value in zip("ABC", (a, b, c)):
+            if _is_number(value):
+                self.range_combo.addItem(i18n.tr("游标") + " " + tag, (value, value))
+        window = getattr(canvas, "_view", None)
+        if window and len(window) == 2 and all(map(_is_number, window)):
+            self.range_combo.addItem(i18n.tr("当前视窗"), tuple(window))
+        form.addRow(i18n.tr("标注位置"), self.range_combo)
+        self._setting_time = False
+        self.time_combo = QComboBox()
+        self.time_combo.addItem(i18n.tr("相对时间"))
+        self._origin = _abs_datetime(0, getattr(canvas, "_t_min_str", None))
+        self._clock_edits = []
+        form.addRow(i18n.tr("时间格式"), self.time_combo)
+        for caption, spin in ((i18n.tr("开始时间"), self.start_spin), (i18n.tr("结束时间"), self.end_spin)):
+            pair = QHBoxLayout()
+            pair.addWidget(spin)
+            if self._origin is not None:
+                clock = QDateTimeEdit()
+                clock.setDisplayFormat("yyyy-MM-dd HH:mm:ss.zzz")
+                clock.setCalendarPopup(True)
+                clock.hide()
+                self._clock_edits.append(clock)
+                pair.addWidget(clock)
+                clock.dateTimeChanged.connect(lambda dt, target=spin: self._set_clock_value(target, dt))
+            form.addRow(caption, pair)
+            spin.valueChanged.connect(self._edited_time)
+        self.range_combo.currentIndexChanged.connect(self._select_range)
+        if self._clock_edits:
+            self.time_combo.addItem(i18n.tr("绝对时间"))
+            self.time_combo.currentIndexChanged.connect(self._switch_time)
+            if getattr(canvas, "_time_format", "") == "absolute":
+                self.time_combo.setCurrentIndex(1)
 
         self.label_edit = QLineEdit()
         self.label_edit.setMaxLength(MAX_ANNOTATION_LABEL)
@@ -581,11 +620,6 @@ class AnnotationEditDialog(QDialog):
             form.addRow(i18n.tr("峰值"), peak_label)
         layout.addLayout(form)
 
-        hint = QLabel(i18n.tr("标注会随 .fbc 工程保存，并显示在时间轴和导出的 HTML 报告中。"))
-        hint.setWordWrap(True)
-        hint.setObjectName("annotationHint")
-        layout.addWidget(hint)
-
         buttons = QHBoxLayout()
         buttons.addStretch(1)
         self.ok_btn = QPushButton(i18n.tr("确定"))
@@ -596,6 +630,38 @@ class AnnotationEditDialog(QDialog):
         buttons.addWidget(cancel_btn)
         buttons.addWidget(self.ok_btn)
         layout.addLayout(buttons)
+
+    def _edited_time(self):
+        if not self._setting_time:
+            self.range_combo.blockSignals(True)
+            self.range_combo.setCurrentIndex(0)
+            self.range_combo.blockSignals(False)
+
+    def _set_clock_value(self, target, dt):
+        if not self._setting_time:
+            target.setValue((dt.toPython() - self._origin).total_seconds())
+
+    def _select_range(self, _index):
+        self._setting_time = True
+        try:
+            start, end = self.range_combo.currentData()
+            self.start_spin.setValue(start)
+            self.end_spin.setValue(end)
+        finally:
+            self._setting_time = False
+        self._switch_time(self.time_combo.currentIndex())
+
+    def _switch_time(self, index):
+        from datetime import timedelta
+        self._setting_time = True
+        try:
+            for clock, spin in zip(self._clock_edits, (self.start_spin, self.end_spin)):
+                if index:
+                    clock.setDateTime(self._origin + timedelta(seconds=spin.value()))
+                clock.setVisible(bool(index))
+                spin.setVisible(not index)
+        finally:
+            self._setting_time = False
 
     def accept(self) -> None:  # noqa: D401 - Qt override
         start = float(self.start_spin.value())

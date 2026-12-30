@@ -17,12 +17,14 @@ from PySide6.QtGui import QDrag, QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import QAbstractItemView, QTreeView, QWidget
 
 try:
+    import i18n
     from blf_widgets import _is_log_file  # type: ignore
     from check_delegate import CheckStateDelegate, PLOT_VIS_ROLE  # type: ignore
     from dbc_filter import DbcFilterMode
     from plot_format import SIGNAL_DRAG_MIME  # type: ignore
     from signal_search import SignalQuery  # type: ignore
 except ImportError:
+    from gui import i18n
     from gui.blf_widgets import _is_log_file  # type: ignore
     from gui.check_delegate import CheckStateDelegate, PLOT_VIS_ROLE  # type: ignore
     from gui.dbc_filter import DbcFilterMode
@@ -39,9 +41,31 @@ DBC_PATH_ROLE = Qt.ItemDataRole.UserRole + 6    # DBC 绝对路径 str
 MSG_FRAMES_ROLE = Qt.ItemDataRole.UserRole + 7  # 报文观测帧数 int
 #: 外部台架数据信号的规范 key（`ext/<source_id>/<col>`）；非空时覆盖 ch/msg/sig 拼出的 key。
 KEY_ROLE = Qt.ItemDataRole.UserRole + 8
+#: 信号物理单位（用于统一信号库按单位筛选）。
+UNIT_ROLE = Qt.ItemDataRole.UserRole + 9
+#: 信号来源分类（"can" / "mdf" / "external" / "computed"）。
+SOURCE_KIND_ROLE = Qt.ItemDataRole.UserRole + 10
 
 #: 节点类型（存于 NODE_ROLE）。
 NODE_CHANNEL, NODE_DBC, NODE_MESSAGE, NODE_SIGNAL = "channel", "dbc", "message", "signal"
+
+
+class SignalTreeDelegate(CheckStateDelegate):
+    """Translate display text while retaining the node status used for styling and diagnostics."""
+
+    _statuses = {
+        "✓ 已解析": "✓ Parsed",
+        "✓ 已解析（已规范化）": "✓ Parsed (normalized)",
+        "✗ 解析失败": "✗ Parse failed",
+        "未解析": "Not parsed",
+        "解析中…": "Parsing…",
+    }
+
+    def initStyleOption(self, option, index) -> None:  # noqa: N802
+        super().initStyleOption(option, index)
+        if option.text and "   " in option.text and index.data(NODE_ROLE) == NODE_DBC and i18n.is_english():
+            filename, _, status = option.text.rpartition("   ")
+            option.text = f"{filename}   {self._statuses.get(status, status)}"
 
 
 class SignalFilterProxy(QSortFilterProxyModel):
@@ -57,8 +81,12 @@ class SignalFilterProxy(QSortFilterProxyModel):
         self._terms: list[str] = []
         self._query = SignalQuery("")
         self._filter_mode = DbcFilterMode.ALL
+        self._source_filter = ""
+        self._unit_filter = ""
+        self._filtering = False
 
     def _refilter(self) -> None:
+        self._filtering = self.has_active_filter()
         if hasattr(self, "beginFilterChange") and hasattr(self, "endFilterChange"):
             self.beginFilterChange()
             self.endFilterChange()
@@ -103,7 +131,30 @@ class SignalFilterProxy(QSortFilterProxyModel):
             self._refilter()
 
     def has_active_filter(self) -> bool:
-        return bool(self._terms) or self._filter_mode is not DbcFilterMode.ALL
+        return (
+            bool(self._terms)
+            or self._filter_mode is not DbcFilterMode.ALL
+            or bool(self._source_filter)
+            or bool(self._unit_filter)
+        )
+
+    def source_filter(self) -> str:
+        return self._source_filter
+
+    def set_source_filter(self, value: str | None) -> None:
+        cleaned = str(value or "").strip()
+        if cleaned != self._source_filter:
+            self._source_filter = cleaned
+            self._refilter()
+
+    def unit_filter(self) -> str:
+        return self._unit_filter
+
+    def set_unit_filter(self, value: str | None) -> None:
+        cleaned = str(value or "").strip()
+        if cleaned != self._unit_filter:
+            self._unit_filter = cleaned
+            self._refilter()
 
     def _matches_text(self, index: QModelIndex) -> bool:
         if not self._query:
@@ -114,13 +165,15 @@ class SignalFilterProxy(QSortFilterProxyModel):
     def _matches_with_ancestors(self, index: QModelIndex) -> bool:
         if not self._query:
             return True
-        if self._matches_text(index):
-            return True
+        # Plain terms can span levels. Only anchored wildcards also
+        # require matching individual full labels before concatenation.
         parts = [str(index.data(TEXT_ROLE) or "")]
+        if self._query.has_wildcard and self._query.matches(parts[0]):
+            return True
         parent = index.parent()
         while parent.isValid():
             p_text = str(parent.data(TEXT_ROLE) or "")
-            if self._query.matches(p_text):
+            if self._query.has_wildcard and self._query.matches(p_text):
                 return True
             if p_text:
                 parts.append(p_text)
@@ -137,13 +190,58 @@ class SignalFilterProxy(QSortFilterProxyModel):
             parent = parent.parent()
         return False
 
+    @staticmethod
+    def _index_source_kind(index: QModelIndex) -> tuple[str, int]:
+        cur = index
+        kind_tag = ""
+        ch_num = 0
+        while cur.isValid():
+            if not kind_tag:
+                raw_k = cur.data(SOURCE_KIND_ROLE)
+                if raw_k:
+                    kind_tag = str(raw_k)
+            raw_ch = cur.data(CH_ROLE)
+            if raw_ch is not None and ch_num == 0:
+                try:
+                    ch_num = int(raw_ch)
+                except (TypeError, ValueError):
+                    ch_num = 0
+            cur = cur.parent()
+        return kind_tag, ch_num
+
     def _passes_node_filters(self, index: QModelIndex) -> bool:
         kind = index.data(NODE_ROLE)
+        if self._source_filter:
+            src_kind, ch_num = self._index_source_kind(index)
+            if self._source_filter.startswith("kind:"):
+                wanted_kind = self._source_filter.split(":", 1)[1]
+                if src_kind and src_kind != wanted_kind:
+                    return False
+            elif self._source_filter.startswith("ch:"):
+                try:
+                    wanted_ch = int(self._source_filter.split(":", 1)[1])
+                except ValueError:
+                    wanted_ch = -999
+                if ch_num != wanted_ch:
+                    return False
+        if self._unit_filter:
+            if kind == NODE_SIGNAL:
+                unit_val = str(index.data(UNIT_ROLE) or "").strip()
+                if self._unit_filter == "__none__":
+                    if unit_val != "":
+                        return False
+                elif unit_val != self._unit_filter:
+                    return False
+            elif kind == NODE_MESSAGE and self.sourceModel().rowCount(index) == 0:
+                return False
         if self._filter_mode is DbcFilterMode.HAS_DATA:
             if kind == NODE_MESSAGE:
                 return int(index.data(MSG_FRAMES_ROLE) or 0) > 0
             elif kind == NODE_SIGNAL:
-                return int(index.parent().data(MSG_FRAMES_ROLE) or 0) > 0
+                frames = index.data(MSG_FRAMES_ROLE)
+                if frames is None:
+                    frames = index.parent().data(MSG_FRAMES_ROLE)
+                return int(frames or 0) > 0
         if self._filter_mode is DbcFilterMode.SELECTED:
             if kind == NODE_SIGNAL:
                 state = index.data(Qt.ItemDataRole.CheckStateRole)
@@ -153,7 +251,7 @@ class SignalFilterProxy(QSortFilterProxyModel):
         return True
 
     def filterAcceptsRow(self, source_row: int, source_parent: QModelIndex) -> bool:  # noqa: N802
-        if not self.has_active_filter():
+        if not self._filtering:
             return True
         model = self.sourceModel()
         if model is None:
@@ -161,7 +259,8 @@ class SignalFilterProxy(QSortFilterProxyModel):
         index = model.index(source_row, 0, source_parent)
         if not index.isValid():
             return False
-        if not self._passes_node_filters(index):
+        scoped = self._source_filter or self._unit_filter or self._filter_mode is not DbcFilterMode.ALL
+        if scoped and not self._passes_node_filters(index):
             return False
         kind = index.data(NODE_ROLE)
         row_count = model.rowCount(index)
@@ -174,7 +273,7 @@ class SignalFilterProxy(QSortFilterProxyModel):
         if any(self.filterAcceptsRow(row, index) for row in range(row_count)):
             return True
         # 无筛选开关（只看已选/隐藏0帧）时，无子节点的通道/DBC自身命中关键词仍保留
-        if self._filter_mode is DbcFilterMode.ALL and self._terms:
+        if self._filter_mode is DbcFilterMode.ALL and self._terms and not self._unit_filter:
             return self._matches_text(index) or self._ancestor_matches_text(index)
         return False
 
@@ -274,6 +373,13 @@ class SignalTreeView(QTreeView):
 
         def _walk(node: QStandardItem) -> None:
             if node.data(NODE_ROLE) == NODE_SIGNAL:
+                stored = node.data(KEY_ROLE)
+                if stored:
+                    key = str(stored)
+                    if key not in seen:
+                        seen.add(key)
+                        out.append(key)
+                    return
                 ch = node.data(CH_ROLE)
                 msg = node.data(MSG_ROLE)
                 sig = node.data(SIG_ROLE)

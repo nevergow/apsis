@@ -1,11 +1,11 @@
-"""Waveform query scope for a scrolling canvas, plus bounded offscreen readouts.
+"""Waveform query scope for a scrolling canvas, plus pixel-independent cursor samples.
 
 The canvas supplies public Qt geometry, active keys and the current display
 range. No session activation, pyramid ownership or widget state is changed here.
 """
 from __future__ import annotations
 
-from math import floor
+from math import inf, isfinite, nextafter
 
 from PySide6.QtCore import QPoint, QRect, QRectF
 
@@ -32,33 +32,38 @@ def lane_keys(groups, clip: QRectF) -> list[str]:
             for key in keys]
 
 
-def point_sampler(session, bounds, width, line_styles, sample_at_time):
-    """Only query a few display buckets around each requested offscreen readout.
-
-    Use the same bucket width and drawing sampler as the current waveform.
-    This is a point readout request, never an offscreen waveform fetch.
-    """
-    t0, t1 = bounds
-    bucket = (t1 - t0) / width
-    if bucket <= 0:
+def _point_value(item, time, style, sample_at_time):
+    if item is None or any(a < time < b for a, b in item.get("gaps") or ()):
         return None
+    # No representable timestamp lies between the endpoints. The session
+    # supplies the physical value at a hit, or raw neighbours for an empty slot.
+    values = item["mean"]
+    if len(values) and isfinite(values[0]):
+        return float(values[0])
 
+    left, right = item.get("left"), item.get("right")
+    if style == "scatter" and left and right:
+        return min((left, right), key=lambda point: abs(point[0] - time))[1]
+    # Reuse the empty-window rule: interpolate lines, hold steps on the left.
+    anchors = SeriesCache(item["key"], (), (), (), (), left_anchor=left, right_anchor=right)
+    return sample_at_time(anchors, time, line_style=style)
+
+
+def point_sampler(session, line_styles, sample_at_time):
+    """Read all requested numeric lanes together, independent of display pixels.
+
+    Native view_keys includes both endpoints and returns the actual neighbouring
+    samples as anchors. Its window must be nonempty. Use the smallest possible
+    forward span so a normal frame interval is never a display bucket.
+    """
     def sample(keys, times):
         rows = {key: [] for key in keys}
         for time in times:
-            index = max(0, min(width - 1, floor((time - t0) / bucket)))
-            start, stop = max(0, index - 4), min(width, index + 5)
-            result = query_view(session, t0 + start * bucket, t0 + stop * bucket,
-                                stop - start, keys)
-            axis = result.get("t", [])
+            result = query_view(session, time, nextafter(time, inf), 1, keys)
             series = {item["key"]: item for item in result.get("series", [])}
             for key in keys:
-                item = series.get(key)
-                cache = None if item is None else SeriesCache(
-                    key, axis, item["min"], item["max"], item["mean"],
-                    left_anchor=item.get("left"), right_anchor=item.get("right"),
-                )
-                rows[key].append(sample_at_time(cache, time, line_style=line_styles.get(key, "line")))
+                rows[key].append(_point_value(series.get(key), time, line_styles.get(key, "line"),
+                                              sample_at_time))
         return rows
 
     return sample

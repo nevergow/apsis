@@ -46,6 +46,16 @@ MAC_UI_FONT_FAMILIES: tuple[str, ...] = (
     "Microsoft YaHei",
     "Segoe UI",
 )
+LINUX_UI_FONT_FAMILIES: tuple[str, ...] = (
+    "Noto Sans CJK SC",
+    "Noto Sans",
+    "Ubuntu",
+    "WenQuanYi Zen Hei",
+    "WenQuanYi Micro Hei",
+    "Source Han Sans SC",
+    "DejaVu Sans",
+    "Liberation Sans",
+)
 
 WIN_MONO_FONT_FAMILIES: tuple[str, ...] = (
     "Cascadia Mono",
@@ -63,6 +73,15 @@ MAC_MONO_FONT_FAMILIES: tuple[str, ...] = (
     "Consolas",
     "Courier New",
 )
+LINUX_MONO_FONT_FAMILIES: tuple[str, ...] = (
+    "JetBrains Mono",
+    "Noto Sans Mono",
+    "DejaVu Sans Mono",
+    "Ubuntu Mono",
+    "Liberation Mono",
+    "Noto Mono",
+    "Monospace",
+)
 
 _TITLEBAR_FILTER: _WindowsTitlebarFilter | None = None
 
@@ -75,19 +94,31 @@ def is_windows(platform: str | None = None) -> bool:
     return _effective_platform(platform) == "win32"
 
 
+def is_linux(platform: str | None = None) -> bool:
+    return _effective_platform(platform).startswith("linux")
+
+
 def ui_font_families(platform: str | None = None) -> tuple[str, ...]:
     """按目标平台返回 UI 字体候选顺序。"""
-    return WIN_UI_FONT_FAMILIES if is_windows(platform) else MAC_UI_FONT_FAMILIES
+    if is_windows(platform):
+        return WIN_UI_FONT_FAMILIES
+    if is_linux(platform):
+        return LINUX_UI_FONT_FAMILIES
+    return MAC_UI_FONT_FAMILIES
 
 
 def mono_font_families(platform: str | None = None) -> tuple[str, ...]:
     """按目标平台返回等宽字体候选顺序。"""
-    return WIN_MONO_FONT_FAMILIES if is_windows(platform) else MAC_MONO_FONT_FAMILIES
+    if is_windows(platform):
+        return WIN_MONO_FONT_FAMILIES
+    if is_linux(platform):
+        return LINUX_MONO_FONT_FAMILIES
+    return MAC_MONO_FONT_FAMILIES
 
 
 def configure_high_dpi_before_app(platform: str | None = None) -> bool:
-    """在创建 ``QApplication`` 前配置分数 DPI 透传，避免 Windows 125%/150%/175% 缩放模糊。"""
-    if not is_windows(platform):
+    """在创建 ``QApplication`` 前配置分数 DPI 透传，避免 Windows/Linux 125%/150%/175% 缩放模糊。"""
+    if not (is_windows(platform) or is_linux(platform)):
         return False
     if QApplication.instance() is not None:
         return False

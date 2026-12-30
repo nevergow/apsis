@@ -110,10 +110,11 @@ class EventSearchHeader(QFrame):
 
 
 class EventSearchFooter(QFrame):
-    """底栏：定位上下文、结果范围 / 耗时摘要、添加标注、导出 CSV。"""
+    """底栏：定位上下文、结果范围 / 耗时摘要、添加标注、导出 CSV、选中事件更多操作。"""
 
     annotate_requested = Signal()
     export_requested = Signal()
+    more_requested = Signal()
     context_changed = Signal()
 
     def __init__(self, parent=None, *, default_context: float | None = None) -> None:
@@ -136,6 +137,14 @@ class EventSearchFooter(QFrame):
         self.scope_label = QLabel("", self)
         self.scope_label.setObjectName("eventSearchScopeLabel")
         self.scope_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        self.btn_more = QToolButton(self)
+        self.btn_more.setObjectName("eventSearchNav")
+        self.btn_more.setIcon(ui_icons.icon("more-v", size=14))
+        self.btn_more.setIconSize(QSize(14, 14))
+        self.btn_more.setFixedSize(24, 24)
+        self.btn_more.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_more.setEnabled(False)
+        self.btn_more.clicked.connect(self.more_requested)
         self.btn_annotate = QPushButton(i18n.tr("添加标注…"), self)
         self.btn_annotate.clicked.connect(self.annotate_requested)
         self.btn_export = QPushButton(i18n.tr("导出 CSV…"), self)
@@ -143,12 +152,15 @@ class EventSearchFooter(QFrame):
         lay.addWidget(self._lbl_context)
         lay.addWidget(self.context_spin)
         lay.addWidget(self.scope_label, 1)
+        lay.addWidget(self.btn_more)
         lay.addWidget(self.btn_annotate)
         lay.addWidget(self.btn_export)
 
     def retranslate(self) -> None:
         self._lbl_context.setText(i18n.tr("定位上下文 ±"))
         self.context_spin.setToolTip(i18n.tr("双击或上/下一事件定位时，事件前后各保留的时间"))
+        self.btn_more.setIcon(ui_icons.icon("more-v", size=14))
+        self.btn_more.setToolTip(i18n.tr("选中事件的更多操作"))
         self.btn_annotate.setText(i18n.tr("添加标注…"))
         self.btn_export.setText(i18n.tr("导出 CSV…"))
 

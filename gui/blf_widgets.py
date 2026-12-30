@@ -429,6 +429,7 @@ class _ElidedLabel(QLabel):
         super().__init__(text, parent)
         self._full_text = str(text or "")
         self._elide_mode = mode
+        self.setProperty("i18nSkip", True)
         self.setMinimumWidth(0)
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
 
@@ -454,6 +455,8 @@ class _PreviewBlfList(QListWidget):
     clear_requested = Signal()
     sort_requested = Signal(str)
     drop_hover_changed = Signal(bool)
+    bind_dbc_requested = Signal()
+    reparse_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -507,11 +510,18 @@ class _PreviewBlfList(QListWidget):
             sa = sort_menu.addAction(s_lbl)
             sort_actions[sa] = s_key
         menu.addSeparator()
+        act_bind_dbc = menu.addAction(ui_icons.icon("file-dbc", size=13), "绑定 DBC 数据库…")
+        act_reparse = menu.addAction(ui_icons.icon("play", size=13), "重新解析信号\tF5")
+        menu.addSeparator()
         act_select_all = menu.addAction("全选全部 BLF (Ctrl+A)")
         act_clear = menu.addAction(ui_icons.icon("trash", size=13), "清空全部 BLF 文件")
         chosen = menu.exec(self.viewport().mapToGlobal(pos))
         if chosen in sort_actions:
             self.sort_requested.emit(sort_actions[chosen])
+        elif chosen is act_bind_dbc:
+            self.bind_dbc_requested.emit()
+        elif chosen is act_reparse:
+            self.reparse_requested.emit()
         elif act_rm is not None and chosen is act_rm:
             self.remove_paths_requested.emit([str(it.data(Qt.ItemDataRole.UserRole)) for it in sel])
         elif act_open is not None and chosen is act_open and sel:

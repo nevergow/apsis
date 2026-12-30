@@ -280,6 +280,15 @@ def _cached_font_families() -> set[str]:
         return set()
     if _FONT_FAMILIES_CACHE is None:
         _FONT_FAMILIES_CACHE = set(QFontDatabase.families())
+        # Windows 的 offscreen 插件可能没有枚举系统字体，导致每个字符都按方块计宽。
+        if (not _FONT_FAMILIES_CACHE and platform_polish.is_windows()
+                and QApplication.platformName() == "offscreen"):
+            fonts = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
+            for name in ("msyh.ttc", "msyhbd.ttc", "segoeui.ttf", "consola.ttf", "consolab.ttf"):
+                path = fonts / name
+                if path.is_file():
+                    QFontDatabase.addApplicationFont(str(path))
+            _FONT_FAMILIES_CACHE = set(QFontDatabase.families())
     return _FONT_FAMILIES_CACHE
 
 
@@ -368,9 +377,18 @@ def _runtime_mono_decl() -> str | None:
 
 def mono_font_family() -> str:
     """返回本机首选等宽字体族名（供 QPainter / 委托绘制数值时跨平台统一使用）。"""
-    return _resolve_mono_family() or (
-        "Consolas" if platform_polish.is_windows() else "Menlo"
-    )
+    resolved = _resolve_mono_family()
+    if resolved:
+        return resolved
+    if platform_polish.is_windows():
+        return "Consolas"
+    if platform_polish.is_linux():
+        if QApplication.instance() is not None:
+            fixed = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont).family()
+            if fixed:
+                return fixed
+        return "DejaVu Sans Mono"
+    return "Menlo"
 
 
 def _ui_font() -> QFont:

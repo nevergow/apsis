@@ -8,14 +8,19 @@
 
 from __future__ import annotations
 
+from collections import Counter
+import math
+
 from PySide6.QtCore import QEvent, QPoint, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QFontMetricsF, QIcon, QPainter, QPen
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QListWidgetItem,
     QMenu,
+    QPushButton,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -25,6 +30,8 @@ try:
     import i18n  # type: ignore
     import icons as ui_icons  # type: ignore
     import palettes as color_palettes  # type: ignore
+    import signal_search  # type: ignore
+    import theme_loader  # type: ignore
     import theme_tokens  # type: ignore
     from plot_dialogs import CurveColorPickerDialog  # type: ignore
     from plot_enum import active_tags, cursor_parts, payload_reading, tooltip_text  # type: ignore
@@ -33,26 +40,33 @@ try:
         SIGNAL_DRAG_MIME,
         _fmt_legend_val,
         _format_delta_time,
+        _scaled_font,
         format_axis_time,
         format_tick_time,
         series_color,
     )
     from plot_selected_list import (  # type: ignore
         _SEL_BASE_TIP_ROLE,
+        _SEL_CALC_ERROR_ROLE,
         _SEL_COLOR_ROLE,
+        _SEL_COMPARE_ROLE,
         _SEL_COMPUTED_ROLE,
         _SEL_CTX_ROLE,
+        _SEL_DISAMBIG_ROLE,
+        _SEL_EXPR_ROLE,
         _SEL_GROUP_COLOR_ROLE,
         _SEL_GROUP_COLLAPSED_ROLE,
         _SEL_GROUP_COUNT_ROLE,
         _SEL_GROUP_HEADER_ROLE,
         _SEL_GROUP_ROLE,
+        _SEL_HAS_ENUM_ROLE,
         _SEL_KEY_ROLE,
         _SEL_LINE_STYLE_ROLE,
         _SEL_LOADING_ROLE,
         _SEL_MISSING_REASON_ROLE,
         _SEL_NAME_ROLE,
         _SEL_PENDING_ROLE,
+        _SEL_RAW_NUMS_ROLE,
         _SEL_UNIT_ROLE,
         _SEL_VAL_ROLE,
         _SEL_VIS_ROLE,
@@ -60,10 +74,20 @@ try:
         _SelectedSignalList,
     )
     from plot_signal_panel import TriStateCheckBox  # type: ignore
+    from workspace_signal_sort import (  # type: ignore
+        NUMERIC_SORT_COLUMNS,
+        SortState,
+        SortStatusBanner,
+        build_sort_menu,
+        compute_display_hierarchy,
+        extract_snapshot_value,
+    )
 except ImportError:
     from gui import i18n  # type: ignore
     from gui import icons as ui_icons  # type: ignore
     from gui import palettes as color_palettes  # type: ignore
+    from gui import signal_search  # type: ignore
+    from gui import theme_loader  # type: ignore
     from gui import theme_tokens  # type: ignore
     from gui.plot_dialogs import CurveColorPickerDialog  # type: ignore
     from gui.plot_enum import active_tags, cursor_parts, payload_reading, tooltip_text  # type: ignore
@@ -72,26 +96,33 @@ except ImportError:
         SIGNAL_DRAG_MIME,
         _fmt_legend_val,
         _format_delta_time,
+        _scaled_font,
         format_axis_time,
         format_tick_time,
         series_color,
     )
     from gui.plot_selected_list import (  # type: ignore
         _SEL_BASE_TIP_ROLE,
+        _SEL_CALC_ERROR_ROLE,
         _SEL_COLOR_ROLE,
+        _SEL_COMPARE_ROLE,
         _SEL_COMPUTED_ROLE,
         _SEL_CTX_ROLE,
+        _SEL_DISAMBIG_ROLE,
+        _SEL_EXPR_ROLE,
         _SEL_GROUP_COLOR_ROLE,
         _SEL_GROUP_COLLAPSED_ROLE,
         _SEL_GROUP_COUNT_ROLE,
         _SEL_GROUP_HEADER_ROLE,
         _SEL_GROUP_ROLE,
+        _SEL_HAS_ENUM_ROLE,
         _SEL_KEY_ROLE,
         _SEL_LINE_STYLE_ROLE,
         _SEL_LOADING_ROLE,
         _SEL_MISSING_REASON_ROLE,
         _SEL_NAME_ROLE,
         _SEL_PENDING_ROLE,
+        _SEL_RAW_NUMS_ROLE,
         _SEL_UNIT_ROLE,
         _SEL_VAL_ROLE,
         _SEL_VIS_ROLE,
@@ -99,6 +130,14 @@ except ImportError:
         _SelectedSignalList,
     )
     from gui.plot_signal_panel import TriStateCheckBox  # type: ignore
+    from gui.workspace_signal_sort import (  # type: ignore
+        NUMERIC_SORT_COLUMNS,
+        SortState,
+        SortStatusBanner,
+        build_sort_menu,
+        compute_display_hierarchy,
+        extract_snapshot_value,
+    )
 
 
 class _LegendColResizeHandle(QWidget):
@@ -167,7 +206,7 @@ class _LegendColResizeHandle(QWidget):
     def paintEvent(self, _event) -> None:  # noqa: N802
         pal = theme_tokens.current()
         painter = QPainter(self)
-        cx = self.width() // 2
+        cx = self.width() - 1 if self.property("alignRight") else self.width() // 2
         if self._dragging or self._hovered:
             pen = QPen(QColor(pal.accent), 2.0)
             painter.setPen(pen)
@@ -211,6 +250,7 @@ class SelectedSignalsPanel(QFrame):
     signal_double_clicked = Signal(str)
     signals_dropped = Signal(list, int)
     order_changed = Signal(list)
+    cross_lane_drop_requested = Signal(object, object)
     locate_requested = Signal(str)
     collapse_toggled = Signal(bool)
     popout_requested = Signal()
@@ -231,6 +271,15 @@ class SelectedSignalsPanel(QFrame):
         self._collapsed_groups: set[str] = set()
         self._palette_id: str = color_palettes.DEFAULT_PALETTE_ID
         self._last_cursor_payload: dict | None = None
+        self._workspace_columns = False
+        self._wide_compare = False
+        self._compact_unit = False
+        saved = theme_tokens.load_ui_prefs().get("workspace_compare_width")
+        self._wide_num_width = saved if isinstance(saved, int) and 152 <= saved <= 640 else None
+        self._filter_query: str = ""
+        self._sort_state = SortState()
+        self.batch_action = None
+        self.context_menu_handler = None
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -293,7 +342,8 @@ class SelectedSignalsPanel(QFrame):
         self.btn_popout.setIconSize(QSize(14, 14))
         self.btn_popout.setFixedSize(24, 24)
         self.btn_popout.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_popout.setToolTip(i18n.tr("弹出为独立悬浮窗（关闭后自动回到右侧栏）"))
+        if not self._workspace_columns:
+            self.btn_popout.setToolTip(i18n.tr("弹出为独立悬浮窗（关闭后自动回到右侧栏）"))
         self.btn_popout.clicked.connect(self.popout_requested.emit)
         h_row.addWidget(self.btn_popout, 0, Qt.AlignmentFlag.AlignVCenter)
 
@@ -311,6 +361,30 @@ class SelectedSignalsPanel(QFrame):
         h_row.addWidget(self.btn_pin, 0, Qt.AlignmentFlag.AlignVCenter)
 
         outer.addWidget(header, 0)
+
+        # 局部筛选框（仅原型工作区启用：只筛当前视图信号列表，不改数据源勾选、显隐或导出范围）
+        self._search_wrap = QFrame(self)
+        self._search_wrap.setObjectName("selectedLocalSearchWrap")
+        sw_lay = QHBoxLayout(self._search_wrap)
+        sw_lay.setContentsMargins(6, 4, 6, 4)
+        sw_lay.setSpacing(4)
+        self.edit_filter = QLineEdit(self._search_wrap)
+        self.edit_filter.setObjectName("selectedLocalSearchEdit")
+        self.edit_filter.setClearButtonEnabled(True)
+        self.edit_filter.setFixedHeight(25)
+        self.edit_filter.setPlaceholderText("筛选当前信号（名称 / 报文 / 通道）…")
+        self.edit_filter.textChanged.connect(self.set_filter_text)
+        sw_lay.addWidget(self.edit_filter, 1)
+        self.btn_sort = QToolButton(self._search_wrap)
+        self.btn_sort.setObjectName("panelActionBtn")
+        self.btn_sort.setText("⇅")
+        self.btn_sort.setFixedSize(25, 25)
+        self.btn_sort.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_sort.setToolTip("排序当前信号（名称 / 单位 / Y / A / B / ΔY 快照）")
+        self.btn_sort.clicked.connect(self._open_sort_button_menu)
+        sw_lay.addWidget(self.btn_sort, 0)
+        self._search_wrap.setVisible(False)
+        outer.addWidget(self._search_wrap, 0)
 
         # 游标 X 时间摘要条（仅开启单游尺 C 或 A/B 双游标时自动出现）
         self._cursor_bar = QFrame(self)
@@ -345,13 +419,27 @@ class SelectedSignalsPanel(QFrame):
         self._lbl_val_col.setObjectName("legendColLabel")
         self._lbl_val_col.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         ch_row.addWidget(self._lbl_val_col, 0)
+        self._extra_col_labels: list[QLabel] = []
+        for tag in ("A", "B", "ΔY"):
+            lbl = QLabel(tag, self._col_header)
+            lbl.setObjectName("legendExtraColLabel")
+            lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            lbl.setVisible(False)
+            ch_row.addWidget(lbl, 0)
+            self._extra_col_labels.append(lbl)
         self._col_header.installEventFilter(self)
         outer.addWidget(self._col_header, 0)
+
+        self.sort_banner = SortStatusBanner(self)
+        self.sort_banner.restore_requested.connect(self.restore_default_sort)
+        self.sort_banner.resnapshot_requested.connect(self.resnapshot_current_sort)
+        outer.addWidget(self.sort_banner, 0)
 
         self._val_col_width: int | None = self._load_saved_val_col_width()
         self._drag_start_val_w: int = self.DEFAULT_VAL_COL_WIDTH
 
         self.list = _SelectedSignalList(self)
+        self.list.canonical_order_provider = self.keys
         self.list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.list.customContextMenuRequested.connect(self._on_context_menu)
         self.list.visibility_toggled.connect(self.visibility_toggled.emit)
@@ -365,6 +453,7 @@ class SelectedSignalsPanel(QFrame):
         self.list.signal_double_clicked.connect(self.signal_double_clicked.emit)
         self.list.signals_dropped.connect(self.signals_dropped.emit)
         self.list.order_changed.connect(self._on_order_changed)
+        self.list.cross_lane_drop_requested.connect(self.cross_lane_drop_requested.emit)
         self.list.group_collapse_changed.connect(self._on_group_collapse_changed)
         outer.addWidget(self.list, 1)
 
@@ -377,6 +466,26 @@ class SelectedSignalsPanel(QFrame):
         self._empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._empty_label.setWordWrap(True)
         self._empty_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+
+        # 局部筛选无结果空态（可一键清除筛选）
+        self._filter_empty_wrap = QFrame(self.list.viewport())
+        self._filter_empty_wrap.setObjectName("selectedFilterEmptyWrap")
+        fe_lay = QVBoxLayout(self._filter_empty_wrap)
+        fe_lay.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        fe_lay.setContentsMargins(10, 12, 10, 12)
+        fe_lay.setSpacing(6)
+        self._lbl_filter_empty = QLabel("无匹配的当前信号", self._filter_empty_wrap)
+        self._lbl_filter_empty.setObjectName("selectedEmptyHint")
+        self._lbl_filter_empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._lbl_filter_empty.setWordWrap(True)
+        fe_lay.addWidget(self._lbl_filter_empty)
+        self.btn_clear_filter = QPushButton("清除筛选", self._filter_empty_wrap)
+        self.btn_clear_filter.setObjectName("ghostButton")
+        self.btn_clear_filter.setFixedHeight(25)
+        self.btn_clear_filter.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_clear_filter.clicked.connect(self.clear_filter)
+        fe_lay.addWidget(self.btn_clear_filter, 0, Qt.AlignmentFlag.AlignHCenter)
+        self._filter_empty_wrap.setVisible(False)
         self.list.viewport().installEventFilter(self)
 
         self._sync_val_col_layout()
@@ -392,7 +501,308 @@ class SelectedSignalsPanel(QFrame):
                 return val
         return None
 
+    def signal_label(self, key: str) -> str:
+        item = self._items_by_key.get(key)
+        if item is None:
+            return key
+        name = str(item.data(_SEL_NAME_ROLE) or key)
+        context = item.data(_SEL_DISAMBIG_ROLE)
+        unit = item.data(_SEL_UNIT_ROLE)
+        return name + (f" ({context})" if context else "") + (f" [{unit}]" if unit else "")
+
+    def highlighted_keys(self) -> list[str]:
+        return [
+            str(item.data(_SEL_KEY_ROLE))
+            for item in self.list.selectedItems()
+            if item is not None and not item.isHidden() and item.data(_SEL_KEY_ROLE)
+        ]
+
+    def use_workspace_columns(self) -> None:
+        self._workspace_columns = True
+        self.list.setProperty("workspaceColumns", True)
+        self.set_collapsed(False, emit=False)
+        self.btn_collapse.setIcon(QIcon())
+        self.btn_collapse.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        self.btn_collapse.setCursor(Qt.CursorShape.ArrowCursor)
+        self._search_wrap.setVisible(True)
+        self._lbl_name_col.setText("信号")
+        self._lbl_name_col.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self._lbl_val_col.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self._col_header.layout().setSpacing(0)
+        self._col_resize_handle.setProperty("alignRight", True)
+        for col_lbl in (self._lbl_name_col, self._lbl_val_col, *self._extra_col_labels):
+            col_lbl.setCursor(Qt.CursorShape.PointingHandCursor)
+            col_lbl.installEventFilter(self)
+        self._filter_collapsed: set[str] = set()
+        self._cursor_lines: list[str] = []
+        self._guide = QFrame(self.list.viewport())
+        self._guide.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self._guide.hide()
+        self.list.setDragEnabled(False)  # custom QDrag handles signal + group-header drag in workspaceColumns
+        self._sync_drag_lock_state()
+        self._sync_val_col_layout()
+
+    def filter_text(self) -> str:
+        return self._filter_query
+
+    def clear_filter(self) -> None:
+        if self.edit_filter.text():
+            self.edit_filter.clear()
+        elif self._filter_query:
+            self.set_filter_text("")
+
+    def set_filter_text(self, text: str) -> None:
+        cleaned = str(text or "").strip()
+        if cleaned == self._filter_query:
+            return
+        self._filter_collapsed.clear()
+        self._filter_query = cleaned
+        self._sync_drag_lock_state()
+        self._apply_local_filter()
+
+    def sort_state(self) -> SortState:
+        return self._sort_state.clone()
+
+    def restore_group_folds(self, groups: set[str]) -> None:
+        self._collapsed_groups = set(groups)
+
+    def set_sort_state(self, state: SortState | None) -> None:
+        self._sort_state = state.clone() if isinstance(state, SortState) else SortState()
+        self.sort_banner.sync_state(self._sort_state)
+        self._sync_sort_header_labels()
+        self._sync_drag_lock_state()
+        if self._items_by_key:
+            self._rebuild_visual_rows()
+
+    def restore_default_sort(self) -> None:
+        if self._sort_state.is_default:
+            return
+        self._sort_state = SortState()
+        self.sort_banner.sync_state(self._sort_state)
+        self._sync_sort_header_labels()
+        self._sync_drag_lock_state()
+        self._rebuild_visual_rows()
+
+    def resnapshot_current_sort(self) -> None:
+        if self._sort_state.is_numeric:
+            self.sort_by_column(self._sort_state.column, self._sort_state.ascending, resnapshot=True)
+
+    def _capture_sort_snapshot(self, column: str) -> dict[str, float | None]:
+        compare_on = bool(self.list.property("compareRows"))
+        snap: dict[str, float | None] = {}
+        for key, li in self._items_by_key.items():
+            unavail = bool(
+                li.data(_SEL_PENDING_ROLE)
+                or li.data(_SEL_LOADING_ROLE)
+                or str(li.data(_SEL_MISSING_REASON_ROLE) or "").strip()
+                or str(li.data(_SEL_CALC_ERROR_ROLE) or "").strip()
+            )
+            snap[key] = extract_snapshot_value(
+                li.data(_SEL_RAW_NUMS_ROLE),
+                column=column,
+                visible=bool(li.data(_SEL_VIS_ROLE)),
+                unavailable=unavail,
+                compare_active=compare_on,
+            )
+        return snap
+
+    def sort_by_column(self, column: str, ascending: bool | None = None, *, resnapshot: bool = True) -> None:
+        col = str(column or "default").strip().lower()
+        if col == "default":
+            self.restore_default_sort()
+            return
+        if ascending is None:
+            if col in NUMERIC_SORT_COLUMNS:
+                # Cycle for numeric columns: desc (fresh snapshot) -> asc (fresh snapshot) -> default
+                if self._sort_state.column != col:
+                    asc = False
+                elif not self._sort_state.ascending:
+                    asc = True
+                else:
+                    self.restore_default_sort()
+                    return
+            else:
+                # Cycle for static columns (name/unit): asc -> desc -> default
+                if self._sort_state.column != col:
+                    asc = True
+                elif self._sort_state.ascending:
+                    asc = False
+                else:
+                    self.restore_default_sort()
+                    return
+        else:
+            asc = bool(ascending)
+
+        snap = (
+            self._capture_sort_snapshot(col)
+            if (col in NUMERIC_SORT_COLUMNS and (resnapshot or self._sort_state.column != col))
+            else dict(self._sort_state.snapshot)
+        )
+        self._sort_state = SortState(column=col, ascending=asc, snapshot=snap)
+        self.sort_banner.sync_state(self._sort_state)
+        self._sync_sort_header_labels()
+        self._sync_drag_lock_state()
+        self._rebuild_visual_rows()
+
+    def _sync_drag_lock_state(self) -> None:
+        if not self._workspace_columns:
+            return
+        is_en = i18n.current_language() == "en"
+        if not self._sort_state.is_default:
+            reason = (
+                "Non-default sort active — click 'Default order' before dragging to reorder lanes"
+                if is_en
+                else "当前处于排序展示模式，请点击「恢复默认」后再拖拽调整泳道"
+            )
+            self.list.set_drag_locked(True, reason)
+        elif self._filter_query:
+            reason = (
+                "Filter active — clear filter before dragging to reorder lanes"
+                if is_en
+                else "筛选状态下禁用拖拽重排，请先清除筛选"
+            )
+            self.list.set_drag_locked(True, reason)
+        else:
+            self.list.set_drag_locked(False, "")
+
+    def _sync_sort_header_labels(self) -> None:
+        if not self._workspace_columns:
+            return
+        is_en = i18n.current_language() == "en"
+        col = self._sort_state.column
+        arrow = (" ↑" if self._sort_state.ascending else " ↓") if not self._sort_state.is_default else ""
+        base_name = "Signal" if is_en else "信号"
+        if col == "name":
+            self._lbl_name_col.setText(base_name + arrow)
+        elif col == "unit":
+            self._lbl_name_col.setText(f"{base_name} · {'Unit' if is_en else '单位'}{arrow}")
+        else:
+            self._lbl_name_col.setText(base_name)
+        for c_tag, lbl in zip(("a", "b", "dy"), self._extra_col_labels):
+            raw_t = {"a": "A", "b": "B", "dy": "ΔY"}[c_tag]
+            lbl.setText(raw_t + (arrow if col == c_tag else ""))
+        # Refresh Y header text (preserving Y / Y (C) / Y (A) source suffix)
+        base_y = getattr(self, "_base_y_col_text", "Y")
+        self._lbl_val_col.setText(base_y + (arrow if col == "y" else ""))
+
+    def _open_sort_button_menu(self) -> None:
+        compare_on = bool(self.list.property("compareRows"))
+        menu = build_sort_menu(
+            self,
+            self._sort_state,
+            compare_active=compare_on,
+            on_select=lambda c, a: self.sort_by_column(c, a, resnapshot=True),
+        )
+        menu.exec(self.btn_sort.mapToGlobal(QPoint(0, self.btn_sort.height())))
+
+    def _apply_local_filter(self) -> None:
+        """仅筛选当前视图列表的展示行；不改动 _order、勾选、显隐、共轴归属或折叠偏好。"""
+        if not self._workspace_columns:
+            return
+        query = signal_search.SignalQuery(self._filter_query)
+        active = bool(query)
+        shown_signals = 0
+        self.list.setUpdatesEnabled(False)
+        try:
+            i = 0
+            n = self.list.count()
+            while i < n:
+                it = self.list.item(i)
+                if it is None:
+                    i += 1
+                    continue
+                if self.list.is_group_header(it):
+                    gname = str(it.data(_SEL_GROUP_HEADER_ROLE) or "").strip()
+                    members = self.list._group_member_items(it)  # noqa: SLF001
+                    if not active:
+                        collapsed = gname in self._collapsed_groups
+                        it.setData(_SEL_GROUP_COLLAPSED_ROLE, collapsed)
+                        it.setHidden(False)
+                        for m in members:
+                            m.setHidden(collapsed)
+                            if not collapsed:
+                                shown_signals += 1
+                    else:
+                        group_match = query.matches(gname)
+                        matched_members: list[QListWidgetItem] = []
+                        for m in members:
+                            hay = " ".join(
+                                str(m.data(role) or "")
+                                for role in (
+                                    _SEL_NAME_ROLE,
+                                    _SEL_CTX_ROLE,
+                                    _SEL_KEY_ROLE,
+                                    _SEL_UNIT_ROLE,
+                                    _SEL_GROUP_ROLE,
+                                )
+                            )
+                            is_m = group_match or query.matches(hay)
+                            m.setHidden(not is_m or gname in self._filter_collapsed)
+                            if not is_m and m.isSelected():
+                                m.setSelected(False)
+                            if is_m:
+                                matched_members.append(m)
+                                shown_signals += 1
+                        has_any = bool(matched_members)
+                        it.setHidden(not has_any)
+                        if has_any:
+                            it.setData(_SEL_GROUP_COLLAPSED_ROLE, gname in self._filter_collapsed)
+                    i += 1 + len(members)
+                    continue
+                if not active:
+                    it.setHidden(False)
+                    shown_signals += 1
+                else:
+                    hay = " ".join(
+                        str(it.data(role) or "")
+                        for role in (
+                            _SEL_NAME_ROLE,
+                            _SEL_CTX_ROLE,
+                            _SEL_KEY_ROLE,
+                            _SEL_UNIT_ROLE,
+                            _SEL_DISAMBIG_ROLE,
+                        )
+                    )
+                    matched = query.matches(hay)
+                    it.setHidden(not matched)
+                    if not matched and it.isSelected():
+                        it.setSelected(False)
+                    if matched:
+                        shown_signals += 1
+                i += 1
+        finally:
+            self.list.setUpdatesEnabled(True)
+        show_filter_empty = bool(self._order and active and shown_signals == 0)
+        self._filter_empty_wrap.setVisible(show_filter_empty)
+        if show_filter_empty:
+            self._filter_empty_wrap.setGeometry(self.list.viewport().rect().adjusted(8, 8, -8, -8))
+            self._filter_empty_wrap.raise_()
+        self.list.viewport().update()
+
+    def _fit_cursor_text(self) -> None:
+        if not self._cursor_lines:
+            return
+        # Keep A, B and Δt readable at narrow widths, with full precision on hover.
+        fm = self._lbl_cursor_x.fontMetrics()
+        width = max(100, self.width() - 20)
+        compact = [s.split("  (")[0].replace(": ", " ") for s in self._cursor_lines]
+        options = ["  ·  ".join(self._cursor_lines), "  ".join(compact)]
+        short = [s.removesuffix(" s").rstrip("0").rstrip(".") + "s"
+                 if s.endswith(" s") and "." in s else s for s in compact]
+        options.append("  ".join(short))
+        shown = next((s for s in options if fm.horizontalAdvance(s) <= width), None)
+        if shown is None:
+            shown = fm.elidedText(options[-1], Qt.TextElideMode.ElideRight, width)
+        clocks = [line for line in self._cursor_lines if line.startswith(("A:", "B:", "C:"))]
+        if shown.endswith("…") and any(":" in line[3:] for line in clocks):
+            shown = "\n".join(compact)
+        self._lbl_cursor_x.setWordWrap(False)
+        self._lbl_cursor_x.setText(shown)
+
     def _max_val_col_width_for_header(self) -> int:
+        if self._workspace_columns:
+            vw = max(180, self.list.viewport().width() or self.width())
+            return max(52, min(self.MAX_VAL_COL_WIDTH, vw - 106))
         # 扣除左右边距（10 + 44）、分隔句柄（10）与信号名最小可视宽度（52）
         avail = self._col_header.width() - 10 - 44 - 10 - 52
         if avail < self.MIN_VAL_COL_WIDTH:
@@ -402,12 +812,130 @@ class SelectedSignalsPanel(QFrame):
     def _effective_val_col_width(self) -> int:
         if self._val_col_width is not None:
             return max(self.MIN_VAL_COL_WIDTH, min(self._val_col_width, self._max_val_col_width_for_header()))
-        return min(self.DEFAULT_VAL_COL_WIDTH, self._max_val_col_width_for_header())
+        if self._workspace_columns:
+            vw = max(160, self.list.viewport().width() or self._col_header.width() or self.width())
+            default_w = min(220, 82 + max(0, (vw - 314) // 2))
+        else:
+            default_w = self.DEFAULT_VAL_COL_WIDTH
+        return min(default_w, self._max_val_col_width_for_header())
+
+    def _effective_wide_num_width(self, vw: int) -> int:
+        max_total = max(152, min(640, vw - 108))
+        min_total = min(max_total, 152)
+        if self._wide_num_width is not None:
+            return max(min_total, min(int(self._wide_num_width), max_total))
+        default_total = min(380, max(184, int(vw * 0.58)))
+        return max(min_total, min(default_total, max_total))
+
+    def _measure_val_col_content_width(self, eff_w: int) -> int:
+        """计算当前单列 Y 值与单位的共享列内容宽，保证表头与同列全部行严格右对齐且随分隔线联动。"""
+        cell_w = max(16, eff_w - 9)
+        if not self._items_by_key:
+            return min(cell_w, 73)
+        base_font = self.list.font()
+        val_font = QFont(base_font)
+        val_font.setFamily(theme_loader.mono_font_family())
+        val_font.setStyleHint(QFont.StyleHint.Monospace)
+        val_font = _scaled_font(val_font, -1.5, weight=QFont.Weight.Medium)
+        val_fm = QFontMetrics(val_font)
+        unit_font = _scaled_font(base_font, -2.2, weight=QFont.Weight.Normal)
+        unit_fm = QFontMetricsF(unit_font)
+        show_u = self.show_units() and not self._compact_unit
+
+        rows: list[tuple[str, str]] = []
+        for li in self._items_by_key.values():
+            if li.isHidden() or not bool(li.data(_SEL_VIS_ROLE)):
+                continue
+            if bool(li.data(_SEL_PENDING_ROLE)) or bool(li.data(_SEL_LOADING_ROLE)):
+                continue
+            v_txt = str(li.data(_SEL_VAL_ROLE) or "").strip()
+            if not v_txt or v_txt == "—":
+                continue
+            u_txt = str(li.data(_SEL_UNIT_ROLE) or "").strip() if show_u else ""
+            rows.append((v_txt, u_txt))
+
+        if len(rows) > 14:
+            by_combo = sorted(rows, key=lambda pair: len(pair[0]) * 2 + len(pair[1]), reverse=True)[:6]
+            by_val = sorted(rows, key=lambda pair: len(pair[0]), reverse=True)[:4]
+            by_unit = sorted(rows, key=lambda pair: len(pair[1]), reverse=True)[:4]
+            rows = list(dict.fromkeys(by_combo + by_val + by_unit))
+
+        max_nat = 0
+        for v_txt, u_txt in rows:
+            vw_px = val_fm.horizontalAdvance(v_txt)
+            uw_px = math.ceil(unit_fm.horizontalAdvance(f" {u_txt}")) if u_txt else 0
+            if uw_px > 0 and vw_px + uw_px > cell_w:
+                uw_px = (cell_w - vw_px) if (cell_w - vw_px >= 28) else 0
+            if vw_px + uw_px > max_nat:
+                max_nat = vw_px + uw_px
+        return min(cell_w, max(73, max_nat))
+
+    def _sync_val_col_content_width(self, eff_w: int | None = None) -> None:
+        if not self._workspace_columns or self._wide_compare:
+            return
+        w_eff = self._effective_val_col_width() if eff_w is None else eff_w
+        cell_w = max(16, w_eff - 9)
+        content_w = self._measure_val_col_content_width(w_eff)
+        self.list.setProperty("workspaceValContentWidth", content_w)
+        self._lbl_val_col.setContentsMargins(0, 0, 5 + max(0, cell_w - content_w), 0)
 
     def _sync_val_col_layout(self) -> None:
-        eff_w = self._effective_val_col_width()
-        self._lbl_val_col.setFixedWidth(eff_w)
-        self.list.set_val_col_width(self._val_col_width)
+        if not self._workspace_columns:
+            eff_w = self._effective_val_col_width()
+            self._lbl_val_col.setFixedWidth(eff_w)
+            self.list.set_val_col_width(self._val_col_width)
+            return
+
+        vw = max(160, self.list.viewport().width() or self._col_header.width() or self.width())
+        compare = bool(self.list.property("compareRows"))
+        # 临界宽度带 16px 回差，防止连续拖窄/拖宽时单双行跳动
+        prev_wide = self._wide_compare
+        if not compare:
+            self._wide_compare = False
+        elif prev_wide:
+            self._wide_compare = vw >= 340
+        else:
+            self._wide_compare = vw >= 356
+
+        layout_changed = bool(self.list.property("wideCompare")) != self._wide_compare
+        self.list.setProperty("wideCompare", self._wide_compare)
+
+        scroll = max(0, self._col_header.width() - (self.list.viewport().width() or self._col_header.width()))
+        self._col_header.layout().setContentsMargins(8, 0, max(0, scroll - 2), 0)
+
+        if self._wide_compare:
+            total_w = self._effective_wide_num_width(vw)
+            self.list.setProperty("workspaceNumWidth", total_w)
+            base_cw = total_w // 4
+            rem = total_w - base_cw * 4
+            widths = [base_cw + (1 if i < rem else 0) for i in range(4)]
+            self._lbl_val_col.setFixedWidth(widths[0])
+            self._lbl_val_col.setContentsMargins(0, 0, 4, 0)
+            for idx, lbl in enumerate(self._extra_col_labels):
+                lbl.setFixedWidth(widths[idx + 1])
+                lbl.setContentsMargins(0, 0, 5 if idx == 2 else 4, 0)
+                lbl.setVisible(True)
+            self.list.set_val_col_width(widths[0])
+        else:
+            for lbl in self._extra_col_labels:
+                lbl.setVisible(False)
+            eff_w = self._effective_val_col_width()
+            # 单位集中显示的临界宽度同样带回差；用户手动拖宽 Y 列后允许展开长单位
+            auto_narrow = self._val_col_width is None
+            if self._compact_unit:
+                self._compact_unit = eff_w < 82 or (auto_narrow and vw < 268)
+            else:
+                self._compact_unit = eff_w < 74 or (auto_narrow and vw < 256)
+            self.list.setProperty("compactUnit", self._compact_unit)
+            self._lbl_val_col.setFixedWidth(eff_w)
+            self._sync_val_col_content_width(eff_w)
+            self.list.set_val_col_width(eff_w)
+
+        self._col_header.layout().activate()
+        self._fit_cursor_text()
+        if layout_changed:
+            self.list.doItemsLayout()
+        self.list.viewport().update()
 
     def val_col_width(self) -> int | None:
         """返回用户手动调节后的 Y 值列宽（px）；``None`` 表示自动宽度。"""
@@ -429,25 +957,139 @@ class SelectedSignalsPanel(QFrame):
 
     def reset_val_col_width(self) -> None:
         """双击分隔线恢复「信号名 / Y 值」默认列宽。"""
+        if self._workspace_columns and self._wide_compare:
+            self._wide_num_width = None
+            theme_tokens.save_ui_prefs({"workspace_compare_width": None})
+            self._sync_val_col_layout()
+            return
         self.set_val_col_width(None, persist=True)
 
     def _on_col_drag_started(self) -> None:
-        self._drag_start_val_w = self._effective_val_col_width()
+        if self._workspace_columns and self._wide_compare:
+            vw = max(160, self.list.viewport().width() or self.width())
+            self._drag_start_val_w = self._effective_wide_num_width(vw)
+        else:
+            self._drag_start_val_w = self._effective_val_col_width()
+        if self._workspace_columns:
+            self._guide.setStyleSheet(f"background:{theme_tokens.current().accent};border:0")
+            self._guide.show()
+            self._guide.raise_()
+            self._move_guide()
+
+    def _move_guide(self) -> None:
+        handle = self._col_resize_handle
+        x = self.list.viewport().mapFromGlobal(handle.mapToGlobal(handle.rect().topRight())).x()
+        self._guide.setGeometry(x, 0, 1, self.list.viewport().height())
 
     def _on_col_drag_moved(self, dx: int) -> None:
-        # 向左拖（dx < 0）加宽右侧「Y 值」列、缩窄「信号名」列；向右拖则相反
-        self.set_val_col_width(self._drag_start_val_w - int(dx), persist=False)
+        # 向左拖（dx < 0）加宽右侧数值列、缩窄「信号」列；向右拖则相反
+        if self._workspace_columns and self._wide_compare:
+            self._wide_num_width = self._drag_start_val_w - int(dx)
+            self._sync_val_col_layout()
+        else:
+            self.set_val_col_width(self._drag_start_val_w - int(dx), persist=False)
+        if self._workspace_columns:
+            self._move_guide()
 
     def _on_col_drag_finished(self) -> None:
+        if self._workspace_columns:
+            self._guide.hide()
+            if self._wide_compare:
+                self._wide_num_width = self._effective_wide_num_width(self.list.viewport().width())
+                theme_tokens.save_ui_prefs({"workspace_compare_width": self._wide_num_width})
+                return
         if self._val_col_width is not None:
             theme_tokens.save_ui_prefs({"legend_val_col_width": self._val_col_width})
 
     def eventFilter(self, watched, event) -> bool:  # noqa: N802
         if watched is self.list.viewport() and event.type() == QEvent.Type.Resize:
             self._empty_label.setGeometry(self.list.viewport().rect().adjusted(10, 8, -10, -8))
+            if self._filter_empty_wrap.isVisible():
+                self._filter_empty_wrap.setGeometry(self.list.viewport().rect().adjusted(8, 8, -8, -8))
+            if self._workspace_columns:
+                self._sync_val_col_layout()
         elif watched is self._col_header and event.type() == QEvent.Type.Resize:
             self._sync_val_col_layout()
+        elif self._workspace_columns and event.type() == QEvent.Type.MouseButtonPress:
+            if event.button() == Qt.MouseButton.RightButton and (
+                watched is self._col_header
+                or watched in (self._lbl_name_col, self._lbl_val_col, *self._extra_col_labels)
+            ):
+                menu = build_sort_menu(
+                    self,
+                    self._sort_state,
+                    compare_active=bool(self.list.property("compareRows")),
+                    on_select=lambda c, a: self.sort_by_column(c, a, resnapshot=True),
+                )
+                menu.exec(event.globalPosition().toPoint())
+                return True
+            if event.button() == Qt.MouseButton.LeftButton:
+                if watched is self._lbl_name_col:
+                    self.sort_by_column("name")
+                    return True
+                if watched is self._lbl_val_col:
+                    self.sort_by_column("y")
+                    return True
+                for c_tag, lbl in zip(("a", "b", "dy"), self._extra_col_labels):
+                    if watched is lbl:
+                        self.sort_by_column(c_tag)
+                        return True
         return super().eventFilter(watched, event)
+
+    def _build_item_base_tip(self, li: QListWidgetItem) -> str:
+        """构造信号行基础悬浮提示：原型模式去掉整串操作说明，仅保留名称、来源、单位、公式、共轴与加载/异常状态。"""
+        name = str(li.data(_SEL_NAME_ROLE) or li.data(_SEL_KEY_ROLE) or "")
+        unit = str(li.data(_SEL_UNIT_ROLE) or "").strip()
+        ctx = str(li.data(_SEL_CTX_ROLE) or "").strip()
+        disambig = str(li.data(_SEL_DISAMBIG_ROLE) or "").strip()
+        line_style = str(li.data(_SEL_LINE_STYLE_ROLE) or "line")
+        group_name = str(li.data(_SEL_GROUP_ROLE) or "").strip()
+        is_computed = bool(li.data(_SEL_COMPUTED_ROLE))
+        missing_reason = str(li.data(_SEL_MISSING_REASON_ROLE) or "").strip()
+        expr_text = str(li.data(_SEL_EXPR_ROLE) or "").strip()
+        loading = bool(li.data(_SEL_LOADING_ROLE))
+        pending = bool(li.data(_SEL_PENDING_ROLE))
+        is_en = i18n.current_language() == "en"
+        prefix = "ƒ " if is_computed else ""
+
+        if self._workspace_columns:
+            src_sfx = f" ({disambig})" if disambig else ""
+            tip = f"{prefix}{name}{src_sfx}" + (f" [{unit}]" if unit else "")
+        else:
+            ls_label = LINE_STYLE_LABELS.get(line_style, "折线")
+            tip = f"{prefix}{name} [{unit}] · {ls_label}" if unit else f"{prefix}{name} · {ls_label}"
+        if is_computed and expr_text:
+            tip += (f"\nFormula: {expr_text}" if is_en else f"\n公式：{expr_text}")
+        if missing_reason:
+            tip += (f"\n⚠ Cannot compute: {missing_reason}" if is_en else f"\n⚠ 无法计算：{missing_reason}")
+        if group_name:
+            tip += (f"\nCo-axis: {group_name}" if is_en else f"\n共轴组：{group_name}")
+        if ctx:
+            tip += f"\n{ctx}"
+        if loading:
+            tip += (
+                "\nSampling message from BLF in background…"
+                if is_en
+                else "\n后台正在从 BLF 补采该报文，完成后自动显示曲线"
+            )
+        elif pending:
+            tip += (
+                "\nNot yet loaded in active plot session; click Start/Refresh preview"
+                if is_en
+                else "\n尚未载入当前波形会话，点击「开始预览 / 刷新」加载"
+            )
+        elif not self._workspace_columns:
+            tip += "\n点击勾选框显隐 · 点击线型色标改色 · 点击 ⚙ 调曲线样式 · 双击独奏 · 多选右键可合并共轴组"
+        return tip
+
+    def refresh_tooltips(self) -> None:
+        """在语言、单位、共轴或加载态变化后刷新各行基础提示与当前读数提示。"""
+        for li in self._items_by_key.values():
+            tip = self._build_item_base_tip(li)
+            li.setData(_SEL_BASE_TIP_ROLE, tip)
+            li.setToolTip(tooltip_text(tip) if self._workspace_columns else tip)
+        if self._last_cursor_payload is not None:
+            self.update_cursor_readout(self._last_cursor_payload)
 
     def keys(self) -> list[str]:
         return list(self._order)
@@ -471,6 +1113,34 @@ class SelectedSignalsPanel(QFrame):
                 self._items_by_key.clear()
                 self._order = []
                 built: list[tuple[str, QListWidgetItem, str]] = []
+                # 预统计同名信号：同名项自动保留可区分的通道/来源/报文上下文
+                name_buckets: dict[str, list[dict]] = {}
+                for entry in items:
+                    k_tmp = str(entry.get("key") or "")
+                    if not k_tmp:
+                        continue
+                    nm_tmp = str(entry.get("signal") or entry.get("name") or k_tmp)
+                    name_buckets.setdefault(nm_tmp, []).append(entry)
+                disambig_by_key: dict[str, str] = {}
+                for nm_tmp, bucket in name_buckets.items():
+                    if len(bucket) <= 1:
+                        continue
+                    def origin(e):
+                        key = e["key"]
+                        if key.startswith("calc/"):
+                            return "ƒ"
+                        if key.startswith("ext/"):
+                            return str(e.get("message") or key.split("/")[1])
+                        return f"Ch{e['channel']}" if e.get("channel") is not None else ""
+
+                    tags = [origin(e) for e in bucket]
+                    counts = Counter(tags)
+                    for e, tag in zip(bucket, tags):
+                        key = e["key"]
+                        if counts[tag] > 1:
+                            suffix = key.split("/")[1] if key.startswith(("ext/", "calc/")) else e.get("message")
+                            tag = f"{tag}·{suffix}" if suffix else key
+                        disambig_by_key[key] = tag or key
                 for entry in items:
                     key = str(entry.get("key") or "")
                     if not key or key in self._items_by_key:
@@ -479,7 +1149,8 @@ class SelectedSignalsPanel(QFrame):
                     unit = str(entry.get("unit") or "").strip()
                     ch = entry.get("channel")
                     msg = str(entry.get("message") or "").strip()
-                    ctx = f"Ch{ch} · {msg}" if (ch is not None and msg) else (msg or (f"Ch{ch}" if ch is not None else ""))
+                    ctx = msg if key.startswith(("ext/", "calc/")) or ch is None else f"Ch{ch} · {msg}".rstrip(" ·")
+                    disambig = disambig_by_key.get(key, "")
                     color = str(entry.get("color") or "")
                     visible = bool(entry.get("visible", True))
                     pending = bool(entry.get("pending", False))
@@ -489,6 +1160,8 @@ class SelectedSignalsPanel(QFrame):
                     group_color = str(entry.get("group_color") or "")
                     is_computed = bool(entry.get("computed", False) or key.startswith("calc/"))
                     missing_reason = str(entry.get("missing_reason") or "")
+                    calc_error = str(entry.get("calc_error") or "")
+                    has_enum_flag = bool(entry.get("has_enum", False))
                     expr_text = str(entry.get("expr") or "")
                     # 先不挂到列表：等统计完真实共轴组后再按“组头 + 成员”的层级加入
                     li = QListWidgetItem()
@@ -496,6 +1169,7 @@ class SelectedSignalsPanel(QFrame):
                     li.setData(_SEL_NAME_ROLE, name)
                     li.setData(_SEL_UNIT_ROLE, unit)
                     li.setData(_SEL_CTX_ROLE, ctx)
+                    li.setData(_SEL_DISAMBIG_ROLE, disambig)
                     li.setData(_SEL_COLOR_ROLE, color)
                     li.setData(_SEL_VIS_ROLE, visible)
                     li.setData(_SEL_PENDING_ROLE, pending)
@@ -505,24 +1179,9 @@ class SelectedSignalsPanel(QFrame):
                     li.setData(_SEL_GROUP_COLOR_ROLE, group_color)
                     li.setData(_SEL_COMPUTED_ROLE, is_computed)
                     li.setData(_SEL_MISSING_REASON_ROLE, missing_reason)
-                    ls_label = LINE_STYLE_LABELS.get(line_style, "折线")
-                    tip = f"{'ƒ ' if is_computed else ''}{name} [{unit}] · {ls_label}" if unit else f"{'ƒ ' if is_computed else ''}{name} · {ls_label}"
-                    if is_computed and expr_text:
-                        tip += f"\n公式：{expr_text}"
-                    if missing_reason:
-                        tip += f"\n⚠ 无法计算：{missing_reason}"
-                    if group_name:
-                        tip += f"\n共轴组：{group_name}"
-                    if ctx:
-                        tip += f"\n{ctx}"
-                    if loading:
-                        tip += "\n后台正在从 BLF 补采该报文，完成后自动显示曲线"
-                    elif pending:
-                        tip += "\n尚未载入当前波形会话，点击「开始预览 / 刷新」加载"
-                    else:
-                        tip += "\n点击勾选框显隐 · 点击线型色标改色 · 点击 ⚙ 调曲线样式 · 双击独奏 · 多选右键可合并共轴组"
-                    li.setData(_SEL_BASE_TIP_ROLE, tip)
-                    li.setToolTip(tip)
+                    li.setData(_SEL_CALC_ERROR_ROLE, calc_error)
+                    li.setData(_SEL_HAS_ENUM_ROLE, has_enum_flag)
+                    li.setData(_SEL_EXPR_ROLE, expr_text)
                     li.setSizeHint(QSize(0, _SelectedSignalDelegate.ROW_H))
                     self._items_by_key[key] = li
                     self._order.append(key)
@@ -542,41 +1201,99 @@ class SelectedSignalsPanel(QFrame):
                     if gname not in valid_groups:
                         _li.setData(_SEL_GROUP_ROLE, "")
                         _li.setData(_SEL_GROUP_COLOR_ROLE, "")
-                placed_groups: set[str] = set()
-                for _key, _li, gname in built:
-                    if gname in valid_groups:
-                        if gname in placed_groups:
-                            continue
-                        placed_groups.add(gname)
-                        gcolor = colors.get(gname, "")
-                        header = QListWidgetItem()
-                        header.setData(_SEL_GROUP_HEADER_ROLE, gname)
-                        header.setData(_SEL_GROUP_COUNT_ROLE, int(counts[gname]))
-                        header.setData(_SEL_GROUP_COLOR_ROLE, gcolor)
-                        collapsed = gname in self._collapsed_groups
-                        header.setData(_SEL_GROUP_COLLAPSED_ROLE, collapsed)
-                        header.setFlags(Qt.ItemFlag.ItemIsEnabled)
-                        header.setSizeHint(QSize(0, _SelectedSignalDelegate.HEADER_H))
-                        header.setToolTip(f"{gname} · {counts[gname]} 条信号（点击折叠 / 展开）")
-                        self.list.addItem(header)
-                        for _k2, member, g2 in built:
-                            if g2 != gname:
-                                continue
-                            self.list.addItem(member)
-                            if _k2 in selected_keys:
-                                member.setSelected(True)
-                            member.setHidden(collapsed)
-                    else:
-                        self.list.addItem(_li)
-                        if _key in selected_keys:
-                            _li.setSelected(True)
+                    tip = self._build_item_base_tip(_li)
+                    _li.setData(_SEL_BASE_TIP_ROLE, tip)
+                    _li.setToolTip(tooltip_text(tip) if self._workspace_columns else tip)
+                self._place_hierarchy_items(selected_keys)
             finally:
                 self.list.setUpdatesEnabled(True)
         finally:
             self._guard = False
         if self._last_cursor_payload is not None:
             self.update_cursor_readout(self._last_cursor_payload)
+        self._apply_local_filter()
         self._sync_header()
+        self.list.viewport().update()
+
+    def _place_hierarchy_items(self, selected_keys: set[str]) -> None:
+        """Populate ``self.list`` from ``self._order`` and ``self._items_by_key`` honoring ``self._sort_state``."""
+        group_of_key = {
+            k: str(li.data(_SEL_GROUP_ROLE) or "").strip()
+            for k, li in self._items_by_key.items()
+        }
+        name_of_key = {
+            k: str(li.data(_SEL_NAME_ROLE) or k) + (f" ({li.data(_SEL_DISAMBIG_ROLE)})" if li.data(_SEL_DISAMBIG_ROLE) else "")
+            for k, li in self._items_by_key.items()
+        }
+        unit_of_key = {
+            k: str(li.data(_SEL_UNIT_ROLE) or "").strip()
+            for k, li in self._items_by_key.items()
+        }
+        hierarchy = compute_display_hierarchy(
+            self._order,
+            group_of_key,
+            name_of_key,
+            unit_of_key,
+            self._sort_state if self._workspace_columns else SortState(),
+        )
+        for gname, members in hierarchy:
+            if gname and len(members) >= 2:
+                first_li = self._items_by_key.get(members[0])
+                gcolor = str(first_li.data(_SEL_GROUP_COLOR_ROLE) or "") if first_li is not None else ""
+                header = QListWidgetItem()
+                header.setData(_SEL_GROUP_HEADER_ROLE, gname)
+                header.setData(_SEL_GROUP_COUNT_ROLE, len(members))
+                header.setData(_SEL_GROUP_COLOR_ROLE, gcolor)
+                collapsed = gname in self._collapsed_groups
+                header.setData(_SEL_GROUP_COLLAPSED_ROLE, collapsed)
+                header.setFlags(Qt.ItemFlag.ItemIsEnabled)
+                header.setSizeHint(QSize(0, _SelectedSignalDelegate.HEADER_H))
+                header.setToolTip(
+                    f"{gname} · {len(members)} signals (collapse / expand)"
+                    if i18n.current_language() == "en"
+                    else f"{gname} · {len(members)} 条信号（点击折叠 / 展开）"
+                )
+                self.list.addItem(header)
+                for mk in members:
+                    member = self._items_by_key.get(mk)
+                    if member is None:
+                        continue
+                    self.list.addItem(member)
+                    if mk in selected_keys:
+                        member.setSelected(True)
+                    member.setHidden(collapsed)
+            else:
+                for mk in members:
+                    li = self._items_by_key.get(mk)
+                    if li is None:
+                        continue
+                    self.list.addItem(li)
+                    if mk in selected_keys:
+                        li.setSelected(True)
+
+    def _rebuild_visual_rows(self) -> None:
+        """Re-arrange existing ``QListWidgetItem`` instances for sort changes without losing values or mutating ``_order``."""
+        prev_guard = self._guard
+        self._guard = True
+        try:
+            selected_keys = {
+                str(it.data(_SEL_KEY_ROLE) or "")
+                for it in self.list.selectedItems()
+                if it is not None and it.data(_SEL_KEY_ROLE)
+            }
+            scroll_val = self.list.verticalScrollBar().value()
+            self.list.setUpdatesEnabled(False)
+            try:
+                # Detach signal items without C++ deletion so all roles & live readouts survive intact!
+                while self.list.count() > 0:
+                    self.list.takeItem(0)
+                self._place_hierarchy_items(selected_keys)
+            finally:
+                self.list.setUpdatesEnabled(True)
+            self.list.verticalScrollBar().setValue(scroll_val)
+        finally:
+            self._guard = prev_guard
+        self._apply_local_filter()
         self.list.viewport().update()
 
     def update_cursor_readout(self, payload: dict) -> None:
@@ -594,7 +1311,12 @@ class SelectedSignalsPanel(QFrame):
         tf = str(payload.get("time_format") or "relative_s")
         t_min_str = str(payload.get("t_min_str") or "") or None
         raw_min = float(payload.get("raw_min") or 0.0)
-        cross_day = bool(payload.get("cross_day"))
+        active_times = (ca, cb) if ab_on else ()
+        if single_on:
+            active_times += (cc,)
+        dates = {format_axis_time(t, tf, t_min_str).split(" ")[0]
+                 for t in active_times if t is not None} if tf == "absolute" else set()
+        cross_day = len(dates) > 1
 
         def _fmt_x(t_val: float | None) -> str:
             if t_val is None:
@@ -602,7 +1324,7 @@ class SelectedSignalsPanel(QFrame):
             if tf == "absolute" and t_min_str:
                 return format_tick_time(
                     t_val, tf, t_min_str, decimals=3, raw_min=raw_min,
-                    include_year=not cross_day, include_date=True,
+                    include_year=False, include_date=cross_day,
                 )
             return format_axis_time(t_val, tf, t_min_str, raw_min=raw_min)
 
@@ -622,13 +1344,29 @@ class SelectedSignalsPanel(QFrame):
             elif cb is not None:
                 lines.append(f"B: {_fmt_x(cb)}")
         if lines:
-            self._lbl_cursor_x.setText("\n".join(lines))
+            if self._workspace_columns:
+                self._cursor_lines = lines
+                self._fit_cursor_text()
+                full = list(lines)
+                if tf == "absolute":
+                    for idx, line in enumerate(lines):
+                        tag = line.split(":")[0]
+                        stamp = {"A": ca, "B": cb, "C": cc}.get(tag)
+                        if stamp is not None:
+                            full[idx] = tag + ": " + format_axis_time(stamp, tf, t_min_str)
+                self._lbl_cursor_x.setToolTip("\n".join(full))
+            else:
+                self._lbl_cursor_x.setWordWrap(True)
+                self._lbl_cursor_x.setText("\n".join(lines))
             self._cursor_bar.setVisible(not self._collapsed)
         else:
+            self._cursor_lines = []
             self._cursor_bar.setVisible(False)
 
         # 2) 动态列头
-        if single_on and ab_on:
+        if self._workspace_columns:
+            self._base_y_col_text = "Y (C)" if single_on else "Y"
+        elif single_on and ab_on:
             self._lbl_val_col.setText("Y(C) · ΔY")
         elif single_on:
             self._lbl_val_col.setText("Y (C)")
@@ -641,29 +1379,82 @@ class SelectedSignalsPanel(QFrame):
         row_map = {str(r.get("key") or ""): r for r in (payload.get("rows") or []) if r.get("key")}
         tags = active_tags(payload)
         has_enum = any(row.get("has_enum") for row in row_map.values())
-        if ab_on and has_enum:
+        if not self._workspace_columns and ab_on and has_enum:
             self._lbl_val_col.setText("Y(C/A/B) · ΔY" if single_on else "Y(A/B) · ΔY")
+        compare = self._workspace_columns and ab_on
+        if self._workspace_columns and bool(self.list.property("compareRows")) != compare:
+            self.list.setProperty("compareRows", compare)
+            if not compare and self._sort_state.column in ("a", "b", "dy"):
+                self.restore_default_sort()
+            self._sync_val_col_layout()
+            self.list.doItemsLayout()
+        if compare:
+            source = "c" if single_on else "hover" if payload.get("hover_t") is not None else "a" if ca is not None else "b"
+            self._base_y_col_text = "Y" if source == "hover" else f"Y ({source.upper()})"
+        if self._workspace_columns:
+            self._sync_sort_header_labels()
         for key, li in self._items_by_key.items():
             row = row_map.get(key)
+            if self._workspace_columns and not li.data(_SEL_VIS_ROLE):
+                row = None
+            if row is not None and bool(row.get("has_enum")):
+                li.setData(_SEL_HAS_ENUM_ROLE, True)
             base_tip = str(li.data(_SEL_BASE_TIP_ROLE) or "")
             if row is None:
                 li.setData(_SEL_VAL_ROLE, "")
+                if self._workspace_columns:
+                    li.setData(_SEL_COMPARE_ROLE, None)
+                    li.setData(_SEL_RAW_NUMS_ROLE, None)
                 li.setToolTip(base_tip)
                 continue
             unit = str(row.get("unit") or "").strip()
             dec = row.get("decimals")
             dec_i = int(dec) if isinstance(dec, int) and 0 <= dec <= 6 else None
             li.setData(_SEL_UNIT_ROLE, unit)
+            is_enum_row = bool(row.get("has_enum"))
+            if compare:
+                primary = payload_reading(row, source)
+                li.setData(_SEL_VAL_ROLE, primary.legend(dec_i))
+                if is_enum_row:
+                    ra = payload_reading(row, "a").legend(dec_i)
+                    rb = payload_reading(row, "b").legend(dec_i)
+                    rdy = _fmt_legend_val(row.get("delta"), decimals=dec_i, signed=True)
+                    values = [ra, rb, rdy]
+                    li.setData(_SEL_RAW_NUMS_ROLE, (None, None, None, row.get("delta")))
+                else:
+                    values = [_fmt_legend_val(row.get(field), decimals=dec_i, signed=field == "delta")
+                              for field in ("val_a", "val_b", "delta")]
+                    raw_y = row.get("val_c" if source == "c" else "hover_val" if source == "hover" else f"val_{source}")
+                    li.setData(_SEL_RAW_NUMS_ROLE, (raw_y, row.get("val_a"), row.get("val_b"), row.get("delta")))
+                li.setData(_SEL_COMPARE_ROLE, values)
+                parts = cursor_parts(row, tags, unit=unit)
+                if source == "hover" and (primary.value is not None or primary.label):
+                    parts.insert(0, "Y " + primary.legend(dec_i, unit=unit))
+                li.setToolTip(tooltip_text("\n".join(filter(None, (base_tip, " · ".join(parts))))))
+                continue
+            if self._workspace_columns:
+                raw_y_single = None if is_enum_row else (row.get("val_c") if single_on else row.get("hover_val"))
+                li.setData(_SEL_RAW_NUMS_ROLE, (raw_y_single,))
             if row.get("has_enum"):
                 hover = payload_reading(row, "hover")
-                if tags:
+                if self._workspace_columns:
+                    reading = payload_reading(row, "c") if single_on else hover
+                    val_str = reading.legend(dec_i)
+                    tag_prefix = "C " if single_on else "Y "
+                    extra = (
+                        [tag_prefix + reading.legend(dec_i, unit=unit)]
+                        if (reading.value is not None or reading.label)
+                        else []
+                    )
+                elif tags:
                     val_str = " · ".join(cursor_parts(row, tags, limit=16, compact=True))
                     extra = cursor_parts(row, tags, unit=unit)
                 else:
                     val_str = hover.legend(dec_i, limit=16)
                     extra = [hover.legend(dec_i, unit=unit)] if hover.label else []
                 li.setData(_SEL_VAL_ROLE, val_str)
-                li.setToolTip(tooltip_text("\n".join(filter(None, (base_tip, " · ".join(extra))))) if extra else base_tip)
+                tip_body = "\n".join(filter(None, (base_tip, " · ".join(extra)))) if extra else base_tip
+                li.setToolTip(tooltip_text(tip_body))
                 continue
             u_sfx = f" {unit}" if unit else ""
             vc = row.get("val_c")
@@ -675,21 +1466,22 @@ class SelectedSignalsPanel(QFrame):
             ea = row.get("enum_a")
             eb = row.get("enum_b")
             eh = row.get("hover_enum")
+            enum_lim = 0 if self._workspace_columns else 16
             if single_on and ab_on and dv is not None:
-                val_str = f"{_fmt_legend_val(vc, decimals=dec_i, enum_label=ec, max_enum_chars=12)} ({_fmt_legend_val(dv, signed=True, decimals=dec_i)})"
+                val_str = f"{_fmt_legend_val(vc, decimals=dec_i, enum_label=ec, max_enum_chars=0 if self._workspace_columns else 12)} ({_fmt_legend_val(dv, signed=True, decimals=dec_i)})"
             elif single_on:
-                val_str = _fmt_legend_val(vc, decimals=dec_i, enum_label=ec, max_enum_chars=16)
+                val_str = _fmt_legend_val(vc, decimals=dec_i, enum_label=ec, max_enum_chars=enum_lim)
             elif ab_on:
                 if dv is not None:
                     val_str = _fmt_legend_val(dv, signed=True, decimals=dec_i)
                 elif va is not None:
-                    val_str = _fmt_legend_val(va, decimals=dec_i, enum_label=ea, max_enum_chars=16)
+                    val_str = _fmt_legend_val(va, decimals=dec_i, enum_label=ea, max_enum_chars=enum_lim)
                 elif vb is not None:
-                    val_str = _fmt_legend_val(vb, decimals=dec_i, enum_label=eb, max_enum_chars=16)
+                    val_str = _fmt_legend_val(vb, decimals=dec_i, enum_label=eb, max_enum_chars=enum_lim)
                 else:
                     val_str = "—"
             else:
-                val_str = _fmt_legend_val(hv, decimals=dec_i, enum_label=eh, max_enum_chars=16)
+                val_str = _fmt_legend_val(hv, decimals=dec_i, enum_label=eh, max_enum_chars=enum_lim)
             li.setData(_SEL_VAL_ROLE, val_str)
             # Tooltip 展示完整 C / A / B / ΔY 数值与 DBC 状态枚举文本
             extra: list[str] = []
@@ -702,12 +1494,14 @@ class SelectedSignalsPanel(QFrame):
                     extra.append(f"B: {_fmt_legend_val(vb, decimals=dec_i, enum_label=eb)}{u_sfx}")
                 if dv is not None:
                     extra.append(f"ΔY: {_fmt_legend_val(dv, signed=True, decimals=dec_i)}{u_sfx}")
+            elif self._workspace_columns and not single_on and hv is not None:
+                extra.append(f"Y {_fmt_legend_val(hv, decimals=dec_i, enum_label=eh)}{u_sfx}")
             elif not single_on and eh:
                 extra.append(f"状态: {_fmt_legend_val(hv, decimals=dec_i, enum_label=eh)}")
-            if extra and base_tip:
-                li.setToolTip(f"{base_tip}\n" + " · ".join(extra))
-            elif base_tip:
-                li.setToolTip(base_tip)
+            tip_out = f"{base_tip}\n" + " · ".join(extra) if (extra and base_tip) else base_tip
+            li.setToolTip(tooltip_text(tip_out) if self._workspace_columns else tip_out)
+        if self._workspace_columns and not self._wide_compare:
+            self._sync_val_col_content_width()
         self.list.viewport().update()
 
     def set_style_open_state(self, is_open: bool) -> None:
@@ -725,6 +1519,8 @@ class SelectedSignalsPanel(QFrame):
         if bool(self.list._show_units) == flag:  # noqa: SLF001
             return
         self.list._show_units = flag  # noqa: SLF001
+        if self._workspace_columns and not self._wide_compare:
+            self._sync_val_col_content_width()
         self.list.viewport().update()
         if emit:
             self.show_units_toggled.emit(flag)
@@ -739,7 +1535,14 @@ class SelectedSignalsPanel(QFrame):
         self._session_active = bool(session_active)
         known = session_known_keys if session_known_keys is not None else set(color_map.keys())
         loading_set = set(loading_keys or ())
+        tip_changed = False
         for key, li in self._items_by_key.items():
+            prev_visible = bool(li.data(_SEL_VIS_ROLE))
+            prev_pending = bool(li.data(_SEL_PENDING_ROLE))
+            prev_loading = bool(li.data(_SEL_LOADING_ROLE))
+            prev_ls = str(li.data(_SEL_LINE_STYLE_ROLE) or "line")
+            prev_unit = str(li.data(_SEL_UNIT_ROLE) or "")
+            prev_grp = str(li.data(_SEL_GROUP_ROLE) or "")
             if session_active:
                 in_session = key in known
                 li.setData(_SEL_VIS_ROLE, key in visible_keys)
@@ -759,7 +1562,25 @@ class SelectedSignalsPanel(QFrame):
                 grp = group_map.get(key)
                 li.setData(_SEL_GROUP_ROLE, grp[0] if grp else "")
                 li.setData(_SEL_GROUP_COLOR_ROLE, grp[1] if grp else "")
+            if (
+                bool(li.data(_SEL_VIS_ROLE)) != prev_visible
+                or bool(li.data(_SEL_PENDING_ROLE)) != prev_pending
+                or bool(li.data(_SEL_LOADING_ROLE)) != prev_loading
+                or str(li.data(_SEL_LINE_STYLE_ROLE) or "line") != prev_ls
+                or str(li.data(_SEL_UNIT_ROLE) or "") != prev_unit
+                or str(li.data(_SEL_GROUP_ROLE) or "") != prev_grp
+            ):
+                new_tip = self._build_item_base_tip(li)
+                li.setData(_SEL_BASE_TIP_ROLE, new_tip)
+                li.setToolTip(tooltip_text(new_tip) if self._workspace_columns else new_tip)
+                tip_changed = True
+        if tip_changed and self._last_cursor_payload is not None:
+            self.update_cursor_readout(self._last_cursor_payload)
+        elif self._workspace_columns and not self._wide_compare:
+            self._sync_val_col_content_width()
         self._sync_header()
+        if tip_changed and self._sort_state.column == "unit":
+            self._rebuild_visual_rows()
         self.list.viewport().update()
 
     def _sync_header(self) -> None:
@@ -799,6 +1620,8 @@ class SelectedSignalsPanel(QFrame):
         self._empty_label.setVisible(total == 0)
         if total == 0:
             self._empty_label.setGeometry(self.list.viewport().rect().adjusted(10, 8, -10, -8))
+            if self._workspace_columns:
+                self._sync_val_col_layout()
 
     def _on_all_visible_clicked(self, checked: bool) -> None:
         if self._guard or not self._order:
@@ -815,6 +1638,13 @@ class SelectedSignalsPanel(QFrame):
         # 折叠态只属于图例展示层：不改 _order、不改信号显隐、不触发重绘画布
         name = str(group_name or "").strip()
         if not name:
+            return
+        if self._workspace_columns and self._filter_query:
+            if collapsed:
+                self._filter_collapsed.add(name)
+            else:
+                self._filter_collapsed.discard(name)
+            self._apply_local_filter()
             return
         if collapsed:
             self._collapsed_groups.add(name)
@@ -866,11 +1696,16 @@ class SelectedSignalsPanel(QFrame):
         self._on_context_menu(local_pos)
 
     def _on_context_menu(self, pos: QPoint) -> None:
+        if callable(self.context_menu_handler):
+            self.context_menu_handler(pos)
+            return
         item = self.list.itemAt(pos)
         menu = QMenu(self)
         act_units = menu.addAction("Y 值后显示单位")
         act_units.setCheckable(True)
         act_units.setChecked(self.show_units())
+        if self.batch_action is not None:
+            menu.addAction(self.batch_action)
         if self.list.is_group_header(item):
             # 组级右键菜单：管理真实共轴组（折叠只影响图例展示）
             header_group = str(item.data(_SEL_GROUP_HEADER_ROLE) or "").strip() if item is not None else ""
@@ -1081,6 +1916,8 @@ class SelectedSignalsPanel(QFrame):
         return bool(self._collapsed)
 
     def set_collapsed(self, collapsed: bool, *, emit: bool = False) -> None:
+        if self._workspace_columns and collapsed:
+            return
         flag = bool(collapsed)
         if flag == self._collapsed:
             return
@@ -1159,14 +1996,25 @@ class SelectedSignalsPanel(QFrame):
     def apply_theme(self) -> None:
         pal = theme_tokens.current()
         mono = '"JetBrains Mono", "SF Mono", "Menlo", "Consolas", monospace'
-        self.btn_collapse.setIcon(
-            ui_icons.icon("chevron-right" if self._collapsed else "chevron-down", size=15)
-        )
+        if self._workspace_columns:
+            self.btn_collapse.setIcon(QIcon())
+        else:
+            self.btn_collapse.setIcon(
+                ui_icons.icon("chevron-right" if self._collapsed else "chevron-down", size=15)
+            )
         self.btn_style_toggle.setIcon(ui_icons.icon("gear", size=15))
         self.btn_clear.setIcon(ui_icons.icon("trash", size=15))
         self.btn_popout.setIcon(ui_icons.icon("popout", size=14))
-        self.btn_popout.setToolTip(i18n.tr("弹出为独立悬浮窗（关闭后自动回到右侧栏）"))
+        if not self._workspace_columns:
+            self.btn_popout.setToolTip(i18n.tr("弹出为独立悬浮窗（关闭后自动回到右侧栏）"))
         self._sync_pin_icon()
+        self._search_wrap.setStyleSheet(
+            f"QFrame#selectedLocalSearchWrap {{ background: {pal.surface}; border-bottom: 1px solid {pal.border}; }}"
+            f"QLineEdit#selectedLocalSearchEdit {{ background: {pal.control}; color: {pal.text_primary}; "
+            f"border: 1px solid {pal.border}; border-radius: 4px; padding: 0 6px; font-size: 11.5px; }}"
+            f"QLineEdit#selectedLocalSearchEdit:focus {{ border-color: {pal.accent}; background: {pal.surface}; }}"
+        )
+        self._filter_empty_wrap.setStyleSheet("QFrame#selectedFilterEmptyWrap { background: transparent; border: 0; }")
         self._cursor_bar.setStyleSheet(
             f"QFrame#legendCursorBar {{ background: {pal.accent_soft_bg}; "
             f"border-bottom: 1px solid {pal.accent_soft_border}; }}"
@@ -1177,6 +2025,9 @@ class SelectedSignalsPanel(QFrame):
             f"QFrame#legendColHeader {{ background: {pal.surface_header}; "
             f"border-bottom: 1px solid {pal.border}; }}"
             f"QLabel#legendColLabel {{ color: {pal.text_muted}; font-size: 10px; font-weight: 600; }}"
+            f"QLabel#legendExtraColLabel {{ color: {pal.text_muted}; font-size: 10px; font-weight: 600; "
+            f"border-left: 1px solid {pal.border}; }}"
         )
+        self.sort_banner.apply_theme()
         self._col_resize_handle.update()
         self.list.viewport().update()

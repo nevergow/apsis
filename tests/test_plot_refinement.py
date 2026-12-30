@@ -8,6 +8,7 @@ from PySide6.QtTest import QTest
 
 from gui import plot_render_buffer, plot_view
 from make_plot_perf_fixture import generate
+from test_dbc_enum_gui import _move_mouse
 from tests.test_export_formula import app, _wait
 
 
@@ -76,7 +77,7 @@ def test_cursor_motion_reuses_static_viewport_layer(app, monkeypatch):
         original = canvas._draw_series
         monkeypatch.setattr(canvas, "_draw_series", lambda painter, key: (painted.append(key), original(painter, key))[1])
         x = round(canvas._time_rect().center().x())
-        QTest.mouseMove(canvas, QPoint(x, 75))
+        _move_mouse(canvas, QPoint(x, 75))
         _wait(app, lambda: canvas.backing_counts()[1] > hits, 5, "hover blit")
         canvas.set_ab_mode(True)
         app.processEvents()

@@ -78,6 +78,7 @@ a = Analysis(
         "external_align_dialog",
         "project_session",
         "export_formula_panel",
+        "batch_export",
         "export_defaults",
         "i18n",
         "blf_widgets",
@@ -96,6 +97,21 @@ a = Analysis(
         "event_search_panel",
         "event_search_dock",
         "platform_polish",
+        "workspace_prototype",
+        "workspace_layout",
+        "workspace_aux_dock",
+        "workspace_sources",
+        "workspace_library",
+        "workspace_signal_sort_drag",
+        "workspace_signal_sort",
+        "workspace_controls",
+        "workspace_plot_settings",
+        "plot_toolbar",
+        "workspace_menus",
+        "workspace_property_widgets",
+        "workspace_property_rows",
+        "workspace_property_edits",
+        "workspace_property_changes",
         "theme_loader",
         "selftest_core",
         "selftest_convert",
@@ -202,6 +218,7 @@ a = Analysis(
 # QtDBus，因此仅排除 PySide6/QtDBus Python 绑定，Windows 上完整排除 QtDBus）。
 _QT_EXCLUDED_SUBSTRINGS = (
     "qtvirtualkeyboard",
+    "qt6virtualkeyboard",
     "qtqml",
     "qt6qml",
     "pyside6qml",
@@ -232,6 +249,24 @@ _QT_EXCLUDED_SUBSTRINGS = (
 )
 if sys.platform == "win32":
     _QT_EXCLUDED_SUBSTRINGS += ("qtdbus", "qt6dbus")
+elif sys.platform.startswith("linux"):
+    # Linux 桌面统一走 xcb（X11 / XWayland）与 offscreen；排除仅 GPL/商业授权的
+    # QtWayland 以及依赖已排除的 QtOpenGL/QtNetwork/QtSvg 的嵌入式/VNC/Wayland 插件，
+    # 保证 onedir 产物零悬空 .so 引用且满足许可边界。
+    _QT_EXCLUDED_SUBSTRINGS += (
+        "qtwayland",
+        "qt6wayland",
+        "wlshellintegration",
+        "plugins/wayland-",
+        "platforms/libqwayland",
+        "egldeviceintegrations/",
+        "qt6eglfs",
+        "platforms/libqeglfs",
+        "platforms/libqminimalegl",
+        "platforms/libqvnc",
+        "platforms/libqvkkhrdisplay",
+        "platforms/libqlinuxfb",
+    )
 
 
 def _is_excluded_qt_entry(entry) -> bool:

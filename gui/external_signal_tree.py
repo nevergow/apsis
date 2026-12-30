@@ -31,6 +31,8 @@ try:
         NODE_CHANNEL,
         NODE_MESSAGE,
         NODE_SIGNAL,
+        SOURCE_KIND_ROLE,
+        UNIT_ROLE,
     )
 except ImportError:  # pragma: no cover - 作为包导入
     from gui.check_delegate import PLOT_COLOR_ROLE, PLOT_VIS_ROLE  # type: ignore
@@ -42,6 +44,8 @@ except ImportError:  # pragma: no cover - 作为包导入
         NODE_CHANNEL,
         NODE_MESSAGE,
         NODE_SIGNAL,
+        SOURCE_KIND_ROLE,
+        UNIT_ROLE,
     )
 
 #: 外部数据顶层节点 / 叶子的占位通道号（真实通道为 1..64，0 为未知）。
@@ -157,6 +161,7 @@ def build_external_group(
         tristate=True,
         channel=EXTERNAL_GROUP_CHANNEL,
     )
+    group.setData("external", SOURCE_KIND_ROLE)
     labels = external_source_labels(records)
     for rec, fname in zip(records, labels):
         signals = list(getattr(rec, "signals", None) or [])
@@ -212,6 +217,8 @@ def build_external_group(
                 signal=name,
             )
             leaf.setData(key, KEY_ROLE)
+            leaf.setData(unit, UNIT_ROLE)
+            leaf.setData("external", SOURCE_KIND_ROLE)
             leaf.setData(None, PLOT_COLOR_ROLE)
             leaf.setData(None, PLOT_VIS_ROLE)
             checked = _checked_from_snapshot(key, snapshot)

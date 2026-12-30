@@ -70,6 +70,7 @@ class LanePopupWindow(QDialog):
         self.setWindowTitle(title)
         self.resize(980, 520)
 
+        self._review = hasattr(parent, "workspace_prototype")
         self._title = str(title)
         self._keys = [str(k) for k in keys if k]
         self._main = main_canvas
@@ -111,10 +112,24 @@ class LanePopupWindow(QDialog):
         hdr.addWidget(self.btn_ab, 0)
 
         self.btn_fit = QToolButton(bar)
-        self.btn_fit.setObjectName("lanePopupBtn")
-        self.btn_fit.setText(i18n.tr("复位"))
+        self.btn_fit.setObjectName("lanePopupFitBtn")
+        self.btn_fit.setIcon(ui_icons.icon("fit-all", size=13))
+        self.btn_fit.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.btn_fit.setText(i18n.tr("适配"))
+        self.btn_fit.setToolTip(i18n.tr("适配全部（R / F）"))
         self.btn_fit.setFixedHeight(26)
         self.btn_fit.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._fit_menu = QMenu(self)
+        self.act_fit_all = self._fit_menu.addAction(ui_icons.icon("fit-all", size=13), i18n.tr("适配全部"))
+        self.act_fit_x = self._fit_menu.addAction(ui_icons.icon("fit-x", size=13), i18n.tr("适配时间轴 (X)"))
+        self.act_fit_y = self._fit_menu.addAction(ui_icons.icon("fit-y", size=13), i18n.tr("适配 Y 轴量程"))
+        if self._review:
+            self.btn_fit.setMenu(self._fit_menu)
+            self.btn_fit.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
+        else:
+            self.btn_fit.setObjectName("lanePopupBtn")
+            self.btn_fit.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+            self.btn_fit.setToolTip("")
         hdr.addWidget(self.btn_fit, 0)
 
         self.btn_fullscreen = QToolButton(bar)
@@ -137,6 +152,7 @@ class LanePopupWindow(QDialog):
         self.canvas = canvas_factory(self)
         self.canvas.set_mode("lanes" if len(self._keys) == 1 else "unit_lanes")
         self.canvas.context_menu_requested.connect(self._on_canvas_context_menu)
+        self.canvas.y_range_requested.connect(self._prompt_y_range_for_keys)
         self.canvas.lane_style_requested.connect(self._on_signal_menu_requested)
         self.canvas.lane_color_requested.connect(self.color_requested.emit)
         outer.addWidget(self.canvas, 1)
@@ -155,10 +171,15 @@ class LanePopupWindow(QDialog):
         self.readout_popover = ViewRefFloatingWindow(
             self, title_key="实时读数", default_width=760, default_height=280
         )
+        if self._review:
+            self.readout_popover.set_pin_visible(False)
         self.readout_popover.closed.connect(self._on_readout_popover_closed)
 
         self.btn_ab.toggled.connect(self._on_ab_toggled)
         self.btn_fit.clicked.connect(self.canvas.fit_all)
+        self.act_fit_all.triggered.connect(self.canvas.fit_all)
+        self.act_fit_x.triggered.connect(self.canvas.fit_x)
+        self.act_fit_y.triggered.connect(self.canvas.fit_y)
 
         # Shortcuts: Esc closes quickly, F11 toggles fullscreen, R/F fit
         QShortcut(QKeySequence(Qt.Key.Key_Escape), self, activated=self.close)
@@ -306,7 +327,12 @@ class LanePopupWindow(QDialog):
         if comp_edit_map:
             menu.addSeparator()
 
-        act_fit = menu.addAction(ui_icons.icon("fit-all", size=13), i18n.tr("全量复位 (R)"))
+        if self._review:
+            menu.addActions(self._fit_menu.actions())
+            act_fit = None
+            menu.addSeparator()
+        else:
+            act_fit = menu.addAction(ui_icons.icon("fit-all", size=13), i18n.tr("全量复位 (R)"))
         act_ab = menu.addAction(
             ui_icons.icon("ruler", size=13),
             i18n.tr("关闭 A/B 游标") if self.canvas._ab_enabled else i18n.tr("开启 A/B 游标测量"),  # noqa: SLF001
@@ -322,7 +348,7 @@ class LanePopupWindow(QDialog):
             self.computed_edit_requested.emit(comp_edit_map[chosen])
         elif chosen in comp_del_map:
             self.computed_delete_requested.emit(comp_del_map[chosen])
-        elif chosen is act_fit:
+        elif act_fit is not None and chosen is act_fit:
             self.canvas.fit_all()
         elif chosen is act_ab:
             self.btn_ab.setChecked(not self.canvas._ab_enabled)  # noqa: SLF001
@@ -602,7 +628,15 @@ class LanePopupWindow(QDialog):
         self._refresh_sync_button()
         self._refresh_fullscreen_button()
         self.btn_ab.setText(i18n.tr("双游标"))
-        self.btn_fit.setText(i18n.tr("复位"))
+        if not self._review:
+            self.btn_fit.setText(i18n.tr("复位"))
+        else:
+            self.btn_fit.setIcon(ui_icons.icon("fit-all", size=13, color=pal.text_secondary))
+            self.btn_fit.setText(i18n.tr("适配"))
+            self.btn_fit.setToolTip(i18n.tr("适配全部（R / F）"))
+            self.act_fit_all.setText(i18n.tr("适配全部"))
+            self.act_fit_x.setText(i18n.tr("适配时间轴 (X)"))
+            self.act_fit_y.setText(i18n.tr("适配 Y 轴量程"))
         self.btn_close.setText(i18n.tr("关闭"))
         self.live_readouts.apply_theme()
         if hasattr(self, "readout_popover"):
@@ -611,11 +645,14 @@ class LanePopupWindow(QDialog):
             f"QDialog#lanePopupWindow {{ background: {pal.plot_bg}; }}"
             f"QFrame#lanePopupBar {{ background: {pal.surface_header}; border-bottom: 1px solid {pal.border}; }}"
             f"QLabel#lanePopupTitle {{ color: {pal.text_primary}; font-size: 12.5px; font-weight: 600; }}"
-            f"QToolButton#lanePopupBtn, QToolButton#lanePopupSyncBtn {{ background: {pal.control}; "
-            f"color: {pal.text_secondary}; border: 1px solid {pal.border}; border-radius: 5px; "
-            f"font-size: 11px; padding: 0px 9px; }}"
-            f"QToolButton#lanePopupBtn:hover, QToolButton#lanePopupSyncBtn:hover {{ color: {pal.text_primary}; "
-            f"border-color: {pal.border_hover}; }}"
+            f"QToolButton#lanePopupBtn, QToolButton#lanePopupSyncBtn, QToolButton#lanePopupFitBtn {{ "
+            f"background: {pal.control}; color: {pal.text_secondary}; border: 1px solid {pal.border}; "
+            f"border-radius: 5px; font-size: 11px; padding: 0px 9px; }}"
+            f"QToolButton#lanePopupFitBtn {{ padding-right: 20px; }}"
+            f"QToolButton#lanePopupFitBtn::menu-button {{ border: none; border-left: 1px solid {pal.border}; "
+            f"width: 15px; border-top-right-radius: 5px; border-bottom-right-radius: 5px; }}"
+            f"QToolButton#lanePopupBtn:hover, QToolButton#lanePopupSyncBtn:hover, QToolButton#lanePopupFitBtn:hover {{ "
+            f"color: {pal.text_primary}; border-color: {pal.border_hover}; }}"
             f"QToolButton#lanePopupSyncBtn:checked, QToolButton#lanePopupBtn:checked {{ "
             f"background: {pal.accent_soft_bg}; color: {pal.accent}; border-color: {pal.accent_soft_border}; "
             f"font-weight: 600; }}"

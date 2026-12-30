@@ -166,3 +166,21 @@ def test_readd_after_remove_and_clear_has_no_duplicates_or_resurrection(qapp, tm
         assert state["readout"] == [S2]
     finally:
         win.close()
+
+def test_frame_count_backfill_does_not_replay_selection(qapp, tmp_path, monkeypatch):
+    win = _make_loaded_window(tmp_path, monkeypatch, qapp)
+    try:
+        message = win._find_signal_item(S1).parent()
+        message.setData(0, gui_main.MSG_FRAMES_ROLE)
+        before = _state(win)
+        calls = []
+        monkeypatch.setattr(win, "_sync_preview_after_batch_check", lambda **kw: calls.append(kw))
+        assert win._backfill_observed_frames_from_stats([{"key": S1, "count": 1200}])
+        assert message.data(gui_main.MSG_FRAMES_ROLE) == 1200
+        assert message.data(gui_main.RIGHT_FRAMES_ROLE) == "1,200"
+        assert not calls and _state(win) == before
+        assert not win._backfill_observed_frames_from_stats([{"key": S1, "count": 1200}])
+        assert not win._checks_guard
+    finally:
+        win.close()
+        qapp.processEvents()

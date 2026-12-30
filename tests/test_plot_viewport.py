@@ -1,5 +1,6 @@
 """Real cache/Qt viewport regressions for scoped waveform queries."""
 import csv
+from threading import Event
 import fast_blf_core as core
 import pytest
 from gui import plot_view
@@ -97,10 +98,20 @@ def test_scrolling_queries_and_paints_only_exposed_lanes_and_exports_all(app, tm
         _wait(app, lambda: canvas._cursor_a is not None and canvas._reading(offscreen, canvas._cursor_a).value is not None,
               5, "offscreen point readout")
         assert any(width <= 9 and offscreen in scope for width, scope in session.scopes if scope is not None)
-        complete = canvas.full_window_caches()[offscreen]
-        for time in (canvas._cursor_a, canvas._cursor_b):
-            expected = canvas._sample_at_time(complete, time, line_style=canvas.style(offscreen).line_style)
-            assert canvas._reading(offscreen, time).value == pytest.approx(expected)
+        # Formula oracle for the actual neighbouring frames. A second display
+        # cache would reproduce the same downsampling error on both surfaces.
+        for key in (offscreen, keys[0]):
+            msg, word = divmod(keys.index(key), 4)
+            for time in (canvas._cursor_a, canvas._cursor_b):
+                tick = (time - (msg * 10000 // 6) / 1e6) * 100
+                start = int(tick)
+
+                def physical(index):
+                    raw = (index * 17 + msg * 997 + word * 313) % 12001 - 6000
+                    return raw * (0.001 if word % 2 else 0.01)
+
+                expected = physical(start) + (tick - start) * (physical(start + 1) - physical(start))
+                assert canvas._reading(key, time).value == pytest.approx(expected, abs=1e-5)
         canvas.set_ab_mode(False)
 
         painted.clear()
@@ -169,3 +180,88 @@ def test_late_numeric_readouts_do_not_reposition_floating_controls(app, monkeypa
     finally:
         ws.close()
         app.processEvents()
+
+def test_session_cursor_uses_real_samples_across_layouts(app, tmp_path):
+    fixture = tmp_path / "fixture"
+    catalog = generate(fixture, 5000)["catalog"]
+    message = catalog[0]["name"]
+    key = f"ch1/{message}/Voltage"
+    cfg = {"blf_paths": [str(fixture / "plot_perf.blf")],
+           "dbc_by_channel": {1: str(fixture / "plot_perf.dbc")},
+           "selected": {"1": {message: ["Voltage"]}},
+           "time_format": "relative_s", "cache_dir": str(tmp_path / "cache")}
+    session = core.open_plot_session(cfg)
+    canvas = plot_view.PlotCanvas()
+    try:
+        session.add_signals([key])
+        canvas.set_session(session, session.info(), session.stats([key]), initial_keys=[key])
+        canvas.set_ab_mode(True)
+        for width in (1599, 1663):
+            canvas.resize(width, 600)
+            for lo, hi, a, b in ((0, 42, 10.5, 31.5), (4, 10, 5.5, 8.5)):
+                canvas.set_view_window(lo, hi, coarse=False)
+                canvas.set_cursor_time("a", a)
+                canvas.set_cursor_time("b", b)
+                _wait(app, lambda: canvas._reading(key, b).value is not None
+                      and canvas._reading(key, a).value is not None, 5, "numeric A/B")
+                expected = [((round(t * 100) * 17) % 12001 - 6000) * .01 for t in (a, b)]
+                row = canvas._cursor_data_payload()["rows"][0]
+                assert [row["val_a"], row["val_b"]] == pytest.approx(expected)
+                assert row["delta"] == pytest.approx(expected[1] - expected[0])
+
+        # A one-pixel render must not replace an accepted point with the view mean.
+        canvas.set_cursor_time("a", 5.5)
+        _wait(app, lambda: not canvas._point_readouts.pending, 5, "resized canvas")
+        canvas._request_view(1, force=True)
+        assert canvas._reading(key, 5.5).value == pytest.approx(33.5)
+        assert canvas.cache_for(key).means[0] != pytest.approx(33.5)
+
+        canvas.set_cursor_time("a", 5.5075)
+        _wait(app, lambda: canvas._reading(key, 5.5075).value is not None, 5, "line")
+        assert canvas._reading(key, 5.5075).value == pytest.approx(33.6275, abs=1e-5)
+        canvas.set_series_line_style(key, "step")
+        _wait(app, lambda: canvas._reading(key, 5.5075).value is not None, 5, "step")
+        assert canvas._reading(key, 5.5075).value == pytest.approx(33.50)
+        canvas.set_series_line_style(key, "scatter")
+        _wait(app, lambda: canvas._reading(key, 5.5075).value is not None, 5, "nearest")
+        assert canvas._reading(key, 5.5075).value == pytest.approx(33.67)
+    finally:
+        canvas.close_session()
+        canvas.close()
+        app.processEvents()
+
+def test_numeric_gaps_and_latest_only_mailbox(app):
+    from gui import plot_viewport
+    from gui.plot_enum_query import EnumSampleQuery
+
+    # A step needs a predecessor. A declared acquisition gap has no reading.
+    row = {"key": "sig", "mean": [], "right": (2., 40.)}
+    sample = plot_view.PlotCanvas._sample_at_time
+    assert plot_viewport._point_value(row, 1., "step", sample) is None
+    assert plot_viewport._point_value(row, 1., "line", sample) == 40.
+    row.update(left=(0., 10.), gaps=[(0., 2.)])
+    assert plot_viewport._point_value(row, 1., "line", sample) is None
+    assert plot_viewport._point_value(None, 1., "line", sample) is None
+
+    started, release = Event(), Event()
+    query = EnumSampleQuery(immediate=True)
+    accepted = []
+
+    def blocked(keys, times):
+        started.set()
+        assert release.wait(5)
+        return {"sig": [-1.]}
+
+    query.changed.connect(lambda: accepted.append(query.value("sig", 2.)))
+    try:
+        query.set_source(blocked)
+        query.request(["sig"], [1.], mode="line", offset=0.)
+        _wait(app, started.is_set, 5, "blocked cursor request")
+        query.set_source(lambda keys, times: {"sig": [20.]})
+        query.request(["sig"], [2.], mode="line", offset=0.)
+        release.set()
+        _wait(app, lambda: not query.pending, 5, "latest cursor request")
+        assert accepted == [20.]
+        assert query.value("sig", 1.) is None
+    finally:
+        release.set()

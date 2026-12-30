@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::external_table::{
-    clean_cell, is_comment_or_empty_row, parse_timestamp_cell, CleaningConfig,
+    clean_cell, is_comment_or_empty_row, parse_timestamp_cell, CleaningConfig, ParsedTimeKind,
 };
 
 fn default_auto() -> String {
@@ -54,6 +54,11 @@ pub struct PreviewRow {
     /// `header` | `before` | `skip` | `data`
     pub kind: &'static str,
     pub cells: Vec<PreviewCell>,
+    /// 与正式导入 raw_times 相同的秒值，未经对齐或重采样。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parsed_seconds: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub absolute: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -119,7 +124,7 @@ pub fn evaluate_preview_rows(rows: &[Vec<String>], spec: &PreviewSpec) -> Previe
             } else {
                 fail_time += 1;
             }
-            Some(p.is_some())
+            p
         } else {
             None
         };
@@ -133,10 +138,10 @@ pub fn evaluate_preview_rows(rows: &[Vec<String>], spec: &PreviewSpec) -> Previe
                 time_ok: None,
                 value_ok: None,
             };
-            if let Some(ok) = parsed {
+            if kind == "data" {
                 if is_time_col || is_date_col {
-                    cell.time_ok = Some(ok);
-                } else if spec
+                    cell.time_ok = Some(parsed.is_some());
+                } else if parsed.is_some() && spec
                     .selected_columns
                     .as_ref()
                     .map(|cols| cols.contains(&c_idx))
@@ -160,6 +165,8 @@ pub fn evaluate_preview_rows(rows: &[Vec<String>], spec: &PreviewSpec) -> Previe
             index: r_idx,
             kind,
             cells,
+            parsed_seconds: parsed.map(|(seconds, _)| seconds),
+            absolute: parsed.map(|(_, kind)| kind == ParsedTimeKind::AbsoluteUnixS),
         });
     }
     PreviewEval {

@@ -1,0 +1,2910 @@
+{
+  "description": "2026-12-28 · 阶段 1 第三版（含 4 项试用反馈修订）。主窗口与信号压力测试为 Cocoa，波形同视口性能测试为 offscreen。耗时单位为毫秒。",
+  "environment": {
+    "platform": "macOS-26.5.2-arm64-arm-64bit",
+    "python": "3.12.7",
+    "pyside": "6.12.0",
+    "core_version": "2.0.7",
+    "qt_platform": "offscreen"
+  },
+  "fixture_sha256": {
+    "blf": "58ed82e20cf927a2e5a4cca01548002ef1e44805995de650375429e6696a0750",
+    "dbc": "bb3f7234ba94183fc60047b0f867b4d329ccbda18ed488df35ff4e607b8023a3"
+  },
+  "cocoa": {
+    "01-empty": {
+      "client": [
+        1920,
+        900
+      ],
+      "dpr": 1.0,
+      "theme": "light",
+      "lang": "zh",
+      "platform": "cocoa",
+      "maximized": false,
+      "min_hint": [
+        973,
+        465
+      ],
+      "selected": 0,
+      "sidebar_w": 316,
+      "sidebar_sizes": [
+        12,
+        12
+      ],
+      "current_h": 814,
+      "canvas": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mode": "lanes",
+      "buttons": 17,
+      "fields": 1,
+      "lane_count": 0,
+      "plot_heights": [],
+      "list_height": 722,
+      "signal_row_height": 0,
+      "widget_pct": 0.0,
+      "lanes_pct": 0.0,
+      "ink_pct": 0.0,
+      "button_labels": [
+        "信号",
+        "viewTabAddBtn",
+        "viewTabLinkBtn",
+        "开始预览",
+        "导出 ▾",
+        "纯净模式",
+        "topIconBtn",
+        "打开工程",
+        "数据源与信号管理",
+        "导入外部数据",
+        "信号",
+        "panelActionBtn",
+        "panelActionBtn",
+        "panelActionBtn",
+        "详细读数",
+        "pinDrawerBtn",
+        "topIconBtn"
+      ]
+    },
+    "03-signals": {
+      "client": [
+        1920,
+        900
+      ],
+      "dpr": 1.0,
+      "theme": "light",
+      "lang": "zh",
+      "platform": "cocoa",
+      "maximized": false,
+      "min_hint": [
+        973,
+        514
+      ],
+      "selected": 4,
+      "sidebar_w": 316,
+      "sidebar_sizes": [
+        270,
+        271
+      ],
+      "current_h": 814,
+      "canvas": [
+        0.0,
+        0.0,
+        1599.0,
+        786.0
+      ],
+      "mode": "lanes",
+      "buttons": 25,
+      "fields": 1,
+      "lane_count": 3,
+      "plot_heights": [
+        210.0,
+        210.0,
+        210.0
+      ],
+      "list_height": 699,
+      "signal_row_height": 28,
+      "widget_pct": 72.73,
+      "lanes_pct": 63.69,
+      "ink_pct": 55.96
+    },
+    "tabs-hidden": {
+      "client": [
+        1920,
+        900
+      ],
+      "dpr": 1.0,
+      "theme": "light",
+      "lang": "zh",
+      "platform": "cocoa",
+      "maximized": false,
+      "min_hint": [
+        973,
+        468
+      ],
+      "selected": 4,
+      "sidebar_w": 316,
+      "sidebar_sizes": [
+        270,
+        271
+      ],
+      "current_h": 860,
+      "canvas": [
+        0.0,
+        0.0,
+        1599.0,
+        832.0
+      ],
+      "mode": "lanes",
+      "buttons": 19,
+      "fields": 1,
+      "lane_count": 3,
+      "plot_heights": [
+        225.33,
+        225.33,
+        225.33
+      ],
+      "list_height": 745,
+      "signal_row_height": 28,
+      "widget_pct": 76.99,
+      "lanes_pct": 67.78,
+      "ink_pct": 60.05
+    },
+    "both-hidden": {
+      "client": [
+        1920,
+        900
+      ],
+      "dpr": 1.0,
+      "theme": "light",
+      "lang": "zh",
+      "platform": "cocoa",
+      "maximized": false,
+      "min_hint": [
+        973,
+        452
+      ],
+      "selected": 4,
+      "sidebar_w": 316,
+      "sidebar_sizes": [
+        270,
+        271
+      ],
+      "current_h": 876,
+      "canvas": [
+        0.0,
+        0.0,
+        1599.0,
+        848.0
+      ],
+      "mode": "lanes",
+      "buttons": 19,
+      "fields": 1,
+      "lane_count": 3,
+      "plot_heights": [
+        230.67,
+        230.67,
+        230.67
+      ],
+      "list_height": 761,
+      "signal_row_height": 28,
+      "widget_pct": 78.47,
+      "lanes_pct": 69.2,
+      "ink_pct": 61.47
+    },
+    "exit": {
+      "client": [
+        1920,
+        900
+      ],
+      "dpr": 1.0,
+      "theme": "light",
+      "lang": "zh",
+      "platform": "cocoa",
+      "maximized": false,
+      "min_hint": [
+        973,
+        400
+      ],
+      "selected": 4,
+      "sidebar_w": 316,
+      "sidebar_sizes": [
+        270,
+        271
+      ],
+      "current_h": 900,
+      "canvas": [
+        0.0,
+        0.0,
+        1599.0,
+        900.0
+      ],
+      "mode": "lanes",
+      "buttons": 7,
+      "fields": 1,
+      "lane_count": 3,
+      "plot_heights": [
+        258.67,
+        258.67,
+        258.67
+      ],
+      "list_height": 785,
+      "signal_row_height": 28,
+      "widget_pct": 83.28,
+      "lanes_pct": 76.66,
+      "ink_pct": 68.93
+    },
+    "topleft-peak": {
+      "client": [
+        1920,
+        900
+      ],
+      "dpr": 1.0,
+      "theme": "light",
+      "lang": "zh",
+      "platform": "cocoa",
+      "maximized": false,
+      "min_hint": [
+        973,
+        514
+      ],
+      "selected": 4,
+      "sidebar_w": 316,
+      "sidebar_sizes": [
+        270,
+        271
+      ],
+      "current_h": 814,
+      "canvas": [
+        0.0,
+        0.0,
+        1599.0,
+        786.0
+      ],
+      "mode": "lanes",
+      "buttons": 25,
+      "fields": 1,
+      "lane_count": 3,
+      "plot_heights": [
+        210.0,
+        210.0,
+        210.0
+      ],
+      "list_height": 699,
+      "signal_row_height": 40,
+      "widget_pct": 72.73,
+      "lanes_pct": 63.69,
+      "ink_pct": 55.96
+    },
+    "target-1080p": {
+      "client": [
+        1920,
+        932
+      ],
+      "dpr": 1.0,
+      "theme": "light",
+      "lang": "zh",
+      "platform": "cocoa",
+      "maximized": false,
+      "min_hint": [
+        973,
+        514
+      ],
+      "selected": 4,
+      "sidebar_w": 316,
+      "sidebar_sizes": [
+        270,
+        271
+      ],
+      "current_h": 846,
+      "canvas": [
+        0.0,
+        0.0,
+        1599.0,
+        818.0
+      ],
+      "mode": "lanes",
+      "buttons": 25,
+      "fields": 1,
+      "lane_count": 3,
+      "plot_heights": [
+        220.67,
+        220.67,
+        220.67
+      ],
+      "list_height": 731,
+      "signal_row_height": 28,
+      "widget_pct": 73.09,
+      "lanes_pct": 64.25,
+      "ink_pct": 56.79
+    },
+    "max-screen": {
+      "client": [
+        2560,
+        932
+      ],
+      "dpr": 1.0,
+      "theme": "light",
+      "lang": "zh",
+      "platform": "cocoa",
+      "maximized": true,
+      "min_hint": [
+        973,
+        514
+      ],
+      "selected": 4,
+      "sidebar_w": 316,
+      "sidebar_sizes": [
+        270,
+        271
+      ],
+      "current_h": 846,
+      "canvas": [
+        0.0,
+        0.0,
+        2239.0,
+        818.0
+      ],
+      "mode": "lanes",
+      "buttons": 25,
+      "fields": 1,
+      "lane_count": 3,
+      "plot_heights": [
+        220.67,
+        220.67,
+        220.67
+      ],
+      "list_height": 731,
+      "signal_row_height": 28,
+      "widget_pct": 76.76,
+      "lanes_pct": 68.28,
+      "ink_pct": 60.35
+    },
+    "05b-closed": {
+      "client": [
+        1920,
+        900
+      ],
+      "dpr": 1.0,
+      "theme": "light",
+      "lang": "zh",
+      "platform": "cocoa",
+      "maximized": false,
+      "min_hint": [
+        973,
+        514
+      ],
+      "selected": 4,
+      "sidebar_w": 316,
+      "sidebar_sizes": [
+        270,
+        271
+      ],
+      "current_h": 814,
+      "canvas": [
+        0.0,
+        0.0,
+        1599.0,
+        786.0
+      ],
+      "mode": "lanes",
+      "buttons": 25,
+      "fields": 1,
+      "lane_count": 3,
+      "plot_heights": [
+        210.0,
+        210.0,
+        210.0
+      ],
+      "list_height": 699,
+      "signal_row_height": 28,
+      "widget_pct": 72.73,
+      "lanes_pct": 63.69,
+      "ink_pct": 55.96
+    },
+    "batch-result": {
+      "client": [
+        1920,
+        900
+      ],
+      "dpr": 1.0,
+      "theme": "light",
+      "lang": "zh",
+      "platform": "cocoa",
+      "maximized": false,
+      "min_hint": [
+        973,
+        514
+      ],
+      "selected": 4,
+      "sidebar_w": 316,
+      "sidebar_sizes": [
+        270,
+        271
+      ],
+      "current_h": 814,
+      "canvas": [
+        0.0,
+        0.0,
+        1599.0,
+        786.0
+      ],
+      "mode": "lanes",
+      "buttons": 25,
+      "fields": 1,
+      "lane_count": 3,
+      "plot_heights": [
+        210.0,
+        210.0,
+        210.0
+      ],
+      "list_height": 699,
+      "signal_row_height": 28,
+      "widget_pct": 72.73,
+      "lanes_pct": 63.69,
+      "ink_pct": 55.96
+    },
+    "resize": {
+      "client": [
+        1920,
+        900
+      ],
+      "dpr": 1.0,
+      "theme": "light",
+      "lang": "zh",
+      "platform": "cocoa",
+      "maximized": false,
+      "min_hint": [
+        973,
+        514
+      ],
+      "selected": 4,
+      "sidebar_w": 316,
+      "sidebar_sizes": [
+        270,
+        271
+      ],
+      "current_h": 814,
+      "canvas": [
+        0.0,
+        0.0,
+        1599.0,
+        786.0
+      ],
+      "mode": "lanes",
+      "buttons": 25,
+      "fields": 1,
+      "lane_count": 3,
+      "plot_heights": [
+        210.0,
+        210.0,
+        210.0
+      ],
+      "list_height": 699,
+      "signal_row_height": 28,
+      "widget_pct": 72.73,
+      "lanes_pct": 63.69,
+      "ink_pct": 55.96
+    },
+    "04a-ab": {
+      "client": [
+        1920,
+        900
+      ],
+      "dpr": 1.0,
+      "theme": "light",
+      "lang": "zh",
+      "platform": "cocoa",
+      "maximized": false,
+      "min_hint": [
+        973,
+        514
+      ],
+      "selected": 4,
+      "sidebar_w": 316,
+      "sidebar_sizes": [
+        270,
+        271
+      ],
+      "current_h": 814,
+      "canvas": [
+        0.0,
+        0.0,
+        1599.0,
+        786.0
+      ],
+      "mode": "lanes",
+      "buttons": 25,
+      "fields": 1,
+      "lane_count": 3,
+      "plot_heights": [
+        210.0,
+        210.0,
+        210.0
+      ],
+      "list_height": 699,
+      "signal_row_height": 40,
+      "widget_pct": 72.73,
+      "lanes_pct": 63.69,
+      "ink_pct": 55.96
+    },
+    "04b-hover": {
+      "client": [
+        1920,
+        900
+      ],
+      "dpr": 1.0,
+      "theme": "light",
+      "lang": "zh",
+      "platform": "cocoa",
+      "maximized": false,
+      "min_hint": [
+        973,
+        514
+      ],
+      "selected": 4,
+      "sidebar_w": 316,
+      "sidebar_sizes": [
+        270,
+        271
+      ],
+      "current_h": 814,
+      "canvas": [
+        0.0,
+        0.0,
+        1599.0,
+        786.0
+      ],
+      "mode": "lanes",
+      "buttons": 25,
+      "fields": 1,
+      "lane_count": 3,
+      "plot_heights": [
+        210.0,
+        210.0,
+        210.0
+      ],
+      "list_height": 699,
+      "signal_row_height": 40,
+      "widget_pct": 72.73,
+      "lanes_pct": 63.69,
+      "ink_pct": 55.96
+    },
+    "hidden": {
+      "client": [
+        1920,
+        900
+      ],
+      "dpr": 1.0,
+      "theme": "light",
+      "lang": "zh",
+      "platform": "cocoa",
+      "maximized": false,
+      "min_hint": [
+        973,
+        474
+      ],
+      "selected": 4,
+      "sidebar_w": 316,
+      "sidebar_sizes": [
+        270,
+        271
+      ],
+      "current_h": 854,
+      "canvas": [
+        0.0,
+        0.0,
+        1599.0,
+        826.0
+      ],
+      "mode": "lanes",
+      "buttons": 25,
+      "fields": 1,
+      "lane_count": 3,
+      "plot_heights": [
+        223.33,
+        223.33,
+        223.33
+      ],
+      "list_height": 739,
+      "signal_row_height": 40,
+      "widget_pct": 76.43,
+      "lanes_pct": 67.25,
+      "ink_pct": 59.52
+    },
+    "clean": {
+      "client": [
+        1920,
+        900
+      ],
+      "dpr": 1.0,
+      "theme": "light",
+      "lang": "zh",
+      "platform": "cocoa",
+      "maximized": false,
+      "min_hint": [
+        973,
+        400
+      ],
+      "selected": 4,
+      "sidebar_w": 316,
+      "sidebar_sizes": [
+        270,
+        271
+      ],
+      "current_h": 900,
+      "canvas": [
+        0.0,
+        0.0,
+        1599.0,
+        900.0
+      ],
+      "mode": "lanes",
+      "buttons": 6,
+      "fields": 1,
+      "lane_count": 3,
+      "plot_heights": [
+        258.67,
+        258.67,
+        258.67
+      ],
+      "list_height": 785,
+      "signal_row_height": 40,
+      "widget_pct": 83.28,
+      "lanes_pct": 76.66,
+      "ink_pct": 68.93
+    },
+    "no-sidebar": {
+      "client": [
+        1920,
+        900
+      ],
+      "dpr": 1.0,
+      "theme": "light",
+      "lang": "zh",
+      "platform": "cocoa",
+      "maximized": false,
+      "min_hint": [
+        973,
+        400
+      ],
+      "selected": 4,
+      "sidebar_w": 0,
+      "sidebar_sizes": [
+        270,
+        271
+      ],
+      "current_h": 0,
+      "canvas": [
+        0.0,
+        0.0,
+        1920.0,
+        900.0
+      ],
+      "mode": "lanes",
+      "buttons": 0,
+      "fields": 0,
+      "lane_count": 3,
+      "plot_heights": [
+        258.67,
+        258.67,
+        258.67
+      ],
+      "list_height": 785,
+      "signal_row_height": 40,
+      "widget_pct": 100.0,
+      "lanes_pct": 92.69,
+      "ink_pct": 83.35
+    },
+    "04-ab": {
+      "client": [
+        1920,
+        900
+      ],
+      "dpr": 1.0,
+      "theme": "light",
+      "lang": "zh",
+      "platform": "cocoa",
+      "maximized": false,
+      "min_hint": [
+        973,
+        514
+      ],
+      "selected": 4,
+      "sidebar_w": 252,
+      "sidebar_sizes": [
+        270,
+        271
+      ],
+      "current_h": 814,
+      "canvas": [
+        0.0,
+        0.0,
+        1663.0,
+        786.0
+      ],
+      "mode": "lanes",
+      "buttons": 25,
+      "fields": 1,
+      "lane_count": 3,
+      "plot_heights": [
+        210.0,
+        210.0,
+        210.0
+      ],
+      "list_height": 699,
+      "signal_row_height": 40,
+      "widget_pct": 75.64,
+      "lanes_pct": 66.35,
+      "ink_pct": 58.3
+    },
+    "04-wide": {
+      "client": [
+        1920,
+        900
+      ],
+      "dpr": 1.0,
+      "theme": "light",
+      "lang": "zh",
+      "platform": "cocoa",
+      "maximized": false,
+      "min_hint": [
+        973,
+        514
+      ],
+      "selected": 4,
+      "sidebar_w": 520,
+      "sidebar_sizes": [
+        270,
+        271
+      ],
+      "current_h": 814,
+      "canvas": [
+        0.0,
+        0.0,
+        1395.0,
+        786.0
+      ],
+      "mode": "lanes",
+      "buttons": 25,
+      "fields": 1,
+      "lane_count": 3,
+      "plot_heights": [
+        210.0,
+        210.0,
+        210.0
+      ],
+      "list_height": 699,
+      "signal_row_height": 28,
+      "widget_pct": 63.45,
+      "lanes_pct": 55.23,
+      "ink_pct": 48.53
+    },
+    "filter": {
+      "client": [
+        1920,
+        900
+      ],
+      "dpr": 1.0,
+      "theme": "light",
+      "lang": "zh",
+      "platform": "cocoa",
+      "maximized": false,
+      "min_hint": [
+        973,
+        514
+      ],
+      "selected": 4,
+      "sidebar_w": 520,
+      "sidebar_sizes": [
+        270,
+        271
+      ],
+      "current_h": 814,
+      "canvas": [
+        0.0,
+        0.0,
+        1395.0,
+        786.0
+      ],
+      "mode": "lanes",
+      "buttons": 26,
+      "fields": 1,
+      "lane_count": 3,
+      "plot_heights": [
+        210.0,
+        210.0,
+        210.0
+      ],
+      "list_height": 699,
+      "signal_row_height": 0,
+      "widget_pct": 63.45,
+      "lanes_pct": 55.23,
+      "ink_pct": 48.53
+    },
+    "04c-c": {
+      "client": [
+        1920,
+        900
+      ],
+      "dpr": 1.0,
+      "theme": "light",
+      "lang": "zh",
+      "platform": "cocoa",
+      "maximized": false,
+      "min_hint": [
+        973,
+        514
+      ],
+      "selected": 4,
+      "sidebar_w": 252,
+      "sidebar_sizes": [
+        270,
+        271
+      ],
+      "current_h": 814,
+      "canvas": [
+        0.0,
+        0.0,
+        1663.0,
+        786.0
+      ],
+      "mode": "lanes",
+      "buttons": 25,
+      "fields": 1,
+      "lane_count": 3,
+      "plot_heights": [
+        210.0,
+        210.0,
+        210.0
+      ],
+      "list_height": 699,
+      "signal_row_height": 40,
+      "widget_pct": 75.64,
+      "lanes_pct": 66.35,
+      "ink_pct": 58.3
+    },
+    "cursor_oracle_zoom": {
+      "Voltage_display_ab": [
+        33.5,
+        -35.51
+      ],
+      "Voltage_raw_ab": [
+        [
+          33.5
+        ],
+        [
+          -35.51
+        ]
+      ]
+    },
+    "06a-wide": {
+      "client": [
+        1920,
+        900
+      ],
+      "dpr": 1.0,
+      "theme": "light",
+      "lang": "zh",
+      "platform": "cocoa",
+      "maximized": false,
+      "min_hint": [
+        973,
+        670
+      ],
+      "selected": 4,
+      "sidebar_w": 252,
+      "sidebar_sizes": [
+        270,
+        271
+      ],
+      "current_h": 814,
+      "canvas": [
+        0.0,
+        0.0,
+        1663.0,
+        630.0
+      ],
+      "mode": "lanes",
+      "buttons": 29,
+      "fields": 1,
+      "lane_count": 3,
+      "plot_heights": [
+        158.0,
+        158.0,
+        158.0
+      ],
+      "list_height": 699,
+      "signal_row_height": 40,
+      "widget_pct": 60.63,
+      "lanes_pct": 51.91,
+      "ink_pct": 43.86
+    },
+    "events": 566,
+    "06-details": {
+      "client": [
+        1920,
+        900
+      ],
+      "dpr": 1.0,
+      "theme": "light",
+      "lang": "zh",
+      "platform": "cocoa",
+      "maximized": false,
+      "min_hint": [
+        973,
+        875
+      ],
+      "selected": 4,
+      "sidebar_w": 252,
+      "sidebar_sizes": [
+        270,
+        271
+      ],
+      "current_h": 814,
+      "canvas": [
+        0.0,
+        0.0,
+        1663.0,
+        425.0
+      ],
+      "mode": "lanes",
+      "buttons": 37,
+      "fields": 2,
+      "lane_count": 3,
+      "plot_heights": [
+        89.67,
+        89.67,
+        89.67
+      ],
+      "list_height": 699,
+      "signal_row_height": 40,
+      "widget_pct": 40.9,
+      "lanes_pct": 32.94,
+      "ink_pct": 24.89
+    },
+    "07-dark": {
+      "client": [
+        1920,
+        900
+      ],
+      "dpr": 1.0,
+      "theme": "dark",
+      "lang": "zh",
+      "platform": "cocoa",
+      "maximized": false,
+      "min_hint": [
+        980,
+        514
+      ],
+      "selected": 4,
+      "sidebar_w": 316,
+      "sidebar_sizes": [
+        270,
+        271
+      ],
+      "current_h": 814,
+      "canvas": [
+        0.0,
+        0.0,
+        1599.0,
+        786.0
+      ],
+      "mode": "lanes",
+      "buttons": 25,
+      "fields": 1,
+      "lane_count": 3,
+      "plot_heights": [
+        210.0,
+        210.0,
+        210.0
+      ],
+      "list_height": 699,
+      "signal_row_height": 40,
+      "widget_pct": 72.73,
+      "lanes_pct": 63.69,
+      "ink_pct": 55.96
+    },
+    "08-small": {
+      "client": [
+        1366,
+        768
+      ],
+      "dpr": 1.0,
+      "theme": "light",
+      "lang": "zh",
+      "platform": "cocoa",
+      "maximized": false,
+      "min_hint": [
+        980,
+        514
+      ],
+      "selected": 4,
+      "sidebar_w": 316,
+      "sidebar_sizes": [
+        270,
+        271
+      ],
+      "current_h": 682,
+      "canvas": [
+        0.0,
+        0.0,
+        1045.0,
+        654.0
+      ],
+      "mode": "lanes",
+      "buttons": 25,
+      "fields": 1,
+      "lane_count": 3,
+      "plot_heights": [
+        166.0,
+        166.0,
+        166.0
+      ],
+      "list_height": 567,
+      "signal_row_height": 40,
+      "widget_pct": 65.15,
+      "lanes_pct": 54.7,
+      "ink_pct": 46.57
+    },
+    "08-fold": {
+      "client": [
+        1366,
+        768
+      ],
+      "dpr": 1.0,
+      "theme": "light",
+      "lang": "zh",
+      "platform": "cocoa",
+      "maximized": false,
+      "min_hint": [
+        980,
+        514
+      ],
+      "selected": 4,
+      "sidebar_w": 0,
+      "sidebar_sizes": [
+        270,
+        271
+      ],
+      "current_h": 0,
+      "canvas": [
+        0.0,
+        0.0,
+        1366.0,
+        654.0
+      ],
+      "mode": "lanes",
+      "buttons": 20,
+      "fields": 0,
+      "lane_count": 3,
+      "plot_heights": [
+        166.0,
+        166.0,
+        166.0
+      ],
+      "list_height": 567,
+      "signal_row_height": 40,
+      "widget_pct": 85.16,
+      "lanes_pct": 72.6,
+      "ink_pct": 61.81
+    },
+    "09-english-ab": {
+      "client": [
+        1920,
+        900
+      ],
+      "dpr": 1.0,
+      "theme": "light",
+      "lang": "en",
+      "platform": "cocoa",
+      "maximized": false,
+      "min_hint": [
+        980,
+        514
+      ],
+      "selected": 4,
+      "sidebar_w": 252,
+      "sidebar_sizes": [
+        270,
+        271
+      ],
+      "current_h": 814,
+      "canvas": [
+        0.0,
+        0.0,
+        1663.0,
+        786.0
+      ],
+      "mode": "lanes",
+      "buttons": 24,
+      "fields": 1,
+      "lane_count": 3,
+      "plot_heights": [
+        210.0,
+        210.0,
+        210.0
+      ],
+      "list_height": 699,
+      "signal_row_height": 40,
+      "widget_pct": 75.64,
+      "lanes_pct": 66.35,
+      "ink_pct": 58.3
+    },
+    "popout_redock": {
+      "floated": true,
+      "redocked": true
+    }
+  },
+  "dpi": {
+    "1080p_offscreen_before": {
+      "manager": [],
+      "requested": [
+        1920,
+        1080
+      ],
+      "actual_client": [
+        1920,
+        1080
+      ],
+      "dpr": 1.0,
+      "platform": "offscreen",
+      "min_size_hint": [
+        973,
+        586
+      ],
+      "canvas_rect": [
+        0.0,
+        0.0,
+        1290.0,
+        894.0
+      ],
+      "widget_pct": 55.62,
+      "lanes_pct": 46.0,
+      "ink_pct": 37.98,
+      "all_core_reachable": true,
+      "reachable": {
+        "mode_switch": true,
+        "start_or_refresh": true,
+        "search": true,
+        "signal_tree": true,
+        "current_signals": true,
+        "canvas": true,
+        "hud": true
+      }
+    },
+    "1080p_offscreen_after": {
+      "manager": [
+        940,
+        600
+      ],
+      "requested": [
+        1920,
+        1080
+      ],
+      "actual_client": [
+        1920,
+        1080
+      ],
+      "dpr": 1.0,
+      "platform": "offscreen",
+      "min_size_hint": [
+        973,
+        497
+      ],
+      "canvas_rect": [
+        0.0,
+        0.0,
+        1599.0,
+        966.0
+      ],
+      "widget_pct": 74.49,
+      "lanes_pct": 66.4,
+      "ink_pct": 63.74,
+      "all_core_reachable": true,
+      "reachable": {
+        "mode_switch": true,
+        "start_or_refresh": true,
+        "current_signals": true,
+        "canvas": true,
+        "hud": true,
+        "open_manager": true,
+        "clean": true,
+        "detail_toggle": true,
+        "search": true,
+        "tree": true,
+        "done": true,
+        "parse": true
+      },
+      "clean_ink_pct": 74.54
+    },
+    "small_1366x768_cocoa_100pct": {
+      "manager": [
+        940,
+        600
+      ],
+      "requested": [
+        1366,
+        768
+      ],
+      "actual_client": [
+        1366,
+        768
+      ],
+      "dpr": 1.0,
+      "platform": "cocoa",
+      "min_size_hint": [
+        973,
+        493
+      ],
+      "canvas_rect": [
+        0.0,
+        0.0,
+        1045.0,
+        654.0
+      ],
+      "widget_pct": 65.15,
+      "lanes_pct": 54.7,
+      "ink_pct": 51.34,
+      "all_core_reachable": true,
+      "reachable": {
+        "mode_switch": true,
+        "start_or_refresh": true,
+        "current_signals": true,
+        "canvas": true,
+        "hud": true,
+        "open_manager": true,
+        "clean": true,
+        "detail_toggle": true,
+        "search": true,
+        "tree": true,
+        "done": true,
+        "parse": true
+      },
+      "clean_ink_pct": 64.99
+    },
+    "cocoa_125pct_1500x900": {
+      "manager": [
+        940,
+        600
+      ],
+      "requested": [
+        1500,
+        900
+      ],
+      "actual_client": [
+        1500,
+        746
+      ],
+      "dpr": 1.25,
+      "platform": "cocoa",
+      "min_size_hint": [
+        973,
+        493
+      ],
+      "canvas_rect": [
+        0.0,
+        0.0,
+        1179.0,
+        632.0
+      ],
+      "widget_pct": 66.59,
+      "lanes_pct": 56.1,
+      "ink_pct": 52.51,
+      "all_core_reachable": true,
+      "reachable": {
+        "mode_switch": true,
+        "start_or_refresh": true,
+        "current_signals": true,
+        "canvas": true,
+        "hud": true,
+        "open_manager": true,
+        "clean": true,
+        "detail_toggle": true,
+        "search": true,
+        "tree": true,
+        "done": true,
+        "parse": true
+      },
+      "clean_ink_pct": 67.06
+    },
+    "cocoa_150pct_1280x720": {
+      "manager": [
+        940,
+        600
+      ],
+      "requested": [
+        1280,
+        720
+      ],
+      "actual_client": [
+        1280,
+        640
+      ],
+      "dpr": 1.5,
+      "platform": "cocoa",
+      "min_size_hint": [
+        973,
+        493
+      ],
+      "canvas_rect": [
+        0.0,
+        0.0,
+        959.0,
+        526.0
+      ],
+      "widget_pct": 61.58,
+      "lanes_pct": 49.93,
+      "ink_pct": 46.0,
+      "all_core_reachable": true,
+      "reachable": {
+        "mode_switch": true,
+        "start_or_refresh": true,
+        "current_signals": true,
+        "canvas": true,
+        "hud": true,
+        "open_manager": true,
+        "clean": true,
+        "detail_toggle": true,
+        "search": true,
+        "tree": true,
+        "done": true,
+        "parse": true
+      },
+      "clean_ink_pct": 61.95
+    },
+    "cocoa_200pct_1280x720": {
+      "manager": [
+        940,
+        466
+      ],
+      "requested": [
+        1280,
+        720
+      ],
+      "actual_client": [
+        1280,
+        640
+      ],
+      "dpr": 2.0,
+      "platform": "cocoa",
+      "min_size_hint": [
+        973,
+        493
+      ],
+      "canvas_rect": [
+        0.0,
+        0.0,
+        959.0,
+        526.0
+      ],
+      "widget_pct": 61.58,
+      "lanes_pct": 49.93,
+      "ink_pct": 46.0,
+      "all_core_reachable": true,
+      "reachable": {
+        "mode_switch": true,
+        "start_or_refresh": true,
+        "current_signals": true,
+        "canvas": true,
+        "hud": true,
+        "open_manager": true,
+        "clean": true,
+        "detail_toggle": true,
+        "search": true,
+        "tree": true,
+        "done": true,
+        "parse": true
+      },
+      "clean_ink_pct": 61.95
+    },
+    "offscreen_125pct_1536x864": {
+      "manager": [
+        940,
+        600
+      ],
+      "requested": [
+        1536,
+        864
+      ],
+      "actual_client": [
+        1536,
+        864
+      ],
+      "dpr": 1.25,
+      "platform": "offscreen",
+      "min_size_hint": [
+        973,
+        497
+      ],
+      "canvas_rect": [
+        0.0,
+        0.0,
+        1215.0,
+        750.0
+      ],
+      "widget_pct": 68.66,
+      "lanes_pct": 59.06,
+      "ink_pct": 55.94,
+      "all_core_reachable": true,
+      "reachable": {
+        "mode_switch": true,
+        "start_or_refresh": true,
+        "current_signals": true,
+        "canvas": true,
+        "hud": true,
+        "open_manager": true,
+        "clean": true,
+        "detail_toggle": true,
+        "search": true,
+        "tree": true,
+        "done": true,
+        "parse": true
+      },
+      "clean_ink_pct": 68.6
+    },
+    "offscreen_150pct_1280x720": {
+      "manager": [
+        940,
+        600
+      ],
+      "requested": [
+        1280,
+        720
+      ],
+      "actual_client": [
+        1280,
+        720
+      ],
+      "dpr": 1.5,
+      "platform": "offscreen",
+      "min_size_hint": [
+        973,
+        497
+      ],
+      "canvas_rect": [
+        0.0,
+        0.0,
+        959.0,
+        606.0
+      ],
+      "widget_pct": 63.06,
+      "lanes_pct": 52.15,
+      "ink_pct": 48.65,
+      "all_core_reachable": true,
+      "reachable": {
+        "mode_switch": true,
+        "start_or_refresh": true,
+        "current_signals": true,
+        "canvas": true,
+        "hud": true,
+        "open_manager": true,
+        "clean": true,
+        "detail_toggle": true,
+        "search": true,
+        "tree": true,
+        "done": true,
+        "parse": true
+      },
+      "clean_ink_pct": 62.83
+    },
+    "offscreen_200pct_1280x720": {
+      "manager": [
+        940,
+        600
+      ],
+      "requested": [
+        1280,
+        720
+      ],
+      "actual_client": [
+        1280,
+        720
+      ],
+      "dpr": 2.0,
+      "platform": "offscreen",
+      "min_size_hint": [
+        973,
+        497
+      ],
+      "canvas_rect": [
+        0.0,
+        0.0,
+        959.0,
+        606.0
+      ],
+      "widget_pct": 63.06,
+      "lanes_pct": 52.15,
+      "ink_pct": 48.65,
+      "all_core_reachable": true,
+      "reachable": {
+        "mode_switch": true,
+        "start_or_refresh": true,
+        "current_signals": true,
+        "canvas": true,
+        "hud": true,
+        "open_manager": true,
+        "clean": true,
+        "detail_toggle": true,
+        "search": true,
+        "tree": true,
+        "done": true,
+        "parse": true
+      },
+      "clean_ink_pct": 62.83
+    }
+  },
+  "offscreen_focus": {
+    "client": [
+      1920,
+      1080
+    ],
+    "dpr": 1.0,
+    "theme": "light",
+    "lang": "zh",
+    "platform": "offscreen",
+    "maximized": false,
+    "min_hint": [
+      973,
+      400
+    ],
+    "selected": 4,
+    "sidebar_w": 316,
+    "sidebar_sizes": [
+      270,
+      271
+    ],
+    "current_h": 1080,
+    "canvas": [
+      0.0,
+      0.0,
+      1599.0,
+      1080.0
+    ],
+    "mode": "lanes",
+    "buttons": 7,
+    "fields": 1,
+    "lane_count": 3,
+    "plot_heights": [
+      318.67,
+      318.67,
+      318.67
+    ],
+    "list_height": 965,
+    "signal_row_height": 28,
+    "widget_pct": 83.28,
+    "lanes_pct": 77.21,
+    "ink_pct": 70.77
+  },
+  "catalog": {
+    "search": [
+      378.0331250745803,
+      383.9867499191314,
+      388.14037502743304,
+      391.28399989567697,
+      381.6218329593539
+    ],
+    "expand": [
+      72.85766606219113,
+      98.28841709531844,
+      86.69137489050627,
+      88.17183296196163,
+      90.88695887476206
+    ],
+    "scroll": [
+      2.4042921140789986,
+      1.7962499987334013,
+      2.4821250699460506,
+      1.8660000059753656,
+      1.727124908939004,
+      1.650666818022728,
+      1.6669169999659061,
+      1.6151252202689648,
+      1.6201247926801443,
+      1.5516250859946012,
+      1.5180420596152544,
+      1.6202919650822878,
+      1.6389579977840185,
+      1.5652088914066553,
+      1.969583099707961,
+      1.539834076538682,
+      1.4701250474900007,
+      1.457249978557229,
+      1.416624989360571,
+      1.4865410048514605,
+      2.471167128533125,
+      2.001916989684105,
+      2.434083027765155,
+      1.8133341800421476,
+      1.8650409765541553,
+      1.7105829901993275,
+      1.848040847107768,
+      1.7229998484253883,
+      1.7793329898267984,
+      1.593541819602251,
+      1.508916961029172,
+      1.5143339987844229,
+      1.4950002077966928,
+      1.6046660020947456,
+      1.571540953591466,
+      1.4777909964323044,
+      1.4135839883238077,
+      1.5514588449150324,
+      1.4814999885857105,
+      1.9598749931901693,
+      2.1101669408380985,
+      2.348625101149082,
+      1.8331250175833702,
+      1.9260840490460396,
+      1.613166881725192,
+      1.677667023614049,
+      1.5686249826103449,
+      1.5667080879211426,
+      1.5642079524695873,
+      1.5587909147143364,
+      1.5983751509338617,
+      1.5103749465197325,
+      1.4431250747293234,
+      1.4442498795688152,
+      1.5542919281870127,
+      1.4757080934941769,
+      1.9224160350859165,
+      1.4588329941034317,
+      1.4012500178068876,
+      1.382000045850873,
+      2.302291803061962,
+      1.9859159365296364,
+      2.3371251299977303,
+      1.8105409108102322,
+      1.6270410269498825,
+      1.6874161083251238,
+      1.620833994820714,
+      1.608917023986578,
+      1.8028749618679285,
+      1.6256668604910374,
+      1.5179170295596123,
+      1.488999929279089,
+      1.496667042374611,
+      1.4667499344795942,
+      1.4644169714301825,
+      1.4962081331759691,
+      1.4864997938275337,
+      1.4268341474235058,
+      1.4041250105947256,
+      1.408000010997057,
+      2.4288329295814037,
+      1.946709118783474,
+      2.287958050146699,
+      1.7983331345021725,
+      1.7259169835597277,
+      1.588959014043212,
+      1.5735840424895287,
+      1.5492080710828304,
+      1.7858329229056835,
+      1.821791986003518,
+      1.9581248052418232,
+      1.6395419370383024,
+      1.5191659331321716,
+      1.5249589923769236,
+      1.8259589560329914,
+      1.5168748795986176,
+      1.4987080357968807,
+      1.436999998986721,
+      1.7132500652223825,
+      1.466624904423952
+    ]
+  },
+  "hundred": {
+    "left": {
+      "drag": [
+        28.303832979872823,
+        21.5550409629941,
+        20.15441609546542,
+        20.64904198050499,
+        20.187417045235634,
+        20.450749900192022,
+        21.200665971264243,
+        20.371458027511835,
+        20.167625043541193,
+        22.67079195007682,
+        21.527000004425645,
+        20.431666867807508,
+        21.101957885548472,
+        21.80749992839992,
+        21.134416107088327,
+        21.349709015339613
+      ],
+      "read": [
+        17.29224994778633,
+        17.635583877563477,
+        17.417582916095853,
+        17.05833408050239,
+        17.23554194904864,
+        17.27158296853304,
+        16.969250049442053,
+        17.600000137463212,
+        16.65508304722607,
+        16.68579108081758,
+        17.02695805579424,
+        17.429374856874347,
+        16.97237486951053,
+        17.35241711139679,
+        16.742666950449347,
+        16.480291029438376
+      ],
+      "hover": [
+        17.627707915380597,
+        16.886041034013033,
+        17.087874934077263,
+        17.153708962723613,
+        16.416416969150305,
+        17.058083089068532,
+        17.11300015449524,
+        18.638042034581304,
+        18.289083149284124,
+        18.754415912553668,
+        17.362625105306506,
+        17.26979110389948,
+        17.394124995917082,
+        16.860333969816566,
+        17.005000030621886,
+        17.994999885559082
+      ],
+      "counts": {
+        "open": 1,
+        "add": 3
+      }
+    },
+    "wide": {
+      "drag": [
+        23.621416883543134,
+        23.537250002846122,
+        22.573667112737894,
+        22.952415980398655,
+        21.621666848659515,
+        22.355249850079417,
+        22.240583086386323,
+        22.13929104618728,
+        22.59916695766151,
+        21.531166974455118,
+        22.41187496110797,
+        22.2785419318825,
+        21.66016702540219,
+        22.176166996359825,
+        22.58033282123506,
+        21.71525009907782
+      ],
+      "read": [
+        19.517999840900302,
+        18.173875054344535,
+        16.911791870370507,
+        16.66945801116526,
+        18.590375082567334,
+        16.100791981443763,
+        26.616750052198768,
+        16.78783306851983,
+        19.116166979074478,
+        18.813917180523276,
+        16.77658292464912,
+        18.495457945391536,
+        16.207542037591338,
+        17.559792147949338,
+        19.191041821613908,
+        17.113958951085806
+      ],
+      "hover": [
+        18.595167202875018,
+        18.296957947313786,
+        18.37566588073969,
+        18.137791892513633,
+        18.348708050325513,
+        19.1964169498533,
+        18.437041901051998,
+        18.64566607400775,
+        18.53274996392429,
+        19.585374975576997,
+        19.031458999961615,
+        18.998541869223118,
+        19.111583940684795,
+        18.21691612713039,
+        18.616875167936087,
+        18.429792020469904
+      ],
+      "counts": {
+        "open": 1,
+        "add": 3
+      }
+    },
+    "float": {
+      "drag": [
+        24.291292065754533,
+        23.232291219756007,
+        22.710666991770267,
+        22.863042075186968,
+        23.130166810005903,
+        23.67220912128687,
+        23.146082879975438,
+        22.96912483870983,
+        23.365375120192766,
+        23.577624931931496,
+        23.46066595055163,
+        23.241000017151237,
+        23.501374991610646,
+        23.34075001999736,
+        24.04737495817244,
+        23.4886659309268
+      ],
+      "read": [
+        19.033124903216958,
+        20.915916189551353,
+        17.33137504197657,
+        17.50912517309189,
+        20.0746669434011,
+        17.953708069399,
+        19.530124962329865,
+        18.291624961420894,
+        20.08570800535381,
+        20.119624910876155,
+        17.85800000652671,
+        20.28741594403982,
+        17.121250042691827,
+        17.107874853536487,
+        19.411584129557014,
+        18.111875047907233
+      ],
+      "hover": [
+        20.678875036537647,
+        19.841874949634075,
+        19.926958018913865,
+        19.929584115743637,
+        19.687250023707747,
+        18.878249917179346,
+        19.72929108887911,
+        19.915375160053372,
+        20.468583097681403,
+        19.71087488345802,
+        19.744083052501082,
+        20.145958987995982,
+        22.82612514682114,
+        24.05475010164082,
+        20.233333110809326,
+        20.524540916085243
+      ],
+      "counts": {
+        "open": 1,
+        "add": 3
+      }
+    },
+    "252": {
+      "complete": 17,
+      "row": 40,
+      "height": 699
+    },
+    "316": {
+      "complete": 17,
+      "row": 40,
+      "height": 699
+    },
+    "520": {
+      "complete": 24,
+      "row": 28,
+      "height": 699
+    },
+    "settings_ms": 149.7826250270009,
+    "after_settings": {
+      "open": 1,
+      "add": 3
+    }
+  },
+  "wave": {
+    "before": {
+      "cold": {
+        "first_ms": [
+          152.318167,
+          159.382333,
+          148.672041
+        ],
+        "settled_ms": [
+          344.928333,
+          341.227542,
+          323.428041
+        ]
+      },
+      "zoom": {
+        "first_ms": [
+          52.706875,
+          56.915292,
+          34.903083,
+          55.724458,
+          56.770584,
+          40.701166,
+          55.345583,
+          58.262875,
+          45.062541,
+          56.431458,
+          59.198833,
+          45.848708,
+          56.670833,
+          57.602417,
+          35.889375,
+          35.76825,
+          48.9605,
+          33.663459
+        ],
+        "settled_ms": [
+          362.364,
+          393.963958,
+          367.000375,
+          393.211583,
+          360.604542,
+          390.681708,
+          355.989208,
+          398.751208,
+          355.040916,
+          386.936417,
+          360.185667,
+          394.802333,
+          355.633541,
+          408.411375,
+          355.517416,
+          388.850083,
+          352.678333,
+          398.745417
+        ]
+      },
+      "pan": {
+        "first_ms": [
+          56.34075,
+          54.505666,
+          56.644875,
+          63.090917,
+          42.885083,
+          57.953291,
+          59.1505,
+          52.940417,
+          61.090958,
+          65.430542,
+          50.92975,
+          39.604208,
+          54.309708,
+          58.297292,
+          57.35975,
+          64.881583,
+          63.519584,
+          55.917292
+        ],
+        "settled_ms": [
+          390.899458,
+          386.274916,
+          387.252667,
+          395.00675,
+          385.803083,
+          401.245,
+          389.0105,
+          398.060375,
+          394.424291,
+          398.748709,
+          394.545666,
+          392.335083,
+          386.480625,
+          390.719167,
+          394.450042,
+          394.482166,
+          393.417917,
+          394.841125
+        ]
+      },
+      "hover": {
+        "first_ms": [
+          16.189375,
+          11.582458,
+          11.487083,
+          10.015458,
+          6.99875,
+          23.047875,
+          24.97225,
+          21.710709,
+          12.395959,
+          17.453792,
+          12.658334,
+          11.004625,
+          20.492792,
+          18.7885,
+          22.624333,
+          19.840875,
+          19.098833,
+          10.178208
+        ],
+        "settled_ms": [
+          40.84175,
+          26.347625,
+          24.79275,
+          24.387625,
+          21.652125,
+          38.228542,
+          50.642625,
+          37.264542,
+          25.87175,
+          33.636958,
+          27.364167,
+          25.374583,
+          48.388667,
+          33.383875,
+          37.636416,
+          34.9185,
+          34.417958,
+          24.727208
+        ]
+      },
+      "cursor_a": {
+        "first_ms": [
+          16.95725,
+          19.537833,
+          27.4135,
+          11.248125,
+          16.0015,
+          9.755042,
+          10.276958,
+          16.136833,
+          24.068375,
+          26.548166,
+          25.372125,
+          22.885833,
+          14.898875,
+          16.297375,
+          20.212125,
+          15.249166,
+          11.297583,
+          12.8405
+        ],
+        "settled_ms": [
+          38.78575,
+          35.743417,
+          37.52075,
+          25.962917,
+          30.145125,
+          24.562292,
+          30.809833,
+          31.092125,
+          41.047167,
+          42.459208,
+          42.223625,
+          39.524458,
+          35.487334,
+          31.232916,
+          35.457125,
+          29.277458,
+          25.042958,
+          27.903208
+        ]
+      },
+      "cursor_b": {
+        "first_ms": [
+          23.754167,
+          21.143834,
+          26.564417,
+          23.675583,
+          27.445542,
+          23.047375,
+          14.711541,
+          16.426292,
+          22.699625,
+          23.205375,
+          16.708792,
+          20.703292,
+          22.50125,
+          23.97875,
+          21.846208,
+          23.460125,
+          25.862958,
+          26.633542
+        ],
+        "settled_ms": [
+          39.728084,
+          37.168417,
+          42.115833,
+          39.689917,
+          43.824083,
+          39.508125,
+          30.238333,
+          32.899125,
+          39.205083,
+          39.9485,
+          31.922167,
+          36.894,
+          38.716875,
+          40.947416,
+          38.098083,
+          40.879084,
+          41.277667,
+          43.946042
+        ]
+      }
+    },
+    "after": {
+      "cold": {
+        "first_ms": [
+          137.555042,
+          159.131417,
+          142.294541
+        ],
+        "settled_ms": [
+          293.000667,
+          311.081834,
+          307.353125
+        ]
+      },
+      "zoom": {
+        "first_ms": [
+          53.270959,
+          54.367417,
+          49.386333,
+          55.918708,
+          54.2585,
+          57.369416,
+          43.502417,
+          35.50925,
+          31.071791,
+          33.973917,
+          34.147041,
+          38.911791,
+          58.877,
+          57.591333,
+          57.05975,
+          61.878459,
+          56.732833,
+          61.777209
+        ],
+        "settled_ms": [
+          356.488084,
+          402.3765,
+          350.440666,
+          397.46575,
+          356.095917,
+          399.9405,
+          376.219708,
+          397.357417,
+          360.312791,
+          387.005042,
+          363.169291,
+          400.986083,
+          360.736208,
+          393.575041,
+          368.234583,
+          396.820875,
+          364.925,
+          398.511084
+        ]
+      },
+      "pan": {
+        "first_ms": [
+          46.398833,
+          60.344791,
+          44.178167,
+          63.682291,
+          61.793667,
+          59.227875,
+          37.062792,
+          36.513958,
+          37.291375,
+          44.031916,
+          41.667833,
+          42.490958,
+          51.815667,
+          55.8525,
+          52.045083,
+          42.527125,
+          55.222541,
+          60.420917
+        ],
+        "settled_ms": [
+          381.592917,
+          394.790125,
+          385.778667,
+          396.973666,
+          394.672292,
+          399.461167,
+          399.051417,
+          396.914791,
+          400.923,
+          402.1575,
+          399.851833,
+          381.933291,
+          394.506,
+          390.729833,
+          383.811,
+          387.542541,
+          386.053208,
+          394.179167
+        ]
+      },
+      "hover": {
+        "first_ms": [
+          15.799333,
+          18.437333,
+          19.118416,
+          18.22,
+          15.638792,
+          19.075167,
+          17.255833,
+          17.095833,
+          12.175084,
+          18.112667,
+          19.149166,
+          16.182167,
+          8.808375,
+          10.160083,
+          14.326208,
+          18.041292,
+          16.401334,
+          15.930958
+        ],
+        "settled_ms": [
+          35.78675,
+          29.855208,
+          27.751333,
+          27.992791,
+          26.046084,
+          28.363542,
+          41.682708,
+          27.697291,
+          19.93875,
+          28.744208,
+          30.713,
+          25.468417,
+          22.234958,
+          15.538125,
+          23.972208,
+          28.002167,
+          26.028792,
+          26.176625
+        ]
+      },
+      "cursor_a": {
+        "first_ms": [
+          12.375125,
+          21.706125,
+          23.267625,
+          20.4445,
+          22.219584,
+          21.415541,
+          12.8805,
+          21.848541,
+          22.563,
+          21.52675,
+          21.866917,
+          22.519958,
+          12.4565,
+          25.0795,
+          12.078625,
+          26.601792,
+          12.625167,
+          24.42275
+        ],
+        "settled_ms": [
+          20.116916,
+          31.911458,
+          32.216792,
+          30.206541,
+          31.880792,
+          30.719125,
+          20.544167,
+          31.827916,
+          32.775584,
+          31.609,
+          33.821042,
+          32.797875,
+          20.467584,
+          34.811334,
+          18.553,
+          36.450333,
+          18.530792,
+          35.584125
+        ]
+      },
+      "cursor_b": {
+        "first_ms": [
+          16.755167,
+          20.036125,
+          25.533167,
+          17.339042,
+          12.813708,
+          8.775458,
+          21.958458,
+          20.956292,
+          18.450917,
+          24.8405,
+          17.617625,
+          20.327583,
+          16.496541,
+          17.35675,
+          17.404083,
+          22.637125,
+          22.881875,
+          14.2605
+        ],
+        "settled_ms": [
+          25.621958,
+          29.462709,
+          37.498875,
+          26.588834,
+          18.926666,
+          13.633042,
+          31.102625,
+          32.825708,
+          30.845375,
+          36.378792,
+          25.982875,
+          30.575542,
+          24.949458,
+          26.923625,
+          37.007708,
+          33.904375,
+          32.439625,
+          20.701667
+        ]
+      }
+    },
+    "r2-after": {
+      "cold": {
+        "first_ms": [
+          140.991292,
+          148.821167,
+          142.226208
+        ],
+        "settled_ms": [
+          308.890708,
+          307.835125,
+          304.580541
+        ]
+      },
+      "zoom": {
+        "first_ms": [
+          55.321166,
+          51.755916,
+          57.829458,
+          37.582167,
+          34.391292,
+          59.228875,
+          55.655542,
+          54.622417,
+          40.876667,
+          38.601666,
+          50.464833,
+          59.464667,
+          57.318458,
+          46.380917,
+          54.29825,
+          57.243958,
+          61.029666,
+          56.829584
+        ],
+        "settled_ms": [
+          363.701083,
+          387.950958,
+          364.726208,
+          390.65525,
+          350.968542,
+          400.169208,
+          358.249542,
+          390.115834,
+          342.483417,
+          392.679083,
+          355.194083,
+          405.998542,
+          354.266875,
+          386.76125,
+          359.211042,
+          393.883375,
+          358.916208,
+          399.911125
+        ]
+      },
+      "pan": {
+        "first_ms": [
+          53.84925,
+          55.9585,
+          59.817708,
+          56.918459,
+          57.824834,
+          58.649708,
+          46.550625,
+          40.178167,
+          50.53675,
+          66.424083,
+          36.4985,
+          35.102375,
+          58.546417,
+          53.238,
+          58.813167,
+          65.191875,
+          60.65325,
+          62.162208
+        ],
+        "settled_ms": [
+          390.340209,
+          384.934667,
+          389.619625,
+          389.486917,
+          389.176167,
+          396.655708,
+          388.812,
+          381.541958,
+          401.163292,
+          387.988,
+          385.980583,
+          387.8645,
+          393.924208,
+          394.787416,
+          387.946625,
+          394.021791,
+          392.256709,
+          396.529708
+        ]
+      },
+      "hover": {
+        "first_ms": [
+          15.850708,
+          8.210917,
+          20.444334,
+          19.247666,
+          17.303083,
+          15.548084,
+          14.651833,
+          19.099459,
+          13.625083,
+          9.622208,
+          15.208333,
+          11.821625,
+          7.662292,
+          14.253083,
+          8.755792,
+          13.982209,
+          11.006,
+          10.284416
+        ],
+        "settled_ms": [
+          38.157667,
+          16.94025,
+          33.478834,
+          34.552875,
+          31.201833,
+          28.291625,
+          35.875458,
+          32.385584,
+          26.677375,
+          20.490875,
+          29.881542,
+          23.216959,
+          24.022584,
+          28.896708,
+          17.42325,
+          20.877292,
+          18.717792,
+          20.97875
+        ]
+      },
+      "cursor_a": {
+        "first_ms": [
+          12.8005,
+          24.862208,
+          25.119875,
+          21.492333,
+          25.714625,
+          25.488916,
+          11.569041,
+          26.203125,
+          18.002541,
+          21.800417,
+          14.012833,
+          21.794208,
+          9.095459,
+          13.442042,
+          14.676709,
+          10.960541,
+          12.185167,
+          12.0395
+        ],
+        "settled_ms": [
+          24.205334,
+          37.836958,
+          38.824875,
+          33.04075,
+          37.978917,
+          43.377583,
+          20.864583,
+          39.830459,
+          33.271791,
+          36.538709,
+          25.403708,
+          34.947583,
+          19.045,
+          23.223834,
+          30.418,
+          21.93125,
+          18.875708,
+          21.360709
+        ]
+      },
+      "cursor_b": {
+        "first_ms": [
+          23.19825,
+          23.476792,
+          24.935958,
+          16.057375,
+          22.437709,
+          25.163667,
+          18.311584,
+          24.572417,
+          15.476542,
+          24.105167,
+          15.590709,
+          24.914583,
+          12.246375,
+          14.217417,
+          12.172167,
+          14.942917,
+          12.757833,
+          13.712625
+        ],
+        "settled_ms": [
+          37.128708,
+          36.885834,
+          38.168125,
+          26.929875,
+          35.781375,
+          39.298417,
+          29.88625,
+          38.862792,
+          29.321208,
+          38.245625,
+          27.231417,
+          37.084708,
+          21.675541,
+          22.763917,
+          19.206167,
+          24.641375,
+          21.585708,
+          25.065125
+        ]
+      }
+    },
+    "r3-final-after": {
+      "cold": {
+        "first_ms": [
+          146.382291,
+          154.399917,
+          149.900167
+        ],
+        "settled_ms": [
+          336.551541,
+          331.489917,
+          328.36675
+        ]
+      },
+      "zoom": {
+        "first_ms": [
+          67.424792,
+          71.572041,
+          67.0605,
+          48.609459,
+          74.113167,
+          61.818583,
+          65.314625,
+          70.959541,
+          59.935,
+          67.709917,
+          60.823916,
+          51.881375,
+          49.786708,
+          61.440666,
+          68.63,
+          48.205667,
+          51.569917,
+          41.655917
+        ],
+        "settled_ms": [
+          250.591333,
+          253.851083,
+          249.451834,
+          242.36925,
+          246.453084,
+          234.038625,
+          240.983625,
+          241.427041,
+          245.001375,
+          244.097583,
+          231.846666,
+          240.85,
+          248.866708,
+          223.566583,
+          245.536875,
+          231.3335,
+          236.722167,
+          242.949375
+        ]
+      },
+      "pan": {
+        "first_ms": [
+          66.914958,
+          65.383375,
+          42.813584,
+          65.344209,
+          64.170041,
+          63.520916,
+          68.682875,
+          65.499958,
+          77.304958,
+          68.347125,
+          71.913417,
+          69.087583,
+          51.536083,
+          66.394042,
+          68.786459,
+          59.053959,
+          53.301583,
+          69.570791
+        ],
+        "settled_ms": [
+          235.3715,
+          239.731083,
+          230.179875,
+          240.504875,
+          241.778916,
+          234.296458,
+          239.586,
+          253.480042,
+          252.132291,
+          249.331459,
+          245.044667,
+          240.857667,
+          228.87225,
+          251.450375,
+          243.3685,
+          243.822,
+          227.265792,
+          237.461166
+        ]
+      },
+      "hover": {
+        "first_ms": [
+          8.162625,
+          15.2885,
+          8.077833,
+          12.122666,
+          13.772834,
+          8.920375,
+          12.928292,
+          15.673667,
+          10.426125,
+          17.227417,
+          7.96375,
+          12.165292,
+          7.866417,
+          13.724666,
+          18.530875,
+          10.332125,
+          12.205667,
+          15.764417
+        ],
+        "settled_ms": [
+          34.904541,
+          28.588667,
+          18.537375,
+          26.483291,
+          26.663167,
+          18.933541,
+          37.593875,
+          28.92925,
+          20.422125,
+          34.639417,
+          17.250084,
+          25.415084,
+          29.839083,
+          30.405583,
+          32.397667,
+          22.298459,
+          23.460292,
+          29.353834
+        ]
+      },
+      "cursor_a": {
+        "first_ms": [
+          9.244709,
+          15.378542,
+          18.9325,
+          20.644708,
+          20.735709,
+          19.703459,
+          10.1205,
+          21.192042,
+          18.726625,
+          19.156375,
+          19.888,
+          7.653917,
+          10.548959,
+          15.442375,
+          19.002834,
+          15.171084,
+          11.660833,
+          14.02525
+        ],
+        "settled_ms": [
+          19.611792,
+          31.547667,
+          35.190875,
+          36.534167,
+          34.173125,
+          34.107584,
+          22.921292,
+          37.682917,
+          30.628917,
+          32.827459,
+          34.847542,
+          16.401167,
+          21.970709,
+          28.044542,
+          32.243125,
+          28.572917,
+          21.837792,
+          25.749917
+        ]
+      },
+      "cursor_b": {
+        "first_ms": [
+          18.094959,
+          13.337542,
+          7.046083,
+          11.682,
+          10.736667,
+          13.863375,
+          17.819417,
+          15.647083,
+          16.214917,
+          8.706125,
+          9.948791,
+          12.544666,
+          18.160083,
+          16.858125,
+          19.070042,
+          17.844541,
+          11.185167,
+          7.0035
+        ],
+        "settled_ms": [
+          33.653417,
+          27.005167,
+          15.656708,
+          21.801167,
+          20.986417,
+          24.121791,
+          31.043709,
+          28.298666,
+          29.942,
+          16.834208,
+          18.101,
+          20.149416,
+          31.079625,
+          29.916167,
+          31.132125,
+          30.326208,
+          20.723084,
+          14.478084
+        ]
+      }
+    }
+  },
+  "wave_windows": {
+    "before": {
+      "size": [
+        1920,
+        900
+      ],
+      "canvas": [
+        1589,
+        2782
+      ],
+      "viewport": [
+        1589,
+        714
+      ],
+      "device_pixel_ratio": 1.0,
+      "mode": "lanes"
+    },
+    "after": {
+      "size": [
+        1920,
+        828
+      ],
+      "canvas": [
+        1589,
+        2782
+      ],
+      "viewport": [
+        1589,
+        714
+      ],
+      "device_pixel_ratio": 1.0,
+      "mode": "lanes"
+    },
+    "r2-after": {
+      "size": [
+        1920,
+        828
+      ],
+      "canvas": [
+        1589,
+        2782
+      ],
+      "viewport": [
+        1589,
+        714
+      ],
+      "device_pixel_ratio": 1.0,
+      "mode": "lanes"
+    },
+    "r3-final-after": {
+      "size": [
+        1920,
+        828
+      ],
+      "canvas": [
+        1589,
+        1698
+      ],
+      "viewport": [
+        1589,
+        714
+      ],
+      "device_pixel_ratio": 1.0,
+      "mode": "lanes"
+    }
+  },
+  "spikes_per_run": 24,
+  "stale_result_discarded": true,
+  "offscreen_1080p": {
+    "client": [
+      1920,
+      1080
+    ],
+    "dpr": 1.0,
+    "theme": "light",
+    "lang": "zh",
+    "platform": "offscreen",
+    "maximized": false,
+    "min_hint": [
+      973,
+      514
+    ],
+    "selected": 4,
+    "sidebar_w": 316,
+    "sidebar_sizes": [
+      270,
+      271
+    ],
+    "current_h": 994,
+    "canvas": [
+      0.0,
+      0.0,
+      1599.0,
+      966.0
+    ],
+    "mode": "lanes",
+    "buttons": 25,
+    "fields": 1,
+    "lane_count": 3,
+    "plot_heights": [
+      270.0,
+      270.0,
+      270.0
+    ],
+    "list_height": 879,
+    "signal_row_height": 28,
+    "widget_pct": 74.49,
+    "lanes_pct": 66.4,
+    "ink_pct": 59.96
+  }
+}

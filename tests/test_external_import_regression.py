@@ -51,7 +51,8 @@ def _make_blf_session(tmp_path):
     })
 
 
-def test_dialog_defaults_auto_with_green_preview(app, tmp_path):  # noqa: F811
+def test_dialog_defaults_auto_with_green_preview(app, tmp_path, monkeypatch):  # noqa: F811
+    monkeypatch.setenv("FBC_LANG", "zh")
     csv = _csv(tmp_path)
     dlg = ExternalImportDialog(file_path=csv)
     try:

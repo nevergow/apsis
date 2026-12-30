@@ -103,15 +103,17 @@ def _groups(win):
             (win.btn_convert_flt_all, win.btn_hide_zero, win.btn_only_checked))
 
 
-def _assert_filter(win, mode, keys, count):
+def _assert_filter(win, mode, keys, count, *, export_count=None):
     assert win.signal_view.model() is win.signal_proxy
     active_workspace = 0 if win.mode_switch.current_key() == "preview" else 1
     for index, group in enumerate(_groups(win)):
         assert [btn.isVisible() for btn in group] == [index == active_workspace] * 3
         assert [btn.isChecked() for btn in group] == [i == mode for i in range(3)]
         assert group[2].text() == f"已选 · {count}"
+    if export_count is None:
+        export_count = count
     assert win.lbl_export_estimate.text().splitlines()[0] == (
-        f"{len(win.entries)} 个 BLF 文件 · 已选 {count} 个信号"
+        f"{len(win.entries)} 个 BLF 文件 · 已选 {export_count} 个信号"
     )
     assert {_key(i) for i in _signals(win.signal_proxy)} == keys
     if mode == 2 and not keys:
@@ -200,6 +202,9 @@ def test_filter_buttons_proxy_search_and_visible_select_all(win):
 
     for mode, buttons in (("preview", preview), ("convert", convert)):
         _switch_workspace(win, mode)
+        if mode == "convert":
+            _assert_filter(win, 0, ALL, 0)
+            _click(win.batch_bar.copy_btn)
         for position, expected in ((1, DATA), (1, DATA), (2, selected), (2, selected), (0, ALL)):
             _click(buttons[position])
             _assert_filter(win, position, expected, 2)
@@ -246,7 +251,7 @@ def test_filter_buttons_proxy_search_and_visible_select_all(win):
 
     # A selected-list locate request for a filtered-out signal restores All and clears search.
     _switch_workspace(win, "preview")
-    _assert_filter(win, 1, {SPD, VALID}, 1)
+    _assert_filter(win, 1, {SPD, VALID}, 2, export_count=1)
     assert win.search_edit.text() == win.preview_search_edit.text() == "VehSpd"
     viewport = win.selected_panel.list.viewport()
     pos = _legend_hit(win.selected_panel, NO_FRAMES, lambda rect: rect)
@@ -255,21 +260,21 @@ def test_filter_buttons_proxy_search_and_visible_select_all(win):
             QContextMenuEvent.Reason.Mouse, pos, viewport.mapToGlobal(pos))),
         lambda menu: next((action for action in menu.actions() if action.text() == "在 DBC 树中定位"), None),
     )
-    _assert_filter(win, 0, ALL, 1)
+    _assert_filter(win, 0, ALL, 2, export_count=1)
     assert win.search_edit.text() == win.preview_search_edit.text() == ""
     assert _key(win.signal_view.currentIndex()) == NO_FRAMES
 
     _click(preview[1])
-    _assert_filter(win, 1, DATA, 1)
+    _assert_filter(win, 1, DATA, 2, export_count=1)
     _click_menu_action(
         lambda: _click(win.btn_blf_more),
         lambda menu: win._act_blf_more_clear if menu is win.btn_blf_more.menu() else None,
     )
     assert not win.entries
-    _assert_filter(win, 1, set(), 1)
+    _assert_filter(win, 1, set(), 2, export_count=1)
     assert win.signal_proxy.rowCount() == 0
     _click(preview[2])
-    _assert_filter(win, 2, {NO_FRAMES}, 1)
+    _assert_filter(win, 2, selected, 2, export_count=1)
 
 
 def test_selected_filter_updates_with_loaded_canvas_legend_and_tabs(win):
