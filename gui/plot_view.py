@@ -53,6 +53,7 @@ from PySide6.QtWidgets import (
 )
 
 try:
+    from blf_widgets import _ElidedLabel
     import computed_expr  # type: ignore
     import i18n  # type: ignore
     import icons as ui_icons  # type: ignore
@@ -78,6 +79,7 @@ try:
     import theme_tokens  # type: ignore
     import view_tabs  # type: ignore
 except ImportError:
+    from gui.blf_widgets import _ElidedLabel
     from gui import computed_expr  # type: ignore
     from gui import i18n  # type: ignore
     from gui import icons as ui_icons  # type: ignore
@@ -412,6 +414,7 @@ class PlotCanvas(QWidget):
         self.setAutoFillBackground(True)
 
         self._session = None
+        self.condition_intervals = None
         self._enum_query = EnumSampleQuery(self)
         self._enum_query.changed.connect(self._samples_ready)
         self._point_readouts = EnumSampleQuery(self, immediate=True)
@@ -679,6 +682,7 @@ class PlotCanvas(QWidget):
                 "key": key,
                 "color": self.style(key).color,
                 "times": cache.times,
+                "intervals": self.condition_intervals,
                 "mins": cache.mins,
                 "maxs": cache.maxs,
                 "means": cache.means,
@@ -944,6 +948,7 @@ class PlotCanvas(QWidget):
         """关闭会话句柄（缓存文件保留，供下次 ``open_plot_session`` 命中）。"""
         session = self._session
         self._cancel_refinement()
+        self.condition_intervals = None
         self._session = None
         self._enum_query.set_source(None)
         self._point_readouts.set_source(None)
@@ -1174,6 +1179,24 @@ class PlotCanvas(QWidget):
     def display_time_offset(self) -> float:
         return self._raw_min if self._time_format == "unix_s" else 0.0
 
+    def set_condition_intervals(self, intervals) -> None:
+        """Install an immutable mask in relative seconds for all subsequent viewport queries."""
+        if self.condition_intervals == intervals:
+            return
+        self._cancel_refinement()
+        self.condition_intervals = intervals
+        self._tab_cache_store.clear()
+        self._viewport_requested.clear()
+        self._reset_point_readouts()
+        self._enum_query.invalidate()
+        self.request_view()
+
+    def _condition_index(self, t: float) -> int:
+        if self.condition_intervals is None:
+            return 0
+        idx = bisect.bisect_right(self.condition_intervals, (t, math.inf)) - 1
+        return idx if idx >= 0 and t < self.condition_intervals[idx][1] else -1
+
     def _view_cache_sig(self, width_px: int) -> tuple:
         t0, t1 = self._display_range()
         return (round(float(t0), 9), round(float(t1), 9), max(1, int(width_px)), str(self._time_format))
@@ -1236,7 +1259,7 @@ class PlotCanvas(QWidget):
             keys = self._waveform_query_keys()
             scope = keys if set(keys) != self._active_keys else None
             try:
-                result = plot_viewport.query_view(self._session, float(t0), float(t1), width_px, scope)
+                result = plot_viewport.query_view(self._session, float(t0), float(t1), width_px, scope, self.condition_intervals)
             except Exception as exc:  # noqa: BLE001 - 视图失败不能打断窗口
                 self._last_error = f"{type(exc).__name__}: {exc}"
                 result = {}
@@ -1310,7 +1333,7 @@ class PlotCanvas(QWidget):
             self._point_readouts.set_source(None)
             return
         self._point_readouts.set_source(plot_viewport.point_sampler(
-            self._session, {key: self.style(key).line_style for key in self._keys}, self._sample_at_time,
+            self._session, {key: self.style(key).line_style for key in self._keys}, self._sample_at_time, self.condition_intervals,
         ))
 
     def full_window_caches(self) -> dict[str, SeriesCache]:
@@ -1326,7 +1349,7 @@ class PlotCanvas(QWidget):
         if self._session is None or (set(keys).issubset(self._viewport_requested) and aligned and same_window):
             return self._cache
         t0, t1 = self._display_range()
-        result = plot_viewport.query_view(self._session, t0, t1, self._actual_width(), keys)
+        result = plot_viewport.query_view(self._session, t0, t1, self._actual_width(), keys, self.condition_intervals)
         self._view_call_count += 1
         return self._cache_from_view(result)
 
@@ -1469,7 +1492,7 @@ class PlotCanvas(QWidget):
             keys = self._waveform_query_keys()
             scope = keys if set(keys) != self._active_keys else None
             self._refiner.request(self._session, self._display_range(), self._actual_width(),
-                                  keys, scope, self._time_format)
+                                  keys, scope, self._time_format, self.condition_intervals)
 
     def _on_refined_view(self, request, result, error) -> None:
         keys = tuple(self._waveform_query_keys())
@@ -2049,6 +2072,7 @@ class PlotCanvas(QWidget):
         self._raw_min, self._raw_max = source._raw_min, source._raw_max
         self._t_min_str, self._t_max_str = source._t_min_str, source._t_max_str
         self._set_time_labels(source.time_format)
+        self.set_condition_intervals(source.condition_intervals)
 
     def set_series_visible(self, key: str, visible: bool) -> None:
         if key not in self._visible:
@@ -2911,7 +2935,8 @@ class PlotCanvas(QWidget):
         return bands
 
     def _series_range(self, key: str) -> tuple[float, float]:
-        item = self._stats.get(key) or {}
+        # Full-session extrema can flatten the selected operating state.
+        item = {} if self.condition_intervals else self._stats.get(key) or {}
         lo, hi = None, None
         # 忽略 pending=True 或 count==0 的占位统计，避免把 0..0 误当真实范围
         if not item.get("pending") and int(item.get("count") or 0) > 0:
@@ -3110,7 +3135,6 @@ class PlotCanvas(QWidget):
                         t1 = r
         return (x1 + t0 * dx, y1 + t0 * dy, x1 + t1 * dx, y1 + t1 * dy)
 
-    @classmethod
     @staticmethod
     def _spans_gap(ta: float, tb: float, gaps: tuple[tuple[float, float], ...]) -> bool:
         """相邻采样时间 [ta, tb] 是否跨过某个断档区间（避免跨缺口拉直线）。"""
@@ -3186,11 +3210,16 @@ class PlotCanvas(QWidget):
         in_window_pts = plot_resolution.envelope_points(
             cache.times, cache.mins, cache.maxs, cache.means, t0, t1,
             plot_resolution.pixel_budget(width, self.devicePixelRatioF()),
+            intervals=self.condition_intervals,
         )
 
         left_anchor = cache.left_anchor
         right_anchor = cache.right_anchor
         gaps = tuple(getattr(cache, "gaps", ()) or ())
+        def breaks(a, b):
+            return (self._spans_gap(a, b, gaps) or
+                    (self.condition_intervals and self._condition_index(a) != self._condition_index(b)))
+
         if active_style == "scatter":
             for t, fmin, fmax, _fmean in in_window_pts:
                 if t0 <= t <= t1:
@@ -3209,14 +3238,14 @@ class PlotCanvas(QWidget):
                 ly = _vy(left_anchor[1])
                 prev_t = t0
                 prev_ymean = ly
-                if not in_window_pts and right_anchor is not None:
+                if not in_window_pts and right_anchor is not None and not breaks(t0, t1):
                     # 窗口完全落在相邻两帧之间：ZOH 水平保持穿出整个视口
                     path_last = self._add_clipped_segment(
                         path, x0, ly, x1, ly, clip_bounds, path_last)
                     mean_last = self._add_clipped_segment(
                         mean, x0, ly, x1, ly, clip_bounds, mean_last)
             for t, fmin, fmax, fmean in in_window_pts:
-                if (prev_t is not None and self._spans_gap(prev_t, t, gaps)):
+                if (prev_t is not None and breaks(prev_t, t)):
                     # 断档：阶梯保持线在此断开，绝不横跨缺口
                     prev_t = None
                     prev_ymean = None
@@ -3241,7 +3270,7 @@ class PlotCanvas(QWidget):
                 prev_ymean = ymean
             if in_window_pts and right_anchor is not None and prev_t is not None and prev_ymean is not None:
                 px_prev = _tx(prev_t)
-                if px_prev < x1:
+                if px_prev < x1 and not breaks(prev_t, t1):
                     path_last = self._add_clipped_segment(
                         path, px_prev, prev_ymean, x1, prev_ymean, clip_bounds, path_last)
                     mean_last = self._add_clipped_segment(
@@ -3271,7 +3300,7 @@ class PlotCanvas(QWidget):
             for t, fmin, fmax, fmean, is_anchor in logical:
                 if prev_seg is not None:
                     pt, _pmin, pmax, pmean = prev_seg
-                    if self._spans_gap(pt, t, gaps):
+                    if breaks(pt, t):
                         # 断档：该段不连线，下一段从新的 moveTo 开始
                         path_last = None
                         mean_last = None
@@ -3305,7 +3334,14 @@ class PlotCanvas(QWidget):
             else:
                 single_pt = None
 
+        isolated = []
+        if self.condition_intervals and active_style != "scatter" and len(in_window_pts) > 1:
+            for i, (t, low, high, val) in enumerate(in_window_pts):
+                if (low == high and (i == 0 or breaks(in_window_pts[i-1][0], t))
+                        and (i+1 == len(in_window_pts) or breaks(t, in_window_pts[i+1][0]))):
+                    isolated.append(QPointF(_tx(t), _vy(val)))
         entry = {
+            "isolated": isolated,
             "data": self._data_version,
             "layout": self._layout_version,
             "view": tuple(self._view),
@@ -4447,10 +4483,11 @@ class PlotCanvas(QWidget):
             plot_render_buffer.draw_envelope(painter, entry["path"])
             # 单点信号退化保护：即使折线/阶梯模式也画实心圆点，避免画布完全空白
             single_pt = entry.get("single_pt")
-            if single_pt is not None:
+            if single_pt is not None or entry.get("isolated"):
                 painter.setPen(Qt.PenStyle.NoPen)
                 painter.setBrush(color)
-                painter.drawEllipse(single_pt, 3.2, 3.2)
+                for point in ([single_pt] if single_pt is not None else entry["isolated"]):
+                    painter.drawEllipse(point, 3.2, 3.2)
         show_mean = self._show_mean if style.show_mean is None else bool(style.show_mean)
         if show_mean and active_style != "scatter" and not entry["mean"].isEmpty():
             mean_color = QColor(color)
@@ -4729,7 +4766,7 @@ class PlotCanvas(QWidget):
         return any(self._is_enum(key) for key in self.visible_keys())
 
     def _reading(self, key: str, t: float | None) -> plot_enum.Reading:
-        if t is None:
+        if t is None or self._condition_index(t) < 0:
             return plot_enum.EMPTY
         meta = self._signal_meta.get(key)
         if plot_enum.has_enum(meta):
@@ -4968,6 +5005,8 @@ class PlotCanvas(QWidget):
 
     # ----------------------------------------------------------- 交互 ----
     def event(self, ev) -> bool:  # noqa: N802 - Qt 命名
+        if ev.type() in (QEvent.Type.UngrabMouse, QEvent.Type.WindowDeactivate, QEvent.Type.Hide):
+            self._cancel_interrupted_drag()
         if ev.type() == QEvent.Type.ToolTip:
             pos = QPointF(ev.pos())
             if self._on_time_axis(pos):
@@ -5167,7 +5206,28 @@ class PlotCanvas(QWidget):
                 return (action, key, rect)
         return None
 
+    def _cancel_interrupted_drag(self) -> None:
+        """A native popup or losing mouse capture may swallow the release."""
+        if (self._drag_anchor is None and self._select_anchor is None
+                and self._dragging_cursor is None and self._dragging_lane_sep is None):
+            return
+        panned = self._drag_anchor is not None and self._drag_moved
+        resized = self._dragging_lane_sep is not None
+        self._drag_anchor = self._select_anchor = self._select_pos = None
+        self._drag_moved = False
+        self._dragging_cursor = self._hovered_cursor = self._dragging_lane_sep = None
+        self._hover_pos = self._hover_t = None
+        self.unsetCursor()
+        if panned:
+            self._pan_timer.stop()
+            self._flush_pending_coarse_fetch()
+            self._schedule_refine()
+        if resized:
+            self.lane_heights_changed.emit()
+        self.update()
+
     def mousePressEvent(self, event) -> None:  # noqa: N802 - Qt 命名
+        self._cancel_interrupted_drag()
         position = event.position()
         if (event.button() == Qt.MouseButton.LeftButton
                 and not (event.modifiers() & Qt.KeyboardModifier.ShiftModifier)):
@@ -5236,9 +5296,13 @@ class PlotCanvas(QWidget):
             self._drag_moved = False
             self._drag_view = [self._view[0], self._view[1]]
             self.setCursor(Qt.CursorShape.ClosedHandCursor)
+            event.accept()
+            return
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event) -> None:  # noqa: N802 - Qt 命名
+        if event.buttons() == Qt.MouseButton.NoButton:
+            self._cancel_interrupted_drag()
         position = event.position()
         if self._dragging_lane_sep is not None:
             mode_tag, sep_idx, start_y, lane_ids, orig_heights = self._dragging_lane_sep
@@ -5264,9 +5328,8 @@ class PlotCanvas(QWidget):
                 elif self._dragging_cursor == "B":
                     self._cursor_b = t_val
                 self._readout_t = t_val
-                if self._has_visible_enum():
-                    self._hover_pos = position
-                    self._hover_t = t_val
+                self._hover_pos = position
+                self._hover_t = t_val
                 self._publish_readout(moving=True)
                 self.update()
             event.accept()
@@ -5293,6 +5356,16 @@ class PlotCanvas(QWidget):
                 self._schedule_coarse_fetch()
                 self._schedule_refine()
             return
+        self._update_hover(position)
+
+    def enterEvent(self, event) -> None:  # noqa: N802
+        super().enterEvent(event)
+        # Windows may deliver Enter before the next mouse move after a popup or Alt+Tab.
+        if QApplication.mouseButtons() == Qt.MouseButton.NoButton:
+            self._cancel_interrupted_drag()
+            self._update_hover(event.position())
+
+    def _update_hover(self, position: QPointF) -> None:
         hit_cursor = self._hit_test_cursor(position)
         if hit_cursor is None and self._on_time_axis(position):
             had_hover = self._hover_t is not None or self._hover_pos is not None
@@ -5395,7 +5468,11 @@ class PlotCanvas(QWidget):
                 self._pan_timer.stop()
                 self._flush_pending_coarse_fetch()
                 self._schedule_refine()
-                self._publish_readout()
+                if self.rect().contains(event.position().toPoint()):
+                    self._update_hover(event.position())
+                else:
+                    self._hover_t = self._hover_pos = None
+                    self._publish_readout()
             elif release == Qt.MouseButton.LeftButton and was_dragging and not did_move:
                 if self._on_time_axis(event.position()):
                     if event.position().x() < self._time_rect().left():
@@ -6772,6 +6849,7 @@ class PreviewWorkspace(QWidget):
     computed_delete_requested = Signal(str)
     remove_signals_requested = Signal(list)
     right_sidebar_pin_changed = Signal(bool)
+    edit_condition_filter = Signal()
     session_changed = Signal()  # 数据源被替换或清空（事件检索等依赖会话的工具窗口据此失效）
 
     def __init__(self, *, time_format: str = "relative_s",
@@ -7168,6 +7246,26 @@ class PreviewWorkspace(QWidget):
         banner_layout.addLayout(actions)
         self.banner.setVisible(False)
         outer.addWidget(self.banner, 0)
+
+        self.condition_spec = None
+        self.condition_bar = QFrame(self)
+        condition_layout = QHBoxLayout(self.condition_bar)
+        condition_layout.setContentsMargins(12, 3, 12, 3)
+        self.condition_label = QLabel()
+        self.condition_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.condition_summary = _ElidedLabel(mode=Qt.TextElideMode.ElideRight)
+        self.condition_summary.setTextFormat(Qt.TextFormat.PlainText)
+        self.condition_summary.setStyleSheet("background: rgba(120, 137, 160, 32); border-radius: 12px; padding: 4px 10px;")
+        condition_layout.addWidget(self.condition_summary, 1)
+        condition_layout.addWidget(self.condition_label)
+        self.btn_condition_edit = QPushButton(i18n.tr("修改条件"))
+        self.btn_condition_clear = QPushButton(i18n.tr("清除筛选"))
+        self.btn_condition_edit.clicked.connect(lambda: self.edit_condition_filter.emit())
+        self.btn_condition_clear.clicked.connect(self.clear_condition_filter)
+        condition_layout.addWidget(self.btn_condition_edit)
+        condition_layout.addWidget(self.btn_condition_clear)
+        self.condition_bar.hide()
+        outer.addWidget(self.condition_bar, 0)
 
         # ---- 主体区：左主波形画布 | 右侧 CANalyzer 交互图例（底部按需展开样式/游标设置） ----
         self._workspace_splitter = QSplitter(Qt.Orientation.Horizontal, self)
@@ -9698,6 +9796,7 @@ class PreviewWorkspace(QWidget):
                 gh = max(240, int(self.xy_canvas.height() or 500))
                 resp = self._session.xy_series(
                     x_key, y_keys, t0, t1, self._xy_align, 8000, gw, gh,
+                    **({"intervals": self.canvas.condition_intervals} if self.canvas.condition_intervals else {}),
                 )
                 for item in (resp.get("series") or []):
                     yk = str(item.get("key") or "")
@@ -9749,6 +9848,9 @@ class PreviewWorkspace(QWidget):
                         "raw_count": len(xs_out),
                     })
 
+        if self.canvas.condition_intervals:
+            for series in raw_series:
+                series["segments"] = [self.canvas._condition_index(t) for t in series["t"]]
         self.xy_canvas.set_xy_data(
             x_label=x_label,
             x_unit=x_unit,
@@ -9997,9 +10099,10 @@ class PreviewWorkspace(QWidget):
                 try:
                     full_t0, full_t1 = self.canvas._full  # noqa: SLF001
                     if full_t1 > full_t0 and self.canvas.visible_keys():
-                        ov = plot_viewport.query_view(self._session, float(full_t0), float(full_t1), 240,
-                                                      self.canvas.visible_keys()[:3])
-                        times = plot_transport.numeric_column(ov.get("t"))
+                        offset = self.canvas.display_time_offset()
+                        ov = plot_viewport.query_view(self._session, full_t0 + offset, full_t1 + offset, 240,
+                                                      self.canvas.visible_keys()[:3], self.canvas.condition_intervals)
+                        times = plot_transport.time_column(ov.get("t"), offset)
                         series_map = {
                             str(s.get("key")): s
                             for s in (ov.get("series") or [])
@@ -10015,6 +10118,7 @@ class PreviewWorkspace(QWidget):
                                 "key": key,
                                 "color": self.canvas.style(key).color,
                                 "times": times,
+                                "intervals": self.canvas.condition_intervals,
                                 "mins": plot_transport.numeric_column(s.get("min")),
                                 "maxs": plot_transport.numeric_column(s.get("max")),
                                 "means": plot_transport.numeric_column(s.get("mean")),
@@ -10093,7 +10197,37 @@ class PreviewWorkspace(QWidget):
                 except RuntimeError:
                     pass
 
+    def clear_condition_filter(self) -> None:
+        self.set_condition_filter(None, None)
+
+    def set_condition_filter(self, intervals, spec, summary="") -> None:
+        self.condition_spec = spec
+        self.condition_bar.setVisible(bool(intervals))
+        self.condition_summary.setText(summary)
+        self.condition_summary.setVisible(bool(summary))
+        if intervals:
+            intervals = tuple(intervals)
+            total = sum(b - a for a, b in intervals)
+            self.condition_label.setText(
+                f"{len(intervals)} intervals  ·  {total:.4g} s"
+                if i18n.is_english() else f"{len(intervals)} 个区间  ·  共 {total:.4g} s")
+        self.minimap.clear_overview()
+        self._overview_populated = False
+        self.canvas.set_condition_intervals(intervals)
+        for popup in self._lane_popups:
+            popup.canvas.set_condition_intervals(intervals)
+        if intervals:
+            t0, t1 = self.canvas._view
+            if not any(b > t0 and a <= t1 for a, b in intervals):
+                self.canvas.set_view_window(intervals[0][0], intervals[-1][1], coarse=False, push_undo=True)
+        if self._x_mode == "xy":
+            self._refresh_xy_view(reset_view=True)
+        else:
+            self._xy_dirty = True
+
     def _release_previous_session(self) -> None:
+        self.condition_spec = None
+        self.condition_bar.hide()
         self._session_gen += 1
         self._prefetch_timer.stop()
         self._prefetch_seen_busy = False

@@ -45,6 +45,9 @@ encoding_rs = "0.8"
 regex = "1"
 # 旧版 .xls (BIFF8) 只读解析（与 .xlsx 走同一套时间/列清洗管线）。
 calamine = "0.40"
+quick-xml = "0.42"
+zip = { version = "9.10", default-features = false, features = ["deflate"] }
+percent-encoding = "2"
 
 [dev-dependencies]
 tempfile = "3"

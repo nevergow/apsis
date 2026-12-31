@@ -24,6 +24,7 @@ class ViewRequest:
     keys: tuple[str, ...]
     scope: tuple[str, ...] | None
     time_format: str
+    intervals: tuple | None = None
 
 
 class _ViewJob(QRunnable):
@@ -36,7 +37,7 @@ class _ViewJob(QRunnable):
         req = self.request
         result, error = None, None
         try:
-            result = query_view(req.session, *req.bounds, req.width, req.scope)
+            result = query_view(req.session, *req.bounds, req.width, req.scope, req.intervals)
         except Exception as exc:  # Native errors are reported on the GUI thread.
             error = f"{type(exc).__name__}: {exc}"
         try:
@@ -71,10 +72,10 @@ class LatestViewRefiner(QObject):
             self.discarded += 1
             self._pending = None
 
-    def request(self, session, bounds, width, keys, scope, time_format) -> None:
+    def request(self, session, bounds, width, keys, scope, time_format, intervals=None) -> None:
         self.invalidate()
         self._pending = ViewRequest(self._revision, session, tuple(bounds), width,
-                                    tuple(keys), None if scope is None else tuple(scope), time_format)
+                                    tuple(keys), None if scope is None else tuple(scope), time_format, intervals)
         self._start_latest()
 
     def _start_latest(self) -> None:

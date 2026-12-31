@@ -327,6 +327,7 @@ pub fn load_external_merged_table_impl(
         .collect();
 
     let loaded_merged = LoadedExternalSource {
+        table: None,
         source_id: spec.source_id.clone(),
         file_path: loaded
             .first()

@@ -201,8 +201,7 @@ fn read_tx_or_md_text(
         return None;
     }
     let raw = read_block_data(file, &blk, 256 * 1024).ok()?;
-    let end = raw.iter().position(|&b| b == 0).unwrap_or(raw.len());
-    let s = String::from_utf8_lossy(&raw[..end]).trim().to_string();
+    let s = crate::mdf3::decode_mdf_text(&raw, 0);
     if s.is_empty() {
         return None;
     }
@@ -214,42 +213,37 @@ fn read_tx_or_md_text(
 }
 
 fn extract_md_tx_text(xml: &str) -> Option<String> {
-    // 提取 `<TX>...</TX>` 或 `<tx>...</tx>` 主文本；无标签时回退去空白原文
-    let lower = xml.to_ascii_lowercase();
-    if let Some(start_tag) = lower.find("<tx>") {
-        let content_start = start_tag + 4;
-        if let Some(rel_end) = lower[content_start..].find("</tx>") {
-            let inner = xml[content_start..content_start + rel_end].trim();
-            if !inner.is_empty() {
-                return Some(unescape_xml_basic(inner));
-            }
-        }
+    use quick_xml::{events::Event, Reader};
+    if !xml.trim_start().starts_with('<') {
+        return Some(xml.trim().to_string());
     }
-    // 兼容 `<TX ...>...</TX>` 带属性写法
-    if let Some(start_tag) = lower.find("<tx ") {
-        if let Some(gt_rel) = lower[start_tag..].find('>') {
-            let content_start = start_tag + gt_rel + 1;
-            if let Some(rel_end) = lower[content_start..].find("</tx>") {
-                let inner = xml[content_start..content_start + rel_end].trim();
-                if !inner.is_empty() {
-                    return Some(unescape_xml_basic(inner));
+    let mut reader = Reader::from_str(xml);
+    let mut capture = false;
+    let mut text = String::new();
+    loop {
+        match reader.read_event().ok()? {
+            Event::Start(tag) if tag.local_name().as_ref().eq_ignore_ascii_case("tx") => {
+                capture = true;
+            }
+            Event::End(tag) if tag.local_name().as_ref().eq_ignore_ascii_case("tx") => {
+                if !text.trim().is_empty() {
+                    return Some(text.trim().to_string());
+                }
+                capture = false;
+            }
+            Event::Eof => return None,
+            Event::Text(t) if capture => text.push_str(&t.xml10_content()),
+            Event::CData(t) if capture => text.push_str(&t.xml10_content()),
+            Event::GeneralRef(r) if capture => {
+                if let Some(ch) = r.resolve_char_ref().ok()? {
+                    text.push(ch);
+                } else {
+                    text.push_str(quick_xml::escape::resolve_predefined_entity(&r.xml10_content())?);
                 }
             }
+            _ => {}
         }
     }
-    if xml.trim_start().starts_with('<') {
-        None
-    } else {
-        Some(xml.trim().to_string())
-    }
-}
-
-fn unescape_xml_basic(s: &str) -> String {
-    s.replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&apos;", "'")
-        .replace("&amp;", "&")
 }
 
 fn parse_hd_start_time(hd_data: &[u8], path: &Path) -> (Option<WallClock>, f64, StartTimeSource) {
@@ -1264,6 +1258,16 @@ where
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn metadata_with_namespace_and_legacy_text() {
+        assert_eq!(super::extract_md_tx_text(
+            r#"<m:MD xmlns:m="urn:asam"><m:TX lang="zh"><![CDATA[电流]]>&amp;&#x7535;</m:TX></m:MD>"#
+        ).as_deref(), Some("电流&电"));
+        assert_eq!(crate::mdf3::decode_mdf_text(b"\xb0C\0", 1252), "°C");
+        assert_eq!(crate::mdf3::decode_mdf_text(b"\xb5\xe7\xc1\xf7\0", 936), "电流");
+        assert_eq!(crate::mdf3::decode_mdf_text(b"\xff\xfeV\0\0\0", 0), "V");
+    }
+
     use super::*;
     use flate2::write::ZlibEncoder;
     use flate2::Compression;

@@ -50,6 +50,7 @@ except ImportError:  # pragma: no cover - 作为包导入
 
 #: 外部数据顶层节点 / 叶子的占位通道号（真实通道为 1..64，0 为未知）。
 EXTERNAL_GROUP_CHANNEL = -1
+SOURCE_ID_ROLE = Qt.ItemDataRole.UserRole + 11
 EXTERNAL_KEY_PREFIX = "ext/"
 ZERO_COLUMNS_HINT = "当前配方未勾选任何数据列，右键改配方添加"
 ZERO_COLUMNS_HINT_EN = "No data columns selected in this recipe — right-click to edit it"
@@ -192,6 +193,9 @@ def build_external_group(
             channel=EXTERNAL_GROUP_CHANNEL,
             message=fname,
         )
+        file_item.setData(rec.source_id, SOURCE_ID_ROLE)
+        file_item.setToolTip(file_item.toolTip() + ("\nRight-click to edit or remove this source" if en
+                                                   else "\n右键可修改导入列或移除数据源"))
         file_item.setData(int(getattr(rec, "parsed_rows", 0) or 0) or len(signals),
                           MSG_FRAMES_ROLE)
         for s in signals:
@@ -206,7 +210,8 @@ def build_external_group(
                 sig_tip += f"\n单位：{unit}"
             if s.get("count"):
                 sig_tip += f"\n有效点数：{int(s.get('count') or 0)}"
-            sig_tip += "\n勾选即可在画布显示（外部数据不受 BLF / DBC 影响）"
+            sig_tip += ("\nCheck to plot. Right-click for removal options." if en
+                        else "\n勾选即可绘图。右键可移出视图、移除信号或数据源。")
             leaf = make_node(
                 label,
                 NODE_SIGNAL,
@@ -217,6 +222,7 @@ def build_external_group(
                 signal=name,
             )
             leaf.setData(key, KEY_ROLE)
+            leaf.setData(rec.source_id, SOURCE_ID_ROLE)
             leaf.setData(unit, UNIT_ROLE)
             leaf.setData("external", SOURCE_KIND_ROLE)
             leaf.setData(None, PLOT_COLOR_ROLE)
@@ -235,6 +241,7 @@ def build_external_group(
                 channel=EXTERNAL_GROUP_CHANNEL,
                 message=f"{fname}::hint",
             )
+            info.setData(rec.source_id, SOURCE_ID_ROLE)
             file_item.appendRow(info)
         group.appendRow(file_item)
     return group

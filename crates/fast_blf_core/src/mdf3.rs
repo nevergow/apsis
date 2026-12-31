@@ -296,20 +296,9 @@ pub struct Mdf3File {
 
 /// 快速判断路径是否为 MDF 3.x / 4.x（`.dat` / `.mdf` / `.mf4`）文件。
 ///
-/// 先检查扩展名或魔数 `"MDF     "` / `"UnFinMF "`，避免误判 BLF 文件。
+/// 文件签名优先，保留无效 DAT/MDF 交给专用解析器报告错误。
 pub fn is_mdf3_path(path: &Path) -> bool {
-    let ext_match = path
-        .extension()
-        .and_then(|e| e.to_str())
-        .map(|e| {
-            let low = e.to_ascii_lowercase();
-            low == "dat" || low == "mdf" || low == "mf4"
-        })
-        .unwrap_or(false);
-    if ext_match {
-        return true;
-    }
-    has_mdf3_magic(path)
+    matches!(crate::input_format::probe(path), crate::input_format::Format::Mdf)
 }
 
 /// 仅通过前 8 字节魔数检查文件头是否为 `"MDF     "` 或 `"UnFinMF "`。
@@ -391,37 +380,33 @@ fn read_f64(bytes: &[u8], off: usize, endian: Endian) -> f64 {
 }
 
 /// 解码 MDF 3.x 定长/TXBLOCK 文本：截断 `\0` 后优先 UTF-8，否则按 code_page 或高位字节连续性选 GB18030 / Windows-1252。
-fn decode_mdf_text(raw: &[u8], code_page: u16) -> String {
-    let nul_end = raw.iter().position(|&b| b == 0).unwrap_or(raw.len());
-    let slice = &raw[..nul_end];
-    if slice.is_empty() {
-        return String::new();
+pub(crate) fn decode_mdf_text(raw: &[u8], code_page: u16) -> String {
+    use encoding_rs::{Encoding, UTF_16BE, UTF_16LE};
+    let wide = match code_page {
+        1200 => Some(UTF_16LE),
+        1201 => Some(UTF_16BE),
+        _ if raw.starts_with(b"\xff\xfe") => Some(UTF_16LE),
+        _ if raw.starts_with(b"\xfe\xff") => Some(UTF_16BE),
+        _ => None,
+    };
+    if let Some(enc) = wide {
+        let (text, _) = enc.decode_with_bom_removal(raw);
+        return text.split('\0').next().unwrap_or_default().trim().to_string();
     }
+    let slice = raw.split(|&b| b == 0).next().unwrap_or_default();
     if let Ok(s) = std::str::from_utf8(slice) {
-        return s.trim().to_string();
+        return s.trim_start_matches('\u{feff}').trim().to_string();
     }
-    if code_page == 936 || code_page == 54936 {
-        let (cow, _, _) = GB18030.decode(slice);
-        return cow.trim().to_string();
-    }
-    // 检查连续高位字节最大游程：孤立高位字节（如 0xB0 'C' -> °C）走 Windows-1252，成串高位字节走 GB18030。
-    let mut max_run = 0usize;
-    let mut run = 0usize;
-    for &b in slice {
-        if b >= 0x80 {
-            run += 1;
-            max_run = max_run.max(run);
-        } else {
-            run = 0;
-        }
-    }
-    if max_run >= 2 {
-        let (cow, _, _) = GB18030.decode(slice);
-        cow.trim().to_string()
-    } else {
-        let (cow, _, _) = WINDOWS_1252.decode(slice);
-        cow.trim().to_string()
-    }
+    let enc = match code_page {
+        936 | 54936 => GB18030,
+        932 => encoding_rs::SHIFT_JIS,
+        949 => encoding_rs::EUC_KR,
+        950 => encoding_rs::BIG5,
+        1250..=1258 => Encoding::for_label(format!("windows-{code_page}").as_bytes()).unwrap_or(WINDOWS_1252),
+        _ => crate::input_format::legacy_encoding(slice),
+    };
+    let (text, _) = enc.decode_without_bom_handling(slice);
+    text.trim().to_string()
 }
 
 /// 解析 MDF `HDBLOCK` 日期与时间字符串（标准为 `DD:MM:YYYY` + `HH:MM:SS`，兼容常见变体）。

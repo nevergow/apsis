@@ -21,15 +21,15 @@
     "description": { "type": "string", "maxLength": 512 },
     "file_kind": { "enum": ["xlsx", "csv"] },
     "sheet_name": { "type": ["string", "null"], "maxLength": 128 },
-    "encoding": { "type": "string", "enum": ["auto", "utf-8", "utf-8-sig", "gb18030"], "default": "auto" },
-    "delimiter": { "type": "string", "enum": ["auto", ",", "\t", ";"], "default": "auto" },
+    "encoding": { "type": "string", "enum": ["auto", "utf-8", "utf-8-sig", "gb18030", "utf-16le", "utf-16be", "windows-1252", "big5", "shift_jis", "euc-kr"], "default": "auto" },
+    "delimiter": { "type": "string", "enum": ["auto", ",", "\t", ";", "|"], "default": "auto" },
     "header_row": { "type": "integer", "minimum": 0, "maximum": 1000 },
     "data_start_row": { "type": "integer", "minimum": 0, "maximum": 1000 },
     "header_fingerprint": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
     "header_columns": {
       "type": "array",
       "items": { "type": "string", "maxLength": 256 },
-      "maxItems": 512
+      "maxItems": 16384
     },
     "cleaning": {
       "type": "object",
@@ -39,6 +39,7 @@
         "strip_quotes": { "type": "boolean", "default": true },
         "strip_whitespace": { "type": "boolean", "default": true },
         "skip_empty_rows": { "type": "boolean", "default": true },
+        "decimal_comma": { "type": "boolean", "default": false },
         "strip_time_suffix": { "type": "boolean", "default": true, "description": "剥离时间末尾单位后缀（s/sec）" },
         "comment_prefixes": {
           "type": "array",
@@ -52,8 +53,8 @@
       "required": ["col_index", "format"],
       "additionalProperties": false,
       "properties": {
-        "col_index": { "type": "integer", "minimum": 0, "maximum": 512 },
-        "date_col_index": { "type": ["integer", "null"], "minimum": 0, "maximum": 512 },
+        "col_index": { "type": "integer", "minimum": 0, "maximum": 16383 },
+        "date_col_index": { "type": ["integer", "null"], "minimum": 0, "maximum": 16383 },
         "format": {
           "oneOf": [
             {
@@ -68,7 +69,8 @@
                 "unix_ms",
                 "unix_us",
                 "relative_s",
-                "relative_ms"
+                "relative_ms",
+                "relative_hms"
               ]
             },
             {
@@ -86,13 +88,13 @@
     "columns": {
       "type": "array",
       "minItems": 1,
-      "maxItems": 256,
+      "maxItems": 16384,
       "items": {
         "type": "object",
         "required": ["index", "name", "unit"],
         "additionalProperties": false,
         "properties": {
-          "index": { "type": "integer", "minimum": 0, "maximum": 512 },
+          "index": { "type": "integer", "minimum": 0, "maximum": 16383 },
           "name": { "type": "string", "minLength": 1, "maxLength": 128 },
           "unit": { "type": "string", "maxLength": 64 }
         }

@@ -96,6 +96,7 @@ impl SessionInner {
                     origin_unix_s: loaded.origin_unix_s,
                     time_offset_s: loaded.time_offset_s,
                     columns: loaded.columns,
+                    table: None,
                     gaps: gaps.clone(),
                 },
             );

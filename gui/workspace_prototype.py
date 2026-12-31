@@ -1,14 +1,15 @@
 """Workspace layout (approved design A). Reuse the live signal tree, selection and plot session."""
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QObject, QRectF, QSize, Qt
+from PySide6.QtCore import QEvent, QObject, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QKeySequence, QPainter, QShortcut
 from PySide6.QtWidgets import (
-    QApplication, QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QSplitter, QToolButton, QVBoxLayout,
+    QApplication, QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QSplitter, QToolButton, QVBoxLayout, QWidget,
 )
 
 try:
     import event_search_dock
+    import external_signal_tree
     import i18n
     import icons
     import theme_tokens
@@ -20,6 +21,7 @@ try:
     import workspace_library
     import workspace_sources
 except ImportError:
+    from gui import external_signal_tree
     from gui import event_search_dock, i18n, icons, theme_tokens, workspace_layout, workspace_library, workspace_sources
     from gui.plot_format import _scaled_font
     from gui.workspace_controls import WorkspaceCommands, text as _text
@@ -72,6 +74,10 @@ class WorkspacePrototype(QObject):
         self.plot.installEventFilter(self)
         self.panel.installEventFilter(self)
         self.manager.installEventFilter(self)
+        # Line edits and the log/tree viewports can accept a file URL first.
+        for child in self.manager.findChildren(QWidget):
+            if child.acceptDrops():
+                child.installEventFilter(self)
         self.load_layout_prefs()
         self.apply_theme()
         self.retranslate()
@@ -195,6 +201,7 @@ class WorkspacePrototype(QObject):
         w = self.window
         self.manager = QDialog(w)
         self.manager.setObjectName("sourceManager")
+        self.manager.setAcceptDrops(True)
         self.manager.resize(960, 620)
         self.manager.setMinimumSize(700, 410)
         layout = QVBoxLayout(self.manager)
@@ -243,6 +250,13 @@ class WorkspacePrototype(QObject):
         self.summary.setMinimumWidth(0)
         self.summary.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         row.addWidget(self.summary, 1)
+        self.remove_external = QPushButton(footer)
+        self.remove_external.setIcon(icons.icon("trash", size=14))
+        self.remove_external.setAutoDefault(False)
+        self.remove_external.clicked.connect(self._remove_library_selection)
+        row.addWidget(self.remove_external)
+        w.signal_view.selectionModel().currentChanged.connect(self._sync_remove_action)
+        w.signal_proxy.modelReset.connect(self._sync_remove_action)
         self.parse = QPushButton(footer)
         self.parse.clicked.connect(w.start_parse_signals)
         QShortcut(QKeySequence("F5"), self.manager, activated=self.parse.click)
@@ -256,12 +270,34 @@ class WorkspacePrototype(QObject):
         # QDialog's automatic translation on Show would otherwise replay the
         # first (often empty) catalog and overwrite live counts / facet labels.
         for widget in (
-            self.manager, self.parse, self.done, self.summary, self.btn_add_formula,
+            self.manager, self.parse, self.done, self.summary, self.btn_add_formula, self.remove_external,
             self.facet_bar.cmb_source, self.facet_bar.cmb_unit, self.facet_bar.btn_reset,
             w.btn_dbc_collapse, w.lbl_dbc_side_badge, w.lbl_blf_side_badge, w.lbl_external_side_badge,
         ):
             widget.setProperty("i18nSkip", True)
         self.sources_host.reflow_sections()
+
+    def _library_selection(self):
+        index = self.window.signal_view.currentIndex()
+        source = self.window.external_sources.get(index.data(external_signal_tree.SOURCE_ID_ROLE))
+        key = index.data(external_signal_tree.KEY_ROLE)
+        return source, key
+
+    def _sync_remove_action(self):
+        rec, key = self._library_selection()
+        # A recipe requires at least one column. Name the larger scope explicitly.
+        column = bool(key and rec and not rec.is_merged and len(rec.recipe.get("columns", [])) > 1)
+        self._remove_target = (rec.source_id, key if column else "") if rec else None
+        self.remove_external.setVisible(rec is not None)
+        self.remove_external.setEnabled(not self.window._is_export_or_preview_busy())
+        self.remove_external.setText(_text("移除此信号…", "Remove signal…") if column
+                                     else _text("移除整个数据源…", "Remove entire source…"))
+        self.remove_external.setToolTip(_text("从工程的所有视图移除，保留原文件",
+                                              "Remove from all views and keep the original file"))
+
+    def _remove_library_selection(self):
+        if self._remove_target:
+            self.window._remove_library_external(*self._remove_target)
 
     def _apply_saved_manager_split(self) -> None:
         total_w = max(700, self.management_split.width() or self.manager.width())
@@ -362,7 +398,41 @@ class WorkspacePrototype(QObject):
                 except RuntimeError:
                     pass
 
+    def _manager_table_drop(self, event) -> bool:
+        w = self.window
+        if event.type() == QEvent.Type.DragLeave:
+            if not self._drop_hint:
+                return False
+            w._clear_drag_feedback()
+            self.refresh()
+            event.accept()
+            return True
+        if not event.mimeData().hasUrls():
+            return False
+        paths, hint = workspace_sources.describe_drop_urls(event.mimeData().urls())
+        targets = w._drag_targets_for_event(event)
+        if not targets or not targets.external:
+            if self._drop_hint:
+                w._clear_drag_feedback()
+                self.refresh()
+            return False
+        if event.type() == QEvent.Type.Drop:
+            w._clear_drag_feedback()
+            self.refresh()
+            QTimer.singleShot(0, lambda: w._handle_external_files_drop(paths))
+        elif hint != self._drop_hint:
+            self._drop_hint = hint
+            self.summary.setText(hint)
+            w._expand_sidebar_for_drag(targets)
+            w._set_group_drop_active("other", True)
+        event.acceptProposedAction()
+        return True
+
     def eventFilter(self, obj, event) -> bool:  # noqa: N802
+        if event.type() in (QEvent.Type.DragEnter, QEvent.Type.DragMove,
+                            QEvent.Type.DragLeave, QEvent.Type.Drop) and obj.window() is self.manager:
+            if self._manager_table_drop(event):
+                return True
         if obj is self.panel and event.type() == QEvent.Type.Resize:
             self._sync_detail_label()
         elif obj is self.manager and event.type() in (QEvent.Type.Resize, QEvent.Type.Move, QEvent.Type.Hide, QEvent.Type.Show):
@@ -637,7 +707,8 @@ class WorkspacePrototype(QObject):
         )
         if diag.issues:
             summary += "  ·  " + " · ".join(diag.issues[:2])
-        self.summary.setText(summary)
+        self._sync_remove_action()
+        self.summary.setText(self._drop_hint or summary)
         self.summary.setToolTip(diag.tooltip())
         pal = theme_tokens.current()
         self.summary.setStyleSheet(

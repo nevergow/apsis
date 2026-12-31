@@ -30,6 +30,7 @@ pub(super) struct ExternalSourceState {
     pub(super) origin_unix_s: Option<f64>,
     pub(super) time_offset_s: f64,
     pub(super) columns: Vec<LoadedExternalColumn>,
+    pub(super) table: Option<crate::external_table::TableTimeline>,
     /// 合并段的断档区间（会话 raw 坐标）；普通单文件为空。
     pub(super) gaps: Vec<(f64, f64)>,
 }
@@ -81,6 +82,14 @@ pub(super) fn recompute_session_time_bounds(state: &mut SessionState) {
                     hi = hi.max(t1);
                 }
             }
+        }
+    }
+    // A state-only row still has a timestamp, even when no plotted column is numeric.
+    for src in state.external_sources.values() {
+        if let Some(table) = &src.table {
+            lo = lo.min(table.start + src.time_offset_s);
+            hi = hi.max(table.end + src.time_offset_s);
+            any = true;
         }
     }
     let (lo, hi) = if any { (lo, hi) } else { (0.0, 0.0) };
@@ -214,6 +223,7 @@ impl SessionInner {
                     origin_unix_s: loaded.origin_unix_s,
                     time_offset_s: loaded.time_offset_s,
                     columns: loaded.columns,
+                    table: loaded.table,
                     gaps: Vec::new(),
                 },
             );
@@ -284,6 +294,32 @@ impl SessionInner {
             "time_offset_s": new_offset_s,
             "updated_keys": updated_keys,
         }))
+    }
+
+    pub(super) fn remove_external_column_impl(
+        &self,
+        source_id: &str,
+        key: &str,
+    ) -> Result<bool, CoreError> {
+        let mut state = self.lock_state();
+        let Some(source) = state.external_sources.get_mut(source_id) else {
+            return Ok(false);
+        };
+        if source.columns.len() < 2 {
+            return Ok(false);
+        }
+        let Some(index) = source.columns.iter().position(|col| col.key == key) else {
+            return Ok(false);
+        };
+        let Some(table) = &mut source.table else {
+            return Ok(false);
+        };
+        table.spec.columns.retain(|col| col.key != key);
+        source.columns.remove(index);
+        state.computed.remove(key);
+        state.active.remove(key);
+        recompute_session_time_bounds(&mut state);
+        Ok(true)
     }
 
     pub(super) fn remove_external_source_impl(&self, source_id: &str) -> Result<bool, CoreError> {

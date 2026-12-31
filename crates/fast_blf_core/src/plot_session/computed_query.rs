@@ -273,6 +273,7 @@ pub(super) fn query_computed_view(
     raw_min: f64,
     format: TimeFormat,
     n_out: usize,
+    bins: Option<&[(f64, f64)]>,
 ) -> (Vec<Option<BucketAgg>>, Option<(f64, f64)>, Option<(f64, f64)>) {
     let n = comp.times.len();
     if n == 0 || n_out == 0 {
@@ -329,6 +330,17 @@ pub(super) fn query_computed_view(
 
     if last_exclusive <= first {
         return (vec![None; n_out], left, right);
+    }
+
+    if let Some(bins) = bins {
+        let values = bins.iter().map(|&(a, b)| {
+            let start = comp.times.partition_point(|&t| t < a);
+            let end = comp.times.partition_point(|&t| t < b);
+            if start >= end { return None; }
+            let agg = query_computed_range_agg(comp, filter, start, end - 1);
+            (agg.count != 0).then_some(agg)
+        }).collect();
+        return (values, left, right);
     }
 
     let span = raw_t1 - raw_t0;

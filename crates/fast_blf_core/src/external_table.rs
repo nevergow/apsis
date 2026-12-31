@@ -1,23 +1,19 @@
 //! Stage C (C1–C3): Native Rust Excel (`.xlsx`) & messy CSV streaming parser, previewer,
 //! cleaning engine, and robust timestamp recognizer.
 //!
-//! Zero additional crates beyond existing `Cargo.toml` dependencies (`flate2`, `encoding_rs`,
-//! `chrono`, `serde`, `serde_json`). Keeps full file decoding inside Rust; GUI preview is
+//! Keeps full file decoding inside Rust; GUI preview is
 //! strictly capped at <= 50 raw rows regardless of file size.
 
-use std::collections::HashMap;
-use std::fs::File;
-use std::io::{Read, Seek, SeekFrom};
+mod delimited;
+mod excel;
+use crate::input_format::{self, Format};
 use std::path::Path;
 
 use chrono::{NaiveDate, NaiveDateTime, NaiveTime, TimeZone, Timelike, Utc};
-use encoding_rs::GB18030;
-use flate2::read::DeflateDecoder;
 use serde::{Deserialize, Serialize};
 
 use crate::error::CoreError;
 
-const MAX_ZIP_ENTRY_BYTES: usize = 256 * 1024 * 1024;
 const MAX_PREVIEW_ROWS_CAP: usize = 50;
 
 // ---------------------------------------------------------------------------
@@ -25,18 +21,20 @@ const MAX_PREVIEW_ROWS_CAP: usize = 50;
 // ---------------------------------------------------------------------------
 pub(crate) fn sha256_hex(data: &[u8]) -> String {
     const K: [u32; 64] = [
-        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
-        0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
-        0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
-        0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
-        0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
+        0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe,
+        0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f,
+        0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7,
+        0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc,
+        0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
+        0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116,
+        0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7,
+        0xc67178f2,
     ];
     let mut h: [u32; 8] = [
-        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
-        0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
+        0x5be0cd19,
     ];
     let bit_len = (data.len() as u64).wrapping_mul(8);
     let mut buf = data.to_vec();
@@ -106,560 +104,6 @@ pub(crate) fn compute_header_fingerprint(file_kind: &str, headers: &[String]) ->
 }
 
 // ---------------------------------------------------------------------------
-// Minimal safe ZIP reader (stored + deflate via flate2, ZIP32 & ZIP64)
-// ---------------------------------------------------------------------------
-#[derive(Debug, Clone)]
-struct ZipEntry {
-    method: u16,
-    comp_size: u64,
-    uncomp_size: u64,
-    local_header_offset: u64,
-}
-
-struct SimpleZip {
-    file: File,
-    entries: HashMap<String, ZipEntry>,
-}
-
-impl SimpleZip {
-    fn open(path: &Path) -> Result<Self, CoreError> {
-        let mut file = File::open(path)
-            .map_err(|e| CoreError::blf_open(format!("无法打开 Excel 文件 {}：{e}", path.display())))?;
-        let file_len = file
-            .metadata()
-            .map_err(|e| CoreError::blf_open(format!("无法读取文件大小：{e}")))?
-            .len();
-        if file_len < 22 {
-            return Err(CoreError::bad_config("无效的 .xlsx 文件（文件过短）"));
-        }
-
-        // Locate End of Central Directory (0x06054b50) within last 66 KiB
-        let search_len = file_len.min(65557) as usize;
-        file.seek(SeekFrom::Start(file_len - search_len as u64))
-            .map_err(|e| CoreError::blf_open(e.to_string()))?;
-        let mut tail = vec![0u8; search_len];
-        file.read_exact(&mut tail)
-            .map_err(|e| CoreError::blf_open(e.to_string()))?;
-
-        let mut eocd_pos = None;
-        for i in (0..=search_len.saturating_sub(22)).rev() {
-            if &tail[i..i + 4] == b"PK\x05\x06" {
-                let cmt_len = u16::from_le_bytes([tail[i + 20], tail[i + 21]]) as usize;
-                if i + 22 + cmt_len == search_len {
-                    eocd_pos = Some(i);
-                    break;
-                }
-            }
-        }
-        let eocd = eocd_pos.ok_or_else(|| {
-            CoreError::bad_config("无法解析 .xlsx（未找到 ZIP 中央目录，可能文件损坏或非 .xlsx 格式）")
-        })?;
-        let cd_size = u32::from_le_bytes([
-            tail[eocd + 12],
-            tail[eocd + 13],
-            tail[eocd + 14],
-            tail[eocd + 15],
-        ]) as u64;
-        let cd_offset = u32::from_le_bytes([
-            tail[eocd + 16],
-            tail[eocd + 17],
-            tail[eocd + 18],
-            tail[eocd + 19],
-        ]) as u64;
-
-        if cd_offset + cd_size > file_len || cd_size > 32 * 1024 * 1024 {
-            return Err(CoreError::bad_config("无效的 .xlsx 中央目录范围"));
-        }
-        file.seek(SeekFrom::Start(cd_offset))
-            .map_err(|e| CoreError::blf_open(e.to_string()))?;
-        let mut cd = vec![0u8; cd_size as usize];
-        file.read_exact(&mut cd)
-            .map_err(|e| CoreError::blf_open(e.to_string()))?;
-
-        let mut entries = HashMap::new();
-        let mut p = 0usize;
-        while p + 46 <= cd.len() {
-            if &cd[p..p + 4] != b"PK\x01\x02" {
-                break;
-            }
-            let method = u16::from_le_bytes([cd[p + 10], cd[p + 11]]);
-            let mut comp_size =
-                u32::from_le_bytes([cd[p + 20], cd[p + 21], cd[p + 22], cd[p + 23]]) as u64;
-            let mut uncomp_size =
-                u32::from_le_bytes([cd[p + 24], cd[p + 25], cd[p + 26], cd[p + 27]]) as u64;
-            let name_len = u16::from_le_bytes([cd[p + 28], cd[p + 29]]) as usize;
-            let extra_len = u16::from_le_bytes([cd[p + 30], cd[p + 31]]) as usize;
-            let comment_len = u16::from_le_bytes([cd[p + 32], cd[p + 33]]) as usize;
-            let mut lho =
-                u32::from_le_bytes([cd[p + 42], cd[p + 43], cd[p + 44], cd[p + 45]]) as u64;
-
-            if p + 46 + name_len + extra_len + comment_len > cd.len() {
-                break;
-            }
-            let name = String::from_utf8_lossy(&cd[p + 46..p + 46 + name_len]).to_string();
-            // Handle ZIP64 extra field (header ID 0x0001)
-            let extra = &cd[p + 46 + name_len..p + 46 + name_len + extra_len];
-            let mut ep = 0usize;
-            while ep + 4 <= extra.len() {
-                let eid = u16::from_le_bytes([extra[ep], extra[ep + 1]]);
-                let esz = u16::from_le_bytes([extra[ep + 2], extra[ep + 3]]) as usize;
-                if ep + 4 + esz > extra.len() {
-                    break;
-                }
-                if eid == 0x0001 {
-                    let mut off = ep + 4;
-                    if uncomp_size == 0xFFFF_FFFF && off + 8 <= ep + 4 + esz {
-                        uncomp_size = u64::from_le_bytes(extra[off..off + 8].try_into().unwrap());
-                        off += 8;
-                    }
-                    if comp_size == 0xFFFF_FFFF && off + 8 <= ep + 4 + esz {
-                        comp_size = u64::from_le_bytes(extra[off..off + 8].try_into().unwrap());
-                        off += 8;
-                    }
-                    if lho == 0xFFFF_FFFF && off + 8 <= ep + 4 + esz {
-                        lho = u64::from_le_bytes(extra[off..off + 8].try_into().unwrap());
-                    }
-                }
-                ep += 4 + esz;
-            }
-
-            entries.insert(
-                name,
-                ZipEntry {
-                    method,
-                    comp_size,
-                    uncomp_size,
-                    local_header_offset: lho,
-                },
-            );
-            p += 46 + name_len + extra_len + comment_len;
-        }
-        Ok(Self { file, entries })
-    }
-
-    fn read_entry(&mut self, name: &str) -> Result<Option<Vec<u8>>, CoreError> {
-        let Some(ent) = self.entries.get(name).cloned() else {
-            return Ok(None);
-        };
-        if ent.uncomp_size as usize > MAX_ZIP_ENTRY_BYTES {
-            return Err(CoreError::bad_config(format!(
-                ".xlsx 内部文件 {name} 超过安全大小限制（256 MiB）"
-            )));
-        }
-        self.file
-            .seek(SeekFrom::Start(ent.local_header_offset))
-            .map_err(|e| CoreError::blf_open(e.to_string()))?;
-        let mut lh = [0u8; 30];
-        self.file
-            .read_exact(&mut lh)
-            .map_err(|e| CoreError::blf_open(e.to_string()))?;
-        if &lh[0..4] != b"PK\x03\x04" {
-            return Err(CoreError::bad_config(format!("损坏的 ZIP 条目：{name}")));
-        }
-        let fname_len = u16::from_le_bytes([lh[26], lh[27]]) as u64;
-        let fextra_len = u16::from_le_bytes([lh[28], lh[29]]) as u64;
-        self.file
-            .seek(SeekFrom::Start(
-                ent.local_header_offset + 30 + fname_len + fextra_len,
-            ))
-            .map_err(|e| CoreError::blf_open(e.to_string()))?;
-        let mut comp = vec![0u8; ent.comp_size as usize];
-        self.file
-            .read_exact(&mut comp)
-            .map_err(|e| CoreError::blf_open(e.to_string()))?;
-
-        match ent.method {
-            0 => Ok(Some(comp)),
-            8 => {
-                let dec = DeflateDecoder::new(&comp[..]);
-                let mut out = Vec::with_capacity((ent.uncomp_size as usize).min(4 * 1024 * 1024));
-                dec.take(MAX_ZIP_ENTRY_BYTES as u64 + 1)
-                    .read_to_end(&mut out)
-                    .map_err(|e| CoreError::bad_config(format!("解压 .xlsx 条目 {name} 失败：{e}")))?;
-                if out.len() > MAX_ZIP_ENTRY_BYTES {
-                    return Err(CoreError::bad_config("解压内容超过 256 MiB 安全限制"));
-                }
-                Ok(Some(out))
-            }
-            m => Err(CoreError::bad_config(format!("不支持的 ZIP 压缩方式：{m}"))),
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Minimal fast XML helpers for OOXML (.xlsx)
-// ---------------------------------------------------------------------------
-fn unescape_xml(s: &str) -> String {
-    if !s.contains('&') {
-        return s.to_string();
-    }
-    let mut out = String::with_capacity(s.len());
-    let bytes = s.as_bytes();
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] == b'&' {
-            if let Some(semi) = s[i..].find(';') {
-                let ent = &s[i + 1..i + semi];
-                match ent {
-                    "amp" => out.push('&'),
-                    "lt" => out.push('<'),
-                    "gt" => out.push('>'),
-                    "quot" => out.push('"'),
-                    "apos" => out.push('\''),
-                    _ if ent.starts_with('#') => {
-                        let code = if let Some(hex) = ent.strip_prefix("#x").or_else(|| ent.strip_prefix("#X")) {
-                            u32::from_str_radix(hex, 16).ok()
-                        } else {
-                            ent[1..].parse::<u32>().ok()
-                        };
-                        if let Some(ch) = code.and_then(char::from_u32) {
-                            out.push(ch);
-                        }
-                    }
-                    _ => {
-                        out.push('&');
-                        out.push_str(ent);
-                        out.push(';');
-                    }
-                }
-                i += semi + 1;
-                continue;
-            }
-        }
-        let ch = s[i..].chars().next().unwrap();
-        out.push(ch);
-        i += ch.len_utf8();
-    }
-    out
-}
-
-fn xml_attr<'a>(tag: &'a str, name: &str) -> Option<String> {
-    let mut idx = 0usize;
-    let b = tag.as_bytes();
-    let needle = name.as_bytes();
-    while idx + needle.len() + 2 < b.len() {
-        if let Some(rel) = tag[idx..].find(name) {
-            let pos = idx + rel;
-            let prev_ok = pos == 0 || b[pos - 1].is_ascii_whitespace() || b[pos - 1] == b':';
-            let after = pos + needle.len();
-            if prev_ok && after < b.len() && b[after] == b'=' {
-                let rest = tag[after + 1..].trim_start();
-                if let Some(q) = rest.bytes().next() {
-                    if q == b'"' || q == b'\'' {
-                        let inner = &rest[1..];
-                        if let Some(end) = inner.find(q as char) {
-                            return Some(unescape_xml(&inner[..end]));
-                        }
-                    }
-                }
-            }
-            idx = pos + needle.len();
-        } else {
-            break;
-        }
-    }
-    None
-}
-
-fn col_ref_to_index(cell_ref: &str) -> Option<usize> {
-    let mut col: usize = 0;
-    let mut saw = false;
-    for ch in cell_ref.bytes() {
-        if ch.is_ascii_alphabetic() {
-            saw = true;
-            let v = (ch.to_ascii_uppercase() - b'A') as usize + 1;
-            col = col.checked_mul(26)?.checked_add(v)?;
-        } else {
-            break;
-        }
-    }
-    if saw && col > 0 {
-        Some(col - 1)
-    } else {
-        None
-    }
-}
-
-fn parse_shared_strings(xml: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut pos = 0usize;
-    while let Some(si_start) = xml[pos..].find("<si") {
-        let abs_start = pos + si_start;
-        let Some(si_end_rel) = xml[abs_start..].find("</si>") else {
-            break;
-        };
-        let body = &xml[abs_start..abs_start + si_end_rel];
-        let mut combined = String::new();
-        let mut tpos = 0usize;
-        while let Some(ts) = body[tpos..].find("<t") {
-            let a = tpos + ts;
-            let Some(gt) = body[a..].find('>') else { break };
-            let tag_head = &body[a..a + gt + 1];
-            if tag_head.ends_with("/>") {
-                tpos = a + gt + 1;
-                continue;
-            }
-            let val_start = a + gt + 1;
-            let Some(te) = body[val_start..].find("</t>") else { break };
-            combined.push_str(&unescape_xml(&body[val_start..val_start + te]));
-            tpos = val_start + te + 4;
-        }
-        out.push(combined);
-        pos = abs_start + si_end_rel + 5;
-    }
-    out
-}
-
-#[derive(Debug, Clone)]
-struct XlsxSheetInfo {
-    name: String,
-    index: usize,
-    target: String,
-}
-
-fn parse_workbook_sheets(zip: &mut SimpleZip) -> Result<(Vec<XlsxSheetInfo>, bool), CoreError> {
-    let wb_bytes = zip
-        .read_entry("xl/workbook.xml")?
-        .ok_or_else(|| CoreError::bad_config(".xlsx 缺少 xl/workbook.xml"))?;
-    let wb_xml = String::from_utf8_lossy(&wb_bytes);
-    let date1904 = wb_xml
-        .find("<workbookPr")
-        .and_then(|s| wb_xml[s..].find('>').map(|e| &wb_xml[s..s + e + 1]))
-        .and_then(|tag| xml_attr(tag, "date1904"))
-        .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
-        .unwrap_or(false);
-
-    let mut rels: HashMap<String, String> = HashMap::new();
-    if let Some(rel_bytes) = zip.read_entry("xl/_rels/workbook.xml.rels")? {
-        let rel_xml = String::from_utf8_lossy(&rel_bytes);
-        let mut p = 0usize;
-        while let Some(rs) = rel_xml[p..].find("<Relationship") {
-            let a = p + rs;
-            let Some(gt) = rel_xml[a..].find('>') else { break };
-            let tag = &rel_xml[a..a + gt + 1];
-            if let (Some(id), Some(target)) = (xml_attr(tag, "Id"), xml_attr(tag, "Target")) {
-                let norm = target.trim_start_matches('/');
-                let full = if norm.starts_with("xl/") {
-                    norm.to_string()
-                } else {
-                    format!("xl/{norm}")
-                };
-                rels.insert(id, full);
-            }
-            p = a + gt + 1;
-        }
-    }
-
-    let mut sheets = Vec::new();
-    let mut p = 0usize;
-    while let Some(ss) = wb_xml[p..].find("<sheet ") {
-        let a = p + ss;
-        let Some(gt) = wb_xml[a..].find('>') else { break };
-        let tag = &wb_xml[a..a + gt + 1];
-        if let Some(name) = xml_attr(tag, "name") {
-            let rid = xml_attr(tag, "r:id").or_else(|| xml_attr(tag, "id"));
-            let idx = sheets.len();
-            let target = rid
-                .and_then(|r| rels.get(&r).cloned())
-                .unwrap_or_else(|| format!("xl/worksheets/sheet{}.xml", idx + 1));
-            sheets.push(XlsxSheetInfo {
-                name,
-                index: idx,
-                target,
-            });
-        }
-        p = a + gt + 1;
-    }
-    if sheets.is_empty() {
-        return Err(CoreError::bad_config(".xlsx 未包含任何工作表"));
-    }
-    Ok((sheets, date1904))
-}
-
-/// Stream worksheet rows from XML, invoking `cb(row_cells)` for every row.
-/// Stops early if `cb` returns `false`.
-fn stream_xlsx_sheet_rows<F>(xml: &str, shared: &[String], mut cb: F)
-where
-    F: FnMut(Vec<String>) -> bool,
-{
-    let mut pos = 0usize;
-    while let Some(rs) = xml[pos..].find("<row") {
-        let abs = pos + rs;
-        let Some(gt) = xml[abs..].find('>') else { break };
-        let open_tag = &xml[abs..abs + gt + 1];
-        if open_tag.ends_with("/>") {
-            if !cb(Vec::new()) {
-                return;
-            }
-            pos = abs + gt + 1;
-            continue;
-        }
-        let body_start = abs + gt + 1;
-        let Some(re_rel) = xml[body_start..].find("</row>") else {
-            break;
-        };
-        let row_body = &xml[body_start..body_start + re_rel];
-        let mut cells: Vec<String> = Vec::new();
-        let mut cp = 0usize;
-        while let Some(cs) = row_body[cp..].find("<c") {
-            let ca = cp + cs;
-            let next_b = row_body.as_bytes().get(ca + 2).copied().unwrap_or(b' ');
-            if next_b != b' ' && next_b != b'>' && next_b != b'/' {
-                cp = ca + 2;
-                continue;
-            }
-            let Some(cgt) = row_body[ca..].find('>') else { break };
-            let ctag = &row_body[ca..ca + cgt + 1];
-            let col_idx = xml_attr(ctag, "r")
-                .and_then(|r| col_ref_to_index(&r))
-                .unwrap_or(cells.len());
-            if ctag.ends_with("/>") {
-                if col_idx >= cells.len() {
-                    cells.resize(col_idx + 1, String::new());
-                }
-                cp = ca + cgt + 1;
-                continue;
-            }
-            let ctype = xml_attr(ctag, "t").unwrap_or_default();
-            let c_inner_start = ca + cgt + 1;
-            let Some(ce_rel) = row_body[c_inner_start..].find("</c>") else {
-                break;
-            };
-            let c_inner = &row_body[c_inner_start..c_inner_start + ce_rel];
-            let val = if ctype == "inlineStr" {
-                let mut combined = String::new();
-                let mut tp = 0usize;
-                while let Some(ts) = c_inner[tp..].find("<t") {
-                    let ta = tp + ts;
-                    let Some(tgt) = c_inner[ta..].find('>') else { break };
-                    let vs = ta + tgt + 1;
-                    let Some(te) = c_inner[vs..].find("</t>") else { break };
-                    combined.push_str(&unescape_xml(&c_inner[vs..vs + te]));
-                    tp = vs + te + 4;
-                }
-                combined
-            } else if let Some(vs) = c_inner.find("<v>") {
-                let start = vs + 3;
-                if let Some(ve) = c_inner[start..].find("</v>") {
-                    let raw = unescape_xml(&c_inner[start..start + ve]);
-                    if ctype == "s" {
-                        raw.trim()
-                            .parse::<usize>()
-                            .ok()
-                            .and_then(|idx| shared.get(idx))
-                            .cloned()
-                            .unwrap_or_default()
-                    } else {
-                        raw
-                    }
-                } else {
-                    String::new()
-                }
-            } else {
-                String::new()
-            };
-
-            if col_idx < 1024 {
-                if col_idx >= cells.len() {
-                    cells.resize(col_idx + 1, String::new());
-                }
-                cells[col_idx] = val;
-            }
-            cp = c_inner_start + ce_rel + 4;
-        }
-        if !cb(cells) {
-            return;
-        }
-        pos = body_start + re_rel + 6;
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Messy CSV decoder & splitter (UTF-8 BOM / UTF-8 / GB18030, auto-delimiter)
-// ---------------------------------------------------------------------------
-fn decode_csv_bytes(raw: &[u8], requested_enc: &str) -> (String, String, bool) {
-    let has_bom = raw.starts_with(&[0xEF, 0xBB, 0xBF]);
-    let slice = if has_bom { &raw[3..] } else { raw };
-    if requested_enc.eq_ignore_ascii_case("gb18030") {
-        let (txt, _, _) = GB18030.decode(slice);
-        return (txt.into_owned(), "gb18030".to_string(), has_bom);
-    }
-    if let Ok(s) = std::str::from_utf8(slice) {
-        let enc = if has_bom { "utf-8-sig" } else { "utf-8" };
-        return (s.to_string(), enc.to_string(), has_bom);
-    }
-    let (txt, _, _) = GB18030.decode(slice);
-    (txt.into_owned(), "gb18030".to_string(), has_bom)
-}
-
-fn csv_delimiter(text: &str, requested: &str) -> char {
-    if requested == "auto" || requested.is_empty() {
-        detect_csv_delimiter(text)
-    } else {
-        requested.chars().next().unwrap_or(',')
-    }
-}
-
-fn detect_csv_delimiter(text: &str) -> char {
-    let candidates = [',', '\t', ';'];
-    let mut best = ',';
-    let mut best_score = 0usize;
-    for &delim in &candidates {
-        let mut counts: Vec<usize> = Vec::new();
-        for line in text.lines().take(60) {
-            let trimmed = line.trim();
-            if trimmed.is_empty() || trimmed.starts_with('#') || trimmed.starts_with("//") {
-                continue;
-            }
-            let c = split_csv_line(trimmed, delim).len();
-            if c >= 2 {
-                counts.push(c);
-            }
-        }
-        if counts.is_empty() {
-            continue;
-        }
-        // Favor delimiters that consistently produce >= 2 columns
-        let score = counts.iter().sum::<usize>() + counts.len() * 4;
-        if score > best_score {
-            best_score = score;
-            best = delim;
-        }
-    }
-    best
-}
-
-fn split_csv_line(line: &str, delim: char) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut cur = String::new();
-    let mut in_quotes = false;
-    let mut chars = line.chars().peekable();
-    while let Some(ch) = chars.next() {
-        if in_quotes {
-            if ch == '"' {
-                if chars.peek() == Some(&'"') {
-                    cur.push('"');
-                    chars.next();
-                } else {
-                    in_quotes = false;
-                }
-            } else {
-                cur.push(ch);
-            }
-        } else if ch == '"' && cur.trim().is_empty() {
-            cur.clear();
-            in_quotes = true;
-        } else if ch == delim {
-            out.push(std::mem::take(&mut cur));
-        } else {
-            cur.push(ch);
-        }
-    }
-    out.push(cur);
-    out
-}
-
-// ---------------------------------------------------------------------------
 // Cleaning & Timestamp parsing
 // ---------------------------------------------------------------------------
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -677,6 +121,8 @@ pub struct CleaningConfig {
     /// 剥离时间字符串末尾的单位后缀（如 `s` / `sec` / `seconds`），仅当前一个字符是数字时生效。
     #[serde(default = "default_true")]
     pub strip_time_suffix: bool,
+    #[serde(default)]
+    pub decimal_comma: bool,
 }
 
 fn default_true() -> bool {
@@ -696,6 +142,7 @@ impl Default for CleaningConfig {
             skip_empty_rows: true,
             comment_prefixes: default_comment_prefixes(),
             strip_time_suffix: true,
+            decimal_comma: false,
         }
     }
 }
@@ -728,7 +175,9 @@ pub(crate) fn clean_cell(raw: &str, cfg: &CleaningConfig) -> String {
         }
         if cfg.strip_quotes && s.len() >= 2 {
             let b = s.as_bytes();
-            if (b[0] == b'"' && b[b.len() - 1] == b'"') || (b[0] == b'\'' && b[b.len() - 1] == b'\'') {
+            if (b[0] == b'"' && b[b.len() - 1] == b'"')
+                || (b[0] == b'\'' && b[b.len() - 1] == b'\'')
+            {
                 s = s[1..s.len() - 1].to_string();
             }
         }
@@ -745,14 +194,17 @@ pub(crate) fn clean_cell(raw: &str, cfg: &CleaningConfig) -> String {
             }
         }
     }
+    if cfg.decimal_comma && s.contains(',') && !s.contains('.') {
+        let decimal = s.replace(',', ".");
+        if decimal.parse::<f64>().is_ok() {
+            return decimal;
+        }
+    }
     s
 }
 
 pub(crate) fn is_comment_or_empty_row(row: &[String], cfg: &CleaningConfig) -> bool {
-    let first_non_empty = row
-        .iter()
-        .map(|c| c.trim())
-        .find(|c| !c.is_empty());
+    let first_non_empty = row.iter().map(|c| c.trim()).find(|c| !c.is_empty());
     let Some(first) = first_non_empty else {
         return cfg.skip_empty_rows;
     };
@@ -771,10 +223,6 @@ fn parse_naive_datetime_flexible(s: &str, format_hint: &str) -> Option<f64> {
     let trimmed = s.trim();
     if trimmed.is_empty() {
         return None;
-    }
-    // RFC 3339 with explicit Z or offset
-    if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(trimmed) {
-        return Some(dt.timestamp() as f64 + dt.timestamp_subsec_nanos() as f64 * 1e-9);
     }
     let fmts: &[&str] = match format_hint {
         "iso" => &[
@@ -842,6 +290,77 @@ fn parse_date_only_unix(s: &str, date1904: bool) -> Option<f64> {
     None
 }
 
+fn elapsed_hms(text: &str) -> Option<f64> {
+    let mut fields = text.split(':');
+    let h = fields.next()?.parse::<u64>().ok()?;
+    let m = fields.next()?.parse::<u32>().ok()?;
+    let s = fields.next()?.parse::<f64>().ok()?;
+    if fields.next().is_some() || m >= 60 || !(0.0..60.0).contains(&s) {
+        return None;
+    }
+    Some(h as f64 * 3600.0 + m as f64 * 60.0 + s)
+}
+
+// Auto must not reinterpret a running counter as a calendar date once it reaches 20,000 s.
+#[derive(Default)]
+pub(crate) struct TimeColumn {
+    relative: bool,
+    unit: Option<&'static str>,
+}
+
+fn elapsed_unit(name: &str) -> Option<&'static str> {
+    let n = name.trim().to_lowercase();
+    if ["(ms)", "[ms]", "_ms", "毫秒", "（ms）"]
+        .iter()
+        .any(|u| n.ends_with(u))
+    {
+        Some("relative_ms")
+    } else if ["(s)", "[s]", "_s", "秒", "（s）"]
+        .iter()
+        .any(|u| n.ends_with(u))
+    {
+        Some("relative_s")
+    } else {
+        None
+    }
+}
+
+impl TimeColumn {
+    pub fn header(&mut self, name: &str) {
+        self.unit = elapsed_unit(name);
+    }
+    pub fn parse(
+        &mut self,
+        raw: &str,
+        date: Option<&str>,
+        fmt: &str,
+        epoch: bool,
+        tz: i64,
+        cfg: &CleaningConfig,
+    ) -> Option<(f64, ParsedTimeKind)> {
+        let (ts, kind) = parse_timestamp_cell(raw, date, fmt, epoch, tz, cfg)?;
+        if fmt == "auto" && date.is_none() {
+            if self.relative || self.unit.is_some() {
+                if let Ok(v) = clean_cell(raw, cfg).parse::<f64>() {
+                    if self.relative || v.abs() < 9e8 {
+                        self.relative = true;
+                        let scale = if self.unit == Some("relative_ms") {
+                            0.001
+                        } else {
+                            1.0
+                        };
+                        return Some((v * scale, ParsedTimeKind::RelativeS));
+                    }
+                }
+            }
+            if kind == ParsedTimeKind::RelativeS {
+                self.relative = true;
+            }
+        }
+        Some((ts, kind))
+    }
+}
+
 pub(crate) fn parse_timestamp_cell(
     raw: &str,
     date_raw: Option<&str>,
@@ -863,7 +382,10 @@ pub(crate) fn parse_timestamp_cell(
                 parse_date_only_unix(&d_clean, date1904),
                 parse_time_of_day_seconds(&cleaned),
             ) {
-                return Some((d_unix + tod_s - tz_offset_s as f64, ParsedTimeKind::AbsoluteUnixS));
+                return Some((
+                    d_unix + tod_s - tz_offset_s as f64,
+                    ParsedTimeKind::AbsoluteUnixS,
+                ));
             }
             let combined = format!("{d_clean} {cleaned}");
             if let Some(u) = parse_naive_datetime_flexible(&combined, "auto") {
@@ -873,20 +395,39 @@ pub(crate) fn parse_timestamp_cell(
         return None;
     }
 
+    if matches!(fmt, "iso" | "auto" | "") {
+        if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(&cleaned) {
+            return Some((
+                dt.timestamp() as f64 + dt.timestamp_subsec_nanos() as f64 * 1e-9,
+                ParsedTimeKind::AbsoluteUnixS,
+            ));
+        }
+    }
+    if matches!(fmt, "relative_hms" | "auto" | "") && cleaned.contains(':') {
+        if let Some(t) = elapsed_hms(&cleaned) {
+            return Some((t, ParsedTimeKind::RelativeS));
+        }
+        if fmt == "relative_hms" {
+            return None;
+        }
+    } else if fmt == "relative_hms" {
+        return None;
+    }
     if let Some(pattern) = fmt.strip_prefix("custom:") {
         // 类似 Excel 的「自定义时间格式」：与预览走同一个解析函数。
         return crate::excel_time_format::parse_excel_datetime(&cleaned, pattern)
             .map(|u| (u - tz_offset_s as f64, ParsedTimeKind::AbsoluteUnixS));
     }
     match fmt {
-        "iso" | "slash_ymd" | "compact_ymd" => {
-            parse_naive_datetime_flexible(&cleaned, fmt)
-                .map(|u| (u - tz_offset_s as f64, ParsedTimeKind::AbsoluteUnixS))
-        }
+        "iso" | "slash_ymd" | "compact_ymd" => parse_naive_datetime_flexible(&cleaned, fmt)
+            .map(|u| (u - tz_offset_s as f64, ParsedTimeKind::AbsoluteUnixS)),
         "excel_serial_1900" => {
             let v: f64 = cleaned.parse().ok()?;
             if v.is_finite() && (20000.0..=80000.0).contains(&v) {
-                Some(((v - 25569.0) * 86400.0 - tz_offset_s as f64, ParsedTimeKind::AbsoluteUnixS))
+                Some((
+                    (v - 25569.0) * 86400.0 - tz_offset_s as f64,
+                    ParsedTimeKind::AbsoluteUnixS,
+                ))
             } else {
                 None
             }
@@ -894,7 +435,10 @@ pub(crate) fn parse_timestamp_cell(
         "excel_serial_1904" => {
             let v: f64 = cleaned.parse().ok()?;
             if v.is_finite() && (20000.0..=80000.0).contains(&v) {
-                Some(((v - 24107.0) * 86400.0 - tz_offset_s as f64, ParsedTimeKind::AbsoluteUnixS))
+                Some((
+                    (v - 24107.0) * 86400.0 - tz_offset_s as f64,
+                    ParsedTimeKind::AbsoluteUnixS,
+                ))
             } else {
                 None
             }
@@ -929,7 +473,8 @@ pub(crate) fn parse_timestamp_cell(
         }
         "relative_ms" => {
             let v: f64 = cleaned.parse().ok()?;
-            v.is_finite().then_some((v * 1e-3, ParsedTimeKind::RelativeS))
+            v.is_finite()
+                .then_some((v * 1e-3, ParsedTimeKind::RelativeS))
         }
         _ => {
             // Auto detection (never misclassify ordinary small floats as absolute Excel/Unix dates!)
@@ -949,7 +494,10 @@ pub(crate) fn parse_timestamp_cell(
                     }
                     if (20000.0..=80000.0).contains(&v) {
                         let base = if date1904 { 24107.0 } else { 25569.0 };
-                        return Some(((v - base) * 86400.0 - tz_offset_s as f64, ParsedTimeKind::AbsoluteUnixS));
+                        return Some((
+                            (v - base) * 86400.0 - tz_offset_s as f64,
+                            ParsedTimeKind::AbsoluteUnixS,
+                        ));
                     }
                     // Not an absolute (Unix / Excel) timestamp: treat as a relative
                     // second offset, exactly like the explicit "relative_s" format.
@@ -1022,7 +570,10 @@ fn suggest_header_row(rows: &[Vec<String>], cfg: &CleaningConfig) -> usize {
             continue;
         }
         // A header row typically has non-numeric text labels
-        let text_count = non_empty.iter().filter(|c| c.parse::<f64>().is_err()).count();
+        let text_count = non_empty
+            .iter()
+            .filter(|c| c.parse::<f64>().is_err())
+            .count();
         if text_count >= 2 && (text_count * 2 >= non_empty.len()) {
             return idx;
         }
@@ -1056,7 +607,14 @@ fn detect_time_candidates(
         ("unix_us", false),
         ("unix_ms", false),
         ("unix_s", false),
-        (if date1904 { "excel_serial_1904" } else { "excel_serial_1900" }, false),
+        (
+            if date1904 {
+                "excel_serial_1904"
+            } else {
+                "excel_serial_1900"
+            },
+            false,
+        ),
     ];
 
     let mut cands: Vec<TimeCandidate> = Vec::new();
@@ -1068,12 +626,25 @@ fn detect_time_candidates(
             .map(|h| clean_cell(h, cfg))
             .unwrap_or_else(|| format!("Col{col}"));
         let low_name = col_name.to_lowercase();
-        let name_looks_time = ["time", "date", "stamp", "ts", "时间", "日期", "时刻"]
-            .iter()
-            .any(|k| low_name.contains(k));
+        let name_looks_time = [
+            "time", "date", "stamp", "ts", "时间", "日期", "时刻", "时长", "耗时", "elapsed",
+            "duration",
+        ]
+        .iter()
+        .any(|k| low_name.contains(k));
 
+        if data_rows
+            .iter()
+            .all(|r| r.get(col).is_none_or(|v| v.trim().is_empty()))
+        {
+            continue;
+        }
+        let unit = elapsed_unit(&col_name);
         let mut best_abs: Option<TimeCandidate> = None;
         for &(fmt_name, is_rel) in &abs_formats {
+            if unit.is_some() && fmt_name.starts_with("excel_") {
+                continue;
+            }
             let mut vals = Vec::new();
             let mut first_raw = String::new();
             for r in &data_rows {
@@ -1100,11 +671,14 @@ fn detect_time_candidates(
             if is_numeric_abs && mono < 0.85 && !name_looks_time {
                 continue;
             }
-            let bonus = if name_looks_time { 0.25 } else { 0.0 } + if !is_numeric_abs { 0.15 } else { 0.0 };
+            let bonus =
+                if name_looks_time { 0.25 } else { 0.0 } + if !is_numeric_abs { 0.15 } else { 0.0 };
             let score = sr * 0.5 + mono * 0.35 + bonus;
             let ambiguous = is_numeric_abs && !name_looks_time;
             let warning = if ambiguous {
-                Some(format!("列 '{col_name}' 识别为数值时间戳 ({fmt_name})，请人工核对非普通测量数值"))
+                Some(format!(
+                    "列 '{col_name}' 识别为数值时间戳 ({fmt_name})，请人工核对非普通测量数值"
+                ))
             } else {
                 None
             };
@@ -1113,7 +687,9 @@ fn detect_time_candidates(
                 .and_then(|&u| {
                     let secs = u.floor() as i64;
                     let nanos = ((u - secs as f64) * 1e9).round().clamp(0.0, 999_999_999.0) as u32;
-                    Utc.timestamp_opt(secs, nanos).single().map(|dt| dt.format("%Y-%m-%d %H:%M:%S%.3f").to_string())
+                    Utc.timestamp_opt(secs, nanos)
+                        .single()
+                        .map(|dt| dt.format("%Y-%m-%d %H:%M:%S%.3f").to_string())
                 })
                 .unwrap_or_default();
             let cand = TimeCandidate {
@@ -1130,7 +706,11 @@ fn detect_time_candidates(
                 ambiguous,
                 warning,
             };
-            if best_abs.as_ref().map(|b| cand.score > b.score).unwrap_or(true) {
+            if best_abs
+                .as_ref()
+                .map(|b| cand.score > b.score)
+                .unwrap_or(true)
+            {
                 best_abs = Some(cand);
             }
         }
@@ -1141,11 +721,23 @@ fn detect_time_candidates(
 
         // Check relative time candidate (only if name looks like time or strictly increasing small numbers)
         if name_looks_time {
+            let fmt = if data_rows
+                .iter()
+                .any(|r| r.get(col).is_some_and(|s| elapsed_hms(s.trim()).is_some()))
+            {
+                "relative_hms"
+            } else {
+                unit.unwrap_or(if low_name.contains("ms") {
+                    "relative_ms"
+                } else {
+                    "relative_s"
+                })
+            };
             let mut vals = Vec::new();
             let mut first_raw = String::new();
             for r in &data_rows {
                 let raw = r.get(col).map(|s| s.as_str()).unwrap_or("");
-                if let Some((t, _)) = parse_timestamp_cell(raw, None, "relative_s", date1904, 0, cfg) {
+                if let Some((t, _)) = parse_timestamp_cell(raw, None, fmt, date1904, 0, cfg) {
                     if first_raw.is_empty() {
                         first_raw = raw.to_string();
                     }
@@ -1155,12 +747,12 @@ fn detect_time_candidates(
             let sr = vals.len() as f64 / data_rows.len() as f64;
             if sr >= 0.8 {
                 let mono = if vals.len() >= 2 {
-                    vals.windows(2).filter(|w| w[1] >= w[0]).count() as f64 / (vals.len() - 1) as f64
+                    vals.windows(2).filter(|w| w[1] >= w[0]).count() as f64
+                        / (vals.len() - 1) as f64
                 } else {
                     1.0
                 };
                 if mono >= 0.9 {
-                    let fmt = if low_name.contains("ms") { "relative_ms" } else { "relative_s" };
                     cands.push(TimeCandidate {
                         col_index: col,
                         date_col_index: None,
@@ -1181,7 +773,22 @@ fn detect_time_candidates(
     }
 
     // 2. Dual-column `Date + Time` pair detection
+    let time_columns: Vec<usize> = (0..max_cols)
+        .filter(|&i| {
+            let name = headers.get(i).map(|s| s.to_lowercase()).unwrap_or_default();
+            name.contains("time")
+                || name.contains("时间")
+                || name.contains("时刻")
+                || data_rows.iter().any(|r| {
+                    r.get(i)
+                        .is_some_and(|s| s.contains(':') && parse_time_of_day_seconds(s).is_some())
+                })
+        })
+        .collect();
     for dcol in 0..max_cols {
+        if headers.get(dcol).and_then(|s| elapsed_unit(s)).is_some() {
+            continue;
+        }
         let mut d_ok = 0usize;
         for r in &data_rows {
             let raw = r.get(dcol).map(|s| clean_cell(s, cfg)).unwrap_or_default();
@@ -1192,7 +799,7 @@ fn detect_time_candidates(
         if (d_ok as f64 / data_rows.len() as f64) < 0.8 {
             continue;
         }
-        for tcol in 0..max_cols {
+        for &tcol in &time_columns {
             if tcol == dcol {
                 continue;
             }
@@ -1217,14 +824,22 @@ fn detect_time_candidates(
             } else {
                 1.0
             };
-            let dn = headers.get(dcol).map(|h| clean_cell(h, cfg)).unwrap_or_else(|| format!("Col{dcol}"));
-            let tn = headers.get(tcol).map(|h| clean_cell(h, cfg)).unwrap_or_else(|| format!("Col{tcol}"));
+            let dn = headers
+                .get(dcol)
+                .map(|h| clean_cell(h, cfg))
+                .unwrap_or_else(|| format!("Col{dcol}"));
+            let tn = headers
+                .get(tcol)
+                .map(|h| clean_cell(h, cfg))
+                .unwrap_or_else(|| format!("Col{tcol}"));
             let sample_parsed = vals
                 .first()
                 .and_then(|&u| {
                     let secs = u.floor() as i64;
                     let nanos = ((u - secs as f64) * 1e9).round().clamp(0.0, 999_999_999.0) as u32;
-                    Utc.timestamp_opt(secs, nanos).single().map(|dt| dt.format("%Y-%m-%d %H:%M:%S%.3f").to_string())
+                    Utc.timestamp_opt(secs, nanos)
+                        .single()
+                        .map(|dt| dt.format("%Y-%m-%d %H:%M:%S%.3f").to_string())
                 })
                 .unwrap_or_default();
             cands.push(TimeCandidate {
@@ -1270,137 +885,23 @@ pub(crate) fn inspect_with_csv_options(
     delimiter_hint: &str,
 ) -> Result<ExternalInspectResult, CoreError> {
     if !path.is_file() {
-        return Err(CoreError::blf_open(format!("找不到外部数据文件：{}", path.display())));
+        return Err(CoreError::blf_open(format!(
+            "找不到外部数据文件：{}",
+            path.display()
+        )));
     }
     let raw_bytes = std::fs::read(path)
         .map_err(|e| CoreError::blf_open(format!("读取外部数据文件失败：{e}")))?;
     let file_size = raw_bytes.len() as u64;
     let file_sha256 = sha256_hex(&raw_bytes);
     let preview_cap = max_preview_rows.clamp(1, MAX_PREVIEW_ROWS_CAP);
-    let ext = path
-        .extension()
-        .and_then(|s| s.to_str())
-        .unwrap_or("")
-        .to_lowercase();
     let cfg = CleaningConfig::default();
-
-    if ext == "xls" {
-        // 旧版 BIFF .xls：经 calamine 转成与 .xlsx 相同的单元格矩阵后走同一套识别。
-        let sheets = crate::external_xls::read_xls_sheets(path)
-            .map_err(|e| CoreError::blf_open(format!("读取外部数据文件失败：{e}")))?;
-        let mut sheet_metas: Vec<ExternalSheetMeta> = Vec::new();
-        let mut previews_by_sheet: HashMap<String, Vec<Vec<String>>> = HashMap::new();
-        for (index, (name, rows)) in sheets.iter().enumerate() {
-            let mut valid_rows = 0usize;
-            for row in rows.iter() {
-                let non_empty = row.iter().filter(|c| !c.trim().is_empty()).count();
-                if non_empty >= 2 && !is_comment_or_empty_row(row, &cfg) {
-                    valid_rows += 1;
-                }
-            }
-            sheet_metas.push(ExternalSheetMeta {
-                name: name.clone(),
-                index,
-                valid_rows,
-                total_rows: rows.len(),
-            });
-            previews_by_sheet
-                .insert(name.clone(), rows.iter().take(preview_cap).cloned().collect());
-        }
-        let selected_name = if let Some(req) = requested_sheet.filter(|s| !s.is_empty()) {
-            if previews_by_sheet.contains_key(req) {
-                req.to_string()
-            } else {
-                return Err(CoreError::bad_config(format!("工作簿中不存在工作表：{req}")));
-            }
-        } else {
-            sheet_metas
-                .iter()
-                .max_by(|a, b| a.valid_rows.cmp(&b.valid_rows).then_with(|| b.index.cmp(&a.index)))
-                .map(|m| m.name.clone())
-                .unwrap_or_else(|| sheet_metas[0].name.clone())
-        };
-        let preview_rows = previews_by_sheet.remove(&selected_name).unwrap_or_default();
-        let header_row = suggest_header_row(&preview_rows, &cfg);
-        let header_columns: Vec<String> = preview_rows
-            .get(header_row)
-            .map(|r| r.iter().map(|c| clean_cell(c, &cfg)).collect())
-            .unwrap_or_default();
-        let header_fp = compute_header_fingerprint("xlsx", &header_columns);
-        let time_candidates = detect_time_candidates(&preview_rows, header_row, false, &cfg);
-        return Ok(ExternalInspectResult {
-            file_path: path.to_string_lossy().to_string(),
-            file_kind: "xlsx".to_string(),
-            file_sha256,
-            file_size,
-            encoding: "utf-8".to_string(),
-            has_bom: false,
-            delimiter: String::new(),
-            date1904: false,
-            sheets: sheet_metas,
-            selected_sheet: Some(selected_name),
-            preview_rows,
-            suggested_header_row: header_row,
-            header_columns,
-            header_fingerprint: header_fp,
-            time_candidates,
-        });
-    }
-
-    if ext == "xlsx" {
-        let mut zip = SimpleZip::open(path)?;
-        let (sheet_infos, date1904) = parse_workbook_sheets(&mut zip)?;
-        let shared = match zip.read_entry("xl/sharedStrings.xml")? {
-            Some(b) => parse_shared_strings(&String::from_utf8_lossy(&b)),
-            None => Vec::new(),
-        };
-
-        let mut sheet_metas: Vec<ExternalSheetMeta> = Vec::new();
-        let mut previews_by_sheet: HashMap<String, Vec<Vec<String>>> = HashMap::new();
-
-        for sinfo in &sheet_infos {
-            let mut total_rows = 0usize;
-            let mut valid_rows = 0usize;
-            let mut preview: Vec<Vec<String>> = Vec::new();
-            if let Some(sbytes) = zip.read_entry(&sinfo.target)? {
-                let sxml = String::from_utf8_lossy(&sbytes);
-                stream_xlsx_sheet_rows(&sxml, &shared, |row| {
-                    total_rows += 1;
-                    let non_empty = row.iter().filter(|c| !c.trim().is_empty()).count();
-                    if non_empty >= 2 && !is_comment_or_empty_row(&row, &cfg) {
-                        valid_rows += 1;
-                    }
-                    if preview.len() < preview_cap {
-                        preview.push(row);
-                    }
-                    true
-                });
-            }
-            sheet_metas.push(ExternalSheetMeta {
-                name: sinfo.name.clone(),
-                index: sinfo.index,
-                valid_rows,
-                total_rows,
-            });
-            previews_by_sheet.insert(sinfo.name.clone(), preview);
-        }
-
-        // Auto-select sheet with most valid data rows (tie -> original workbook order)
-        let selected_name = if let Some(req) = requested_sheet.filter(|s| !s.is_empty()) {
-            if previews_by_sheet.contains_key(req) {
-                req.to_string()
-            } else {
-                return Err(CoreError::bad_config(format!("工作簿中不存在工作表：{req}")));
-            }
-        } else {
-            sheet_metas
-                .iter()
-                .max_by(|a, b| a.valid_rows.cmp(&b.valid_rows).then_with(|| b.index.cmp(&a.index)))
-                .map(|m| m.name.clone())
-                .unwrap_or_else(|| sheet_infos[0].name.clone())
-        };
-
-        let preview_rows = previews_by_sheet.remove(&selected_name).unwrap_or_default();
+    let format = input_format::sniff(path, &raw_bytes);
+    if matches!(format, Format::Xls | Format::Xlsb | Format::Ooxml) {
+        let mut book = excel::Book::open(&raw_bytes, format)?;
+        let date1904 = book.date1904;
+        let (sheet_metas, selected, preview_rows) = book.preview(requested_sheet, preview_cap)?;
+        let selected_name = sheet_metas[selected].name.clone();
         let header_row = suggest_header_row(&preview_rows, &cfg);
         let header_columns: Vec<String> = preview_rows
             .get(header_row)
@@ -1427,16 +928,12 @@ pub(crate) fn inspect_with_csv_options(
             time_candidates,
         })
     } else {
-        // CSV / TSV
-        let (text, encoding, has_bom) = decode_csv_bytes(&raw_bytes, encoding_hint);
-        let delim = csv_delimiter(&text, delimiter_hint);
-        let mut preview_rows: Vec<Vec<String>> = Vec::new();
-        for line in text.lines() {
-            if preview_rows.len() >= preview_cap {
-                break;
-            }
-            preview_rows.push(split_csv_line(line, delim));
-        }
+        check_text_format(format)?;
+        let table = delimited::Table::open(&raw_bytes, encoding_hint, delimiter_hint)?;
+        let preview_rows = table
+            .rows()
+            .take(preview_cap)
+            .collect::<Result<Vec<_>, _>>()?;
         let header_row = suggest_header_row(&preview_rows, &cfg);
         let header_columns: Vec<String> = preview_rows
             .get(header_row)
@@ -1450,9 +947,9 @@ pub(crate) fn inspect_with_csv_options(
             file_kind: "csv".to_string(),
             file_sha256,
             file_size,
-            encoding,
-            has_bom,
-            delimiter: delim.to_string(),
+            encoding: table.encoding,
+            has_bom: table.bom,
+            delimiter: table.delimiter.to_string(),
             date1904: false,
             sheets: Vec::new(),
             selected_sheet: None,
@@ -1534,6 +1031,52 @@ pub struct LoadedExternalSource {
     pub origin_unix_s: Option<f64>,
     pub time_offset_s: f64,
     pub columns: Vec<LoadedExternalColumn>,
+    pub(crate) table: Option<TableTimeline>,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct TableTimeline {
+    pub spec: ExternalLoadSpec,
+    pub shift: f64,
+    pub start: f64,
+    pub end: f64,
+}
+
+/// Use exactly the same sheet, CSV dialect and row order for plotting and state matching.
+pub(crate) fn visit_external_rows(
+    spec: &ExternalLoadSpec,
+    raw_bytes: &[u8],
+    mut process_row: impl FnMut(usize, Vec<String>, bool),
+) -> Result<Option<String>, CoreError> {
+    let path = Path::new(&spec.path);
+    let format = input_format::sniff(path, raw_bytes);
+    if matches!(format, Format::Xls | Format::Xlsb | Format::Ooxml) {
+        let mut book = excel::Book::open(raw_bytes, format)?;
+        let date1904 = book.date1904;
+        let index = book.select(spec.sheet_name.as_deref())?;
+        let mut r_idx = 0;
+        book.visit(index, |row| {
+            process_row(r_idx, row, date1904);
+            r_idx += 1;
+        })?;
+        Ok(Some(book.sheets[index].name.clone()))
+    } else {
+        check_text_format(format)?;
+        let table = delimited::Table::open(raw_bytes, &spec.encoding, &spec.delimiter)?;
+        for (idx, row) in table.rows().enumerate() {
+            process_row(idx, row?, false);
+        }
+        Ok(None)
+    }
+}
+
+fn check_text_format(format: Format) -> Result<(), CoreError> {
+    if matches!(format, Format::Blf | Format::Mdf) {
+        return Err(CoreError::bad_config(
+            "检测到二进制日志，请从 BLF / MDF 日志入口添加",
+        ));
+    }
+    Ok(())
 }
 
 pub fn load_external_table_impl(
@@ -1546,18 +1089,15 @@ pub fn load_external_table_impl(
     }
     let path = Path::new(&spec.path);
     if !path.is_file() {
-        return Err(CoreError::blf_open(format!("找不到外部数据文件：{}", path.display())));
+        return Err(CoreError::blf_open(format!(
+            "找不到外部数据文件：{}",
+            path.display()
+        )));
     }
     let raw_bytes = std::fs::read(path)
         .map_err(|e| CoreError::blf_open(format!("读取外部数据文件失败：{e}")))?;
     let file_sha256 = sha256_hex(&raw_bytes);
     let data_start = spec.data_start_row.unwrap_or(spec.header_row + 1);
-    let ext = path
-        .extension()
-        .and_then(|s| s.to_str())
-        .unwrap_or("")
-        .to_lowercase();
-
     let mut cols_out: Vec<LoadedExternalColumn> = spec
         .columns
         .iter()
@@ -1577,10 +1117,15 @@ pub fn load_external_table_impl(
     let mut failed_time_samples: Vec<String> = Vec::new();
     let mut time_col_header: Option<String> = None;
     let mut detected_kind: Option<ParsedTimeKind> = None;
-    let mut selected_sheet: Option<String> = None;
+    let mut min_raw_t = f64::INFINITY;
+    let mut max_raw_t = f64::NEG_INFINITY;
 
-    let mut process_row = |row_idx: usize, row: Vec<String>, d1904: bool| {
+    let mut time_column = TimeColumn::default();
+    let process_row = |row_idx: usize, row: Vec<String>, d1904: bool| {
         if row_idx == spec.header_row {
+            if let Some(name) = row.get(spec.time_col_index) {
+                time_column.header(name);
+            }
             time_col_header = row
                 .get(spec.time_col_index)
                 .map(|s| clean_cell(s, &spec.cleaning).trim().to_string())
@@ -1593,11 +1138,14 @@ pub fn load_external_table_impl(
             return;
         }
         total_rows += 1;
-        let t_raw = row.get(spec.time_col_index).map(|s| s.as_str()).unwrap_or("");
+        let t_raw = row
+            .get(spec.time_col_index)
+            .map(|s| s.as_str())
+            .unwrap_or("");
         let d_raw = spec
             .date_col_index
             .and_then(|di| row.get(di).map(|s| s.as_str()));
-        let Some((ts, kind)) = parse_timestamp_cell(
+        let Some((ts, kind)) = time_column.parse(
             t_raw,
             d_raw,
             &spec.time_format,
@@ -1633,6 +1181,8 @@ pub fn load_external_table_impl(
             detected_kind = Some(kind);
         }
         parsed_rows += 1;
+        min_raw_t = min_raw_t.min(ts);
+        max_raw_t = max_raw_t.max(ts);
         for (c_spec, c_out) in spec.columns.iter().zip(cols_out.iter_mut()) {
             let raw_v = row.get(c_spec.index).map(|s| s.as_str()).unwrap_or("");
             let cleaned_v = clean_cell(raw_v, &spec.cleaning);
@@ -1652,56 +1202,7 @@ pub fn load_external_table_impl(
         }
     };
 
-    if ext == "xlsx" {
-        let mut zip = SimpleZip::open(path)?;
-        let (sheet_infos, date1904) = parse_workbook_sheets(&mut zip)?;
-        let shared = match zip.read_entry("xl/sharedStrings.xml")? {
-            Some(b) => parse_shared_strings(&String::from_utf8_lossy(&b)),
-            None => Vec::new(),
-        };
-        let target_sheet = if let Some(req) = spec.sheet_name.as_deref().filter(|s| !s.is_empty()) {
-            sheet_infos
-                .iter()
-                .find(|s| s.name == req)
-                .cloned()
-                .ok_or_else(|| CoreError::bad_config(format!("工作簿中不存在工作表：{req}")))?
-        } else {
-            sheet_infos[0].clone()
-        };
-        selected_sheet = Some(target_sheet.name.clone());
-        let sbytes = zip
-            .read_entry(&target_sheet.target)?
-            .ok_or_else(|| CoreError::bad_config("无法读取工作表 XML"))?;
-        let sxml = String::from_utf8_lossy(&sbytes);
-        let mut r_idx = 0usize;
-        stream_xlsx_sheet_rows(&sxml, &shared, |row| {
-            process_row(r_idx, row, date1904);
-            r_idx += 1;
-            true
-        });
-    } else if ext == "xls" {
-        let sheets = crate::external_xls::read_xls_sheets(path)
-            .map_err(|e| CoreError::blf_open(format!("读取外部数据文件失败：{e}")))?;
-        let target = if let Some(req) = spec.sheet_name.as_deref().filter(|s| !s.is_empty()) {
-            sheets
-                .iter()
-                .find(|(name, _)| name == req)
-                .ok_or_else(|| CoreError::bad_config(format!("工作簿中不存在工作表：{req}")))?
-        } else {
-            &sheets[0]
-        };
-        selected_sheet = Some(target.0.clone());
-        for (r_idx, row) in target.1.iter().enumerate() {
-            process_row(r_idx, row.clone(), false);
-        }
-    } else {
-        let (text, _enc, _bom) = decode_csv_bytes(&raw_bytes, &spec.encoding);
-        let delim = csv_delimiter(&text, &spec.delimiter);
-        for (r_idx, line) in text.lines().enumerate() {
-            let row = split_csv_line(line, delim);
-            process_row(r_idx, row, false);
-        }
-    }
+    let selected_sheet = visit_external_rows(spec, &raw_bytes, process_row)?;
 
     if parsed_rows == 0 {
         let sheet_desc = selected_sheet
@@ -1736,14 +1237,6 @@ pub fn load_external_table_impl(
     }
 
     let is_relative = matches!(detected_kind, Some(ParsedTimeKind::RelativeS));
-    let mut min_raw_t = f64::INFINITY;
-    for col in &cols_out {
-        for &t in &col.raw_times {
-            if t < min_raw_t {
-                min_raw_t = t;
-            }
-        }
-    }
     let ext_origin_unix = if !is_relative {
         Some(min_raw_t)
     } else {
@@ -1758,7 +1251,12 @@ pub fn load_external_table_impl(
     //   external absolute timestamps are zero-based at their own start (`t_unix - min_raw_t`).
     // - If external is relative:
     //   uses `origin_unix_s` if provided on a wall-clock session, else anchors at `raw_min` (or 0.0).
-    let base_shift = match (is_relative, session_abs_origin_s, session_raw_t_min, spec.origin_unix_s) {
+    let base_shift = match (
+        is_relative,
+        session_abs_origin_s,
+        session_raw_t_min,
+        spec.origin_unix_s,
+    ) {
         (false, Some(sess_orig), Some(raw_min), _) => raw_min - sess_orig,
         (false, Some(sess_orig), None, _) => -sess_orig,
         (false, None, Some(raw_min), _) => raw_min - min_raw_t,
@@ -1799,6 +1297,12 @@ pub fn load_external_table_impl(
         origin_unix_s: ext_origin_unix,
         time_offset_s: spec.time_offset_s,
         columns: cols_out,
+        table: Some(TableTimeline {
+            spec: spec.clone(),
+            shift: base_shift,
+            start: min_raw_t + base_shift,
+            end: max_raw_t + base_shift,
+        }),
     })
 }
 
@@ -1818,7 +1322,10 @@ mod tests {
         assert_eq!(insp.file_kind, "csv");
         assert!(insp.has_bom);
         assert_eq!(insp.suggested_header_row, 3);
-        assert_eq!(insp.header_columns, vec!["Timestamp", "PackVolt", "PackCurr"]);
+        assert_eq!(
+            insp.header_columns,
+            vec!["Timestamp", "PackVolt", "PackCurr"]
+        );
         assert!(!insp.time_candidates.is_empty());
         assert_eq!(insp.time_candidates[0].col_index, 0);
         assert!(!insp.time_candidates[0].is_relative);
@@ -1839,8 +1346,18 @@ mod tests {
             origin_unix_s: None,
             time_offset_s: 0.0,
             columns: vec![
-                ExternalColumnSpec { index: 1, key: "ext/bench1/PackVolt".to_string(), name: "PackVolt".to_string(), unit: "V".to_string() },
-                ExternalColumnSpec { index: 2, key: "ext/bench1/PackCurr".to_string(), name: "PackCurr".to_string(), unit: "A".to_string() },
+                ExternalColumnSpec {
+                    index: 1,
+                    key: "ext/bench1/PackVolt".to_string(),
+                    name: "PackVolt".to_string(),
+                    unit: "V".to_string(),
+                },
+                ExternalColumnSpec {
+                    index: 2,
+                    key: "ext/bench1/PackCurr".to_string(),
+                    name: "PackCurr".to_string(),
+                    unit: "A".to_string(),
+                },
             ],
         };
         let loaded = load_external_table_impl(&spec, None, None).unwrap();
@@ -1866,7 +1383,8 @@ mod tests {
         s2.write_string(0, 1, "Temp").unwrap();
         // 46023.0 = 2026-01-01 00:00:00 in Excel 1900 serial
         for i in 0..10 {
-            s2.write_number(i + 1, 0, 46023.0 + (i as f64) / 86400.0).unwrap();
+            s2.write_number(i + 1, 0, 46023.0 + (i as f64) / 86400.0)
+                .unwrap();
             s2.write_number(i + 1, 1, 25.0 + i as f64).unwrap();
         }
         wb.save(&p).unwrap();
@@ -1900,9 +1418,12 @@ mod tests {
             timezone_offset_s: 0,
             origin_unix_s: None,
             time_offset_s: 0.0,
-            columns: vec![
-                ExternalColumnSpec { index: 1, key: "ext/bench_auto/Voltage".to_string(), name: "Voltage".to_string(), unit: "V".to_string() },
-            ],
+            columns: vec![ExternalColumnSpec {
+                index: 1,
+                key: "ext/bench_auto/Voltage".to_string(),
+                name: "Voltage".to_string(),
+                unit: "V".to_string(),
+            }],
         };
         let loaded = load_external_table_impl(&spec, None, None).unwrap();
         assert_eq!(loaded.parsed_rows, 3);

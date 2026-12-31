@@ -34,6 +34,8 @@ use crate::frame_cache::{self, CacheMeta, CacheOptions, CachedMessageMeta};
 mod outlier;
 mod analysis;
 mod v2_ops;
+mod state_ranges;
+mod condition_view;
 mod v2_analysis;
 mod v2_export;
 pub(crate) mod v2_external;
@@ -528,7 +530,7 @@ impl SessionInner {
     /// 立即放锁；所有 `read_at` / 解码都在锁外进行。因此预取线程持锁时，
     /// `view()` 不会把锁竞争带回到持有 GIL 的 UI 线程上。
     fn compute_view(&self, t0: f64, t1: f64, width_px: usize) -> Result<ViewData, CoreError> {
-        self.compute_view_measured(t0, t1, width_px, None, None)
+        self.compute_view_measured(t0, t1, width_px, None, None, None)
     }
 
     fn compute_view_measured(
@@ -538,6 +540,7 @@ impl SessionInner {
         width_px: usize,
         keys: Option<&BTreeSet<String>>,
         mut timing: Option<&mut PerfTiming>,
+        intervals: Option<&[(f64, f64)]>,
     ) -> Result<ViewData, CoreError> {
         // B2：金字塔被 LRU 淘汰后，在本次 view 前按需重建（只重建已缓存报文）。
         self.ensure_active_pyramids(keys);
@@ -580,6 +583,18 @@ impl SessionInner {
         let raw_t1 = to_raw_seconds(t1, raw_min, format);
         let span = t1 - t0;
 
+        if let Some(ranges) = intervals {
+            condition_view::validate(ranges)?;
+        }
+        let bins = intervals.map(|ranges| condition_view::bins(ranges, raw_min, raw_t0, raw_t1, n_out));
+        let bins = bins.as_deref();
+        let n_out = bins.map_or(n_out, |b| b.len());
+        let valid_anchor = |point: (f64, f64), edge: f64| intervals.is_none_or(|ranges| {
+            let t = to_raw_seconds(point.0, raw_min, format) - raw_min;
+            condition_view::interval_at(ranges, t).is_some_and(|idx|
+                condition_view::interval_at(ranges, edge - raw_min) == Some(idx))
+        });
+
         struct PendingSeries {
             key: String,
             values: Vec<Option<BucketAgg>>,
@@ -609,15 +624,15 @@ impl SessionInner {
                     }
                 };
                 let stride = message_meta.stride as usize;
-                let boundaries = match time_boundaries(
-                    &file,
-                    stride,
-                    message_meta.frames,
-                    raw_t0,
-                    raw_t1,
-                    n_out,
-                    coarse_idx,
-                ) {
+                let bounds = match bins {
+                    Some(bins) => condition_view::frame_bounds(
+                        &file, stride, message_meta.frames, coarse_idx, bins,
+                    ),
+                    None => time_boundaries(
+                        &file, stride, message_meta.frames, raw_t0, raw_t1, n_out, coarse_idx,
+                    ),
+                };
+                let boundaries = match bounds {
                     Ok(boundaries) => boundaries,
                     Err(err) => {
                         local_diag.record(format!("{}（{}）", err.message, message_meta.file));
@@ -700,8 +715,9 @@ impl SessionInner {
                 let mut values: Vec<Vec<Option<BucketAgg>>> =
                     vec![Vec::with_capacity(n_out); entries.len()];
                 for bucket in 0..n_out {
-                    let start = boundaries.get(bucket).copied().unwrap_or(0);
-                    let next = boundaries.get(bucket + 1).copied().unwrap_or(0);
+                    let offset = if bins.is_some() { 2 * bucket } else { bucket };
+                    let start = boundaries[offset];
+                    let next = boundaries[offset + 1];
                     if next <= start {
                         for series in &mut values {
                             series.push(None);
@@ -811,6 +827,7 @@ impl SessionInner {
                 raw_min,
                 format,
                 n_out,
+                bins,
             );
             pending.push(PendingSeries {
                 key: comp.key.clone(),
@@ -828,8 +845,8 @@ impl SessionInner {
                 min: Vec::new(),
                 max: Vec::new(),
                 mean: Vec::new(),
-                left: series.left,
-                right: series.right,
+                left: series.left.filter(|p| valid_anchor(*p, raw_t0)),
+                right: series.right.filter(|p| valid_anchor(*p, raw_t1)),
                 gaps: snapshot
                     .external_gaps
                     .get(&series.key)
@@ -853,7 +870,13 @@ impl SessionInner {
             if !keep {
                 continue;
             }
-            out_t.push(t0 + (bucket as f64 + 0.5) * span / n_out as f64);
+            let center = if let Some(bins) = bins {
+                let (a, b) = bins[bucket];
+                time_axis::from_raw_seconds((a + (b - a) * 0.5).min(b.next_down()), raw_min, format)
+            } else {
+                t0 + (bucket as f64 + 0.5) * span / n_out as f64
+            };
+            out_t.push(center);
             for (index, series) in pending.iter().enumerate() {
                 let Some(target) = out_series.get_mut(index) else {
                     continue;
@@ -1388,7 +1411,11 @@ impl SessionInner {
         max_points: usize,
         grid_w: usize,
         grid_h: usize,
+        intervals: Option<&[(f64, f64)]>,
     ) -> Result<XyData, CoreError> {
+        if let Some(ranges) = intervals {
+            condition_view::validate(ranges)?;
+        }
         let (closed, dir, format, meta, time_indices, signal_filters, computed_map) = {
             let state = self.lock_state();
             (
@@ -1529,7 +1556,7 @@ impl SessionInner {
                         format,
                         cap_points,
                         gw,
-                        gh,
+                        gh, intervals,
                     );
                     local.push((*ord, item, xlo, xhi));
                 }
@@ -1563,7 +1590,7 @@ impl SessionInner {
                     format,
                     cap_points,
                     gw,
-                    gh,
+                    gh, intervals,
                 );
                 local.push((*ord, item, xmin, xmax));
             }
@@ -1595,7 +1622,7 @@ impl SessionInner {
             let mut y_stream = read_computed_window_samples(&y_comp, raw_t0, raw_t1, false, false);
             filter_time_value_stream(&mut y_stream, signal_filters.get(&yk));
             let (item, xmin, xmax) = align_and_decimate_xy(
-                &yk, &x_samples, &y_stream, linear, raw_min, format, cap_points, gw, gh,
+                &yk, &x_samples, &y_stream, linear, raw_min, format, cap_points, gw, gh, intervals,
             );
             if xmin.is_finite() && xmin < global_xmin {
                 global_xmin = xmin;
@@ -2314,7 +2341,7 @@ impl PlotSession {
     }
 
     /// 自定义 X-Y 轴绘图取数：基于已落盘帧缓存对 `x_key` 与 `y_keys` 做时间对齐与二维栅格抽稀。
-    #[pyo3(signature = (x_key, y_keys, t0, t1, align_mode="zoh", max_points=8000, grid_w=1200, grid_h=800))]
+    #[pyo3(signature = (x_key, y_keys, t0, t1, align_mode="zoh", max_points=8000, grid_w=1200, grid_h=800, intervals=None))]
     #[allow(clippy::too_many_arguments)]
     pub fn xy_series<'py>(
         &self,
@@ -2327,6 +2354,7 @@ impl PlotSession {
         max_points: usize,
         grid_w: usize,
         grid_h: usize,
+        intervals: Option<Vec<(f64, f64)>>,
     ) -> PyResult<Bound<'py, PyDict>> {
         let y_list = extract_keys(y_keys)?;
         let x_owned = x_key.to_string();
@@ -2343,6 +2371,7 @@ impl PlotSession {
                     max_points,
                     grid_w,
                     grid_h,
+                    intervals.as_deref(),
                 )
             })
         })?;
@@ -2415,7 +2444,7 @@ impl PlotSession {
         t1: f64,
         width_px: usize,
     ) -> PyResult<Bound<'py, PyDict>> {
-        self.view_for_keys(py, t0, t1, width_px, None, false)
+        self.view_for_keys(py, t0, t1, width_px, None, false, None)
     }
 
     /// Query a subset of active signals without changing the session or pyramids.
@@ -2428,7 +2457,7 @@ impl PlotSession {
         keys: Vec<String>,
     ) -> PyResult<Bound<'py, PyDict>> {
         self.view_for_keys(
-            py, t0, t1, width_px, Some(keys.into_iter().collect()), false,
+            py, t0, t1, width_px, Some(keys.into_iter().collect()), false, None,
         )
     }
 
@@ -2441,7 +2470,16 @@ impl PlotSession {
         t1: f64,
         width_px: usize,
     ) -> PyResult<Bound<'py, PyDict>> {
-        self.view_for_keys(py, t0, t1, width_px, None, true)
+        self.view_for_keys(py, t0, t1, width_px, None, true, None)
+    }
+
+    /// Filter by half-open ranges in seconds from the session origin, before downsampling.
+    #[pyo3(signature = (t0, t1, width_px, intervals, keys=None))]
+    pub fn view_filtered<'py>(
+        &self, py: Python<'py>, t0: f64, t1: f64, width_px: usize,
+        intervals: Vec<(f64, f64)>, keys: Option<Vec<String>>,
+    ) -> PyResult<Bound<'py, PyDict>> {
+        self.view_for_keys(py, t0, t1, width_px, keys.map(|k| k.into_iter().collect()), false, Some(intervals))
     }
 
     /// Packed equivalent of `view_keys`, retaining the same metadata and anchors.
@@ -2454,7 +2492,7 @@ impl PlotSession {
         keys: Vec<String>,
     ) -> PyResult<Bound<'py, PyDict>> {
         self.view_for_keys(
-            py, t0, t1, width_px, Some(keys.into_iter().collect()), true,
+            py, t0, t1, width_px, Some(keys.into_iter().collect()), true, None,
         )
     }
 
@@ -2947,6 +2985,32 @@ impl PlotSession {
             })
         })?;
         v2_external::json_value_to_py(py, &val)
+    }
+
+    /// Distinct cleaned table values for the advanced filter picker.
+    pub fn state_values(&self, py: Python<'_>, source_id: String, index: usize) -> PyResult<Vec<String>> {
+        let inner = Arc::clone(&self.inner);
+        Ok(py.detach(move || {
+            catch_session_panic("state_values", || inner.state_values_impl(&source_id, index))
+        })?)
+    }
+
+    /// Match state conditions against raw samples and return ranges in canvas seconds.
+    pub fn state_ranges(&self, py: Python<'_>, spec_json: &str) -> PyResult<Vec<(f64, f64)>> {
+        let inner = Arc::clone(&self.inner);
+        Ok(py.detach(move || {
+            catch_session_panic("state_ranges", || inner.state_ranges_impl(spec_json))
+        })?)
+    }
+
+    /// Drop one imported column without re-reading the file or shifting sibling signals.
+    pub fn remove_external_column(&self, py: Python<'_>, source_id: &str, key: &str) -> PyResult<bool> {
+        let inner = Arc::clone(&self.inner);
+        Ok(py.detach(move || {
+            catch_session_panic("remove_external_column", || {
+                inner.remove_external_column_impl(source_id, key)
+            })
+        })?)
     }
 
     /// Stage C (C1): Remove a previously loaded external source from this session.
@@ -3536,7 +3600,7 @@ impl PlotSession {
     ) -> Result<Vec<(String, Vec<f64>, Vec<f64>)>, CoreError> {
         let res = self
             .inner
-            .compute_xy_series(x_key, y_keys, t0, t1, align_mode, max_points, grid_w, grid_h)?;
+            .compute_xy_series(x_key, y_keys, t0, t1, align_mode, max_points, grid_w, grid_h, None)?;
         Ok(res
             .series
             .into_iter()
@@ -4150,7 +4214,7 @@ mod tests {
         let inner = b2_session(dir.path(), vec![meta_x, meta_y], &[kx.clone(), ky.clone()]);
 
         let zoh = inner
-            .compute_xy_series(&kx, std::slice::from_ref(&ky), 0.0, 1.0, "zoh", 200, 120, 80)
+            .compute_xy_series(&kx, std::slice::from_ref(&ky), 0.0, 1.0, "zoh", 200, 120, 80, None)
             .expect("ZOH xy_series 不应失败");
         assert!(!zoh.truncated);
         assert_eq!(zoh.series.len(), 1);
@@ -4162,7 +4226,7 @@ mod tests {
         assert!(s.y_min.is_finite() && s.y_max >= s.y_min);
 
         let lin = inner
-            .compute_xy_series(&kx, std::slice::from_ref(&ky), 0.1, 0.5, "linear", 2000, 400, 300)
+            .compute_xy_series(&kx, std::slice::from_ref(&ky), 0.1, 0.5, "linear", 2000, 400, 300, None)
             .expect("linear xy_series 不应失败");
         assert_eq!(lin.series.len(), 1);
         assert!(lin.series[0].raw_count > 300 && lin.series[0].raw_count <= 405);
@@ -4307,7 +4371,7 @@ mod tests {
         assert_eq!(stats[0].stats.count, 50);
 
         let xy = inner
-            .compute_xy_series(&key_a, &["calc/delta".to_string()], 0.0, 0.06, "zoh", 500, 400, 300)
+            .compute_xy_series(&key_a, &["calc/delta".to_string()], 0.0, 0.06, "zoh", 500, 400, 300, None)
             .expect("计算信号 X-Y");
         assert_eq!(xy.series.len(), 1);
         assert!(!xy.series[0].y.is_empty());

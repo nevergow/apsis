@@ -3,7 +3,7 @@
 按文件后缀把一次拖拽映射到对应的 UI 目标:
   - .blf/.dat/.mdf/.mf4(以及目录) -> "BLF 文件" 分组
   - .dbc -> "DBC 信号" 分组
-  - .csv/.tsv/.xlsx/.xls -> "其他数据" 分组(绝不落到 BLF 分组)
+  - .csv/.tsv/.txt/.xlsx/.xls/.xlsm/.xlsb -> "其他数据" 分组(绝不落到 BLF 分组)
   - .fbc -> 整个窗口提示"打开工程"
   - .json -> 既有预设导入逻辑(不单独高亮)
 """
@@ -19,7 +19,7 @@ from PySide6.QtWidgets import QLabel, QWidget
 
 BLF_EXTENSIONS = (".blf", ".dat", ".mdf", ".mf4")
 DBC_EXTENSIONS = (".dbc",)
-EXTERNAL_EXTENSIONS = (".csv", ".tsv", ".xlsx", ".xls")
+EXTERNAL_EXTENSIONS = (".csv", ".tsv", ".txt", ".xlsx", ".xls", ".xlsm", ".xlsb")
 PROJECT_EXTENSIONS = (".fbc",)
 PRESET_EXTENSIONS = (".json",)
 

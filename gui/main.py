@@ -138,6 +138,7 @@ try:  # 以脚本方式运行（python gui/main.py）时 gui/ 已在 sys.path �
     )
     import report_html as report_builder
     import event_annotations
+    import state_annotations
     import event_search_dock
     import event_search_logic
     import event_search_panel
@@ -289,7 +290,7 @@ except ImportError:  # 作为包导入（gui.main）时
         WORKSPACE_DEFAULT_MAX_VISIBLE,
     )
     from gui import report_html as report_builder
-    from gui import event_annotations
+    from gui import event_annotations, state_annotations
     from gui import event_search_dock
     from gui import event_search_logic
     from gui import event_search_panel
@@ -372,6 +373,17 @@ else:
     CORE_IMPORT_ERROR = None
 
 KERNEL_READY: bool = core is not None
+
+
+def _input_format(path: str) -> str:
+    probe = getattr(core, "probe_input_format", None)
+    if probe is not None:
+        return probe(str(path))
+    # Allow a source checkout with an older extension to retain suffix routing.
+    if _is_log_file(path):
+        return "blf" if str(path).lower().endswith(".blf") else "mdf"
+    return "csv" if external_data_panel.is_external_data_path(path) else "unknown"
+
 
 # ------------------------------------------------------------------- 常量 ----
 APP_TITLE = "Fast BLF Converter"
@@ -896,7 +908,9 @@ class MainWindow(QMainWindow):
         )
         self.annotation_overlay.annotation_activated.connect(self._on_annotation_activated)
         self.preview_workspace.set_annotation_menu_hook(self._populate_annotation_menu)
+        self.preview_workspace.edit_condition_filter.connect(self.filter_plot_by_condition)
         ann_host = workspace_aux_dock.AnnotationDockHost(
+            by_condition=self.annotate_by_condition,
             store=lambda: self.annotation_store,
             has_data=lambda: self.preview_workspace.has_data(),
             default_range=self._annotation_default_range,
@@ -1226,7 +1240,38 @@ class MainWindow(QMainWindow):
         actions[act_manage] = self.open_annotations_dialog
         act_add = menu.addAction(i18n.tr("添加事件标注…"))
         actions[act_add] = self.add_annotation_dialog
+        actions[menu.addAction(i18n.tr("按信号条件标注…"))] = self.annotate_by_condition
+        actions[menu.addAction(i18n.tr("按信号条件筛选绘图…"))] = self.filter_plot_by_condition
         return actions
+
+    def filter_plot_by_condition(self, selected_key=None) -> None:
+        self.annotate_by_condition(selected_key, filter_mode=True)
+
+    def annotate_by_condition(self, selected_key=None, *, filter_mode=False) -> None:
+        session = self._active_plot_session()
+        if session is None:
+            self._notify(i18n.tr("当前没有可用的波形数据会话。"), level="warning", toast=True)
+            return
+        choices = state_annotations.available_inputs(session, self.external_sources.list_sources())
+        if not choices:
+            self._notify(i18n.tr("当前没有可用的波形数据会话。"), level="warning", toast=True)
+            return
+        dlg = state_annotations.StateAnnotationDialog(
+            session, choices, self.annotation_store, self.signal_view.window() if selected_key else self,
+            selected_key, filter_mode=filter_mode,
+            initial=self.preview_workspace.condition_spec)
+        try:
+            if dlg.exec() != QDialog.DialogCode.Accepted or session is not self._active_plot_session():
+                return
+            if dlg.filter_spec:
+                ranges = tuple((item["start"], item["end"]) for item in dlg.matches)
+                self.preview_workspace.set_condition_filter(ranges, dlg.filter_spec, dlg.expression.text())
+                self.preview_workspace.condition_summary.setToolTip(dlg.condition_description())
+                self.preview_workspace.condition_label.setToolTip(dlg.condition_description())
+            elif not self.annotations_dock.is_visible():
+                self.annotations_dock.show_panel()
+        finally:
+            dlg.deleteLater()
 
     def edit_annotation_by_id(self, annotation_id: str) -> None:
         annotation = self.annotation_store.get(annotation_id)
@@ -1520,10 +1565,16 @@ class MainWindow(QMainWindow):
         self._menu_event_next = command(
             analysis_menu, "下一事件", lambda: self.navigate_event(+1), ("F3",),
         )
+        self._menu_plot_conditions = command(
+            analysis_menu, "按信号条件筛选绘图…", self.filter_plot_by_condition, icon_name="waveform",
+        )
         self._menu_annotations = analysis_menu.addMenu("事件标注")
         self._menu_annotation_add = command(
             self._menu_annotations, "添加事件标注…", self.add_annotation_dialog,
             icon_name="bookmark",
+        )
+        self._menu_annotation_conditions = command(
+            self._menu_annotations, "按信号条件标注…", self.annotate_by_condition, icon_name="bookmark",
         )
         self._menu_annotation_manage = command(
             self._menu_annotations, "管理事件标注…", self.open_annotations_dialog,
@@ -2409,7 +2460,7 @@ class MainWindow(QMainWindow):
         self.btn_external_add.setMinimumWidth(0)
         self.btn_external_add.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
         self.btn_external_add.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_external_add.setToolTip("添加 Excel (.xlsx) 或 CSV 数据文件")
+        self.btn_external_add.setToolTip("添加 Excel / CSV / TSV / TXT 数据文件")
         eh_row.addWidget(self.btn_external_add, 0, Qt.AlignmentFlag.AlignVCenter)
 
         # 一键全部折叠 / 展开“子项”（各文件的信号清单）——与 DBC 栏同一工厂、同一尺寸与位置
@@ -5461,7 +5512,7 @@ class MainWindow(QMainWindow):
             self,
             "添加日志文件 / 外部台架数据 / 工程文件",
             start_dir,
-            "全部支持文件 (*.blf *.dat *.mdf *.mf4 *.xlsx *.csv *.tsv *.fbc);;Vector BLF / MDF (*.blf *.dat *.mdf *.mf4);;台架 Excel / CSV (*.xlsx *.csv *.tsv);;工程会话 (*.fbc);;所有文件 (*)",
+            "全部支持文件 (*.blf *.dat *.mdf *.mf4 *.xlsx *.xls *.xlsm *.xlsb *.csv *.tsv *.txt *.fbc);;Vector BLF / MDF (*.blf *.dat *.mdf *.mf4);;台架 Excel / CSV (*.xlsx *.xls *.xlsm *.xlsb *.csv *.tsv *.txt);;工程会话 (*.fbc);;所有文件 (*)",
         )
         if paths:
             self._remember_dir("last_blf_dir", paths[0])
@@ -5469,17 +5520,26 @@ class MainWindow(QMainWindow):
 
     def add_blf_paths(self, paths: list[str]) -> int:
         """把 ``.blf`` / ``.dat`` / ``.mdf``（或文件夹下的递归日志）加入左侧列表，返回新增数量；已存在的自动跳过。"""
-        expanded: list[str] = []
+        candidates = []
         for raw in paths:
             if not raw:
                 continue
             if os.path.isdir(raw):
                 for root, _dirs, files in os.walk(raw):
-                    for fname in sorted(files):
-                        if _is_log_file(fname):
-                            expanded.append(os.path.join(root, fname))
-            elif _is_log_file(raw):
-                expanded.append(raw)
+                    candidates.extend(os.path.join(root, name) for name in sorted(files) if _is_log_file(name))
+            else:
+                candidates.append(str(raw))
+        expanded, table_paths = [], []
+        log_formats = {}
+        for path in dict.fromkeys(candidates):
+            kind = _input_format(path)
+            if kind in ("blf", "mdf"):
+                expanded.append(path)
+                log_formats[path] = kind
+            elif kind in ("csv", "xlsx", "xls", "xlsb") and os.path.isfile(path):
+                table_paths.append(path)
+        if table_paths:
+            self.import_external_data_paths(table_paths)
         added = 0
         self.file_tree.setUpdatesEnabled(False)
         try:
@@ -5491,7 +5551,8 @@ class MainWindow(QMainWindow):
                     size = os.path.getsize(path)
                 except OSError:
                     size = 0
-                entry = BlfFileEntry(path=path, size=size, start_ts=_read_log_start_epoch(path))
+                entry = BlfFileEntry(path=path, size=size, start_ts=_read_log_start_epoch(path),
+                                     input_format=log_formats[raw])
                 item = QTreeWidgetItem([entry.name, human_size(size), STATUS_PENDING])
                 item.setToolTip(0, path)
                 item.setForeground(2, _status_color(STATUS_PENDING))
@@ -5896,7 +5957,18 @@ class MainWindow(QMainWindow):
             act_edit_calc = None
             act_del_calc = None
             sig_key = self._signal_item_key(item) if kind == NODE_SIGNAL else None
-            if kind == NODE_MESSAGE:
+            source_id = item.data(external_signal_tree.SOURCE_ID_ROLE)
+            rec = self.external_sources.get(source_id) if source_id else None
+            en = i18n.current_language() == "en"
+            if sig_key and item.checkState() == Qt.CheckState.Checked:
+                menu.addAction(ui_icons.icon("remove"), "Remove from current view" if en else "从当前视图移出",
+                               lambda: self._on_selected_remove_requested([sig_key]))
+                menu.addSeparator()
+            if kind == NODE_MESSAGE and rec is not None:
+                if self._is_checkable(item):
+                    act_msg_check = menu.addAction("Select all in file" if en else "全选此文件的信号")
+                    act_msg_uncheck = menu.addAction("Deselect all in file" if en else "取消勾选此文件的信号")
+            elif kind == NODE_MESSAGE:
                 act_msg_check = menu.addAction(ui_icons.icon("file-dbc", size=13), "全选此报文信号")
                 act_msg_uncheck = menu.addAction(ui_icons.icon("remove", size=13), "取消此报文信号")
                 msg_keys = [k for k in (self._signal_item_key(s) for s in self._collect_signal_items(item)) if k]
@@ -5915,6 +5987,20 @@ class MainWindow(QMainWindow):
                 if sig_key and sig_key in self.preview_workspace.canvas._visible:  # noqa: SLF001
                     solo_action = menu.addAction(ui_icons.icon("eye"), "仅看此信号（独奏）")
                     menu.addSeparator()
+            if sig_key and self._active_plot_session() is not None:
+                menu.addAction(i18n.tr("按信号条件标注…"), lambda: self.annotate_by_condition(sig_key))
+                menu.addAction(i18n.tr("按信号条件筛选绘图…"), lambda: self.filter_plot_by_condition(sig_key))
+            if rec is not None:
+                locked = self._is_export_or_preview_busy()
+                if not rec.is_merged:
+                    menu.addAction(ui_icons.icon("edit"), "Edit imported columns…" if en else "修改导入列…",
+                                   lambda: self.edit_external_recipe(source_id)).setEnabled(not locked)
+                    if sig_key and len(rec.recipe["columns"]) > 1:
+                        menu.addAction(ui_icons.icon("trash"), "Remove signal from project…" if en else "从工程移除此信号…",
+                                       lambda: self._remove_library_external(source_id, sig_key)).setEnabled(not locked)
+                menu.addAction(ui_icons.icon("trash"), "Remove entire source…" if en else "移除整个数据源…",
+                               lambda: self._remove_library_external(source_id)).setEnabled(not locked)
+                menu.addSeparator()
             preview_action = menu.addAction(ui_icons.icon("waveform"), "刷新波形预览")
             export_action = menu.addAction(ui_icons.icon("export-html"), self.act_export_html.text())
             chosen = menu.exec(self.signal_view.viewport().mapToGlobal(pos))
@@ -6365,7 +6451,7 @@ class MainWindow(QMainWindow):
         self.dbc_label.style().polish(self.dbc_label)
         if hasattr(self, "lbl_dbc_side_badge"):
             cnt = len(self.dbc_by_channel)
-            self.lbl_dbc_side_badge.setText(f"{cnt} DBC" if cnt else "0")
+            self.lbl_dbc_side_badge.setText(f"{cnt} DBC")
             self.lbl_dbc_side_badge.setToolTip(
                 f"已绑定 {cnt} 个 DBC 通道文件（信号勾选数见下方「已选」筛选按钮）"
                 if cnt else "尚未绑定 DBC 文件"
@@ -11198,16 +11284,20 @@ class MainWindow(QMainWindow):
         for local in paths:
             if not local:
                 continue
-            if os.path.isdir(local) or _is_log_file(local):
+            if os.path.isdir(local):
                 blf_or_dirs.append(local)
             elif local.lower().endswith(".dbc"):
                 dbc_paths.append(local)
             elif os.path.isfile(local) and project_session.is_fbc_project_path(local):
                 fbc_paths.append(local)
-            elif os.path.isfile(local) and external_data_panel.is_external_data_path(local):
-                ext_paths.append(local)
             elif os.path.isfile(local) and local.lower().endswith(".json"):
                 json_paths.append(local)
+            elif _is_log_file(local) or os.path.isfile(local):
+                kind = _input_format(local)
+                if kind in ("blf", "mdf"):
+                    blf_or_dirs.append(local)
+                elif kind in ("csv", "xlsx", "xls", "xlsb"):
+                    ext_paths.append(local)
         handled = False
         if fbc_paths:
             handled = True
@@ -11359,11 +11449,11 @@ class MainWindow(QMainWindow):
             self,
             "添加其他数据文件（Excel / CSV）",
             start_dir,
-            "其他数据 (*.xlsx *.xls *.csv *.tsv);;Excel (*.xlsx *.xls);;CSV (*.csv *.tsv);;所有文件 (*)",
+            "其他数据 (*.xlsx *.xls *.xlsm *.xlsb *.csv *.tsv *.txt);;Excel (*.xlsx *.xls *.xlsm *.xlsb);;CSV / TSV / TXT (*.csv *.tsv *.txt);;所有文件 (*)",
         )
         if paths:
             self._remember_dir("last_blf_dir", paths[0])
-            self.import_external_data_paths(paths)
+            self._handle_external_files_drop(paths)
 
     def _active_plot_session(self):
         ws = getattr(self, "preview_workspace", None)
@@ -11417,9 +11507,31 @@ class MainWindow(QMainWindow):
         """外部数据源变化后的统一 UI 同步：卡片 + 信号树 + 已选信号 + 画布增量。"""
         if not hasattr(self, "external_data_panel"):
             return
+        if getattr(self.preview_workspace, "condition_spec", None):
+            self.preview_workspace.clear_condition_filter()
+            self._notify(i18n.tr("数据源已变化，已清除绘图筛选。"), level="info")
         self.external_data_panel.refresh(self.external_sources.list_sources())
         if rebuild_tree:
+            old = {k for k in self._sig_item_by_key if external_signal_tree.is_external_key(k)}
             self._populate_signal_tree()
+            removed = old.difference(self._sig_item_by_key)
+            if removed:
+                self._selected_order = [k for k in self._selected_order if k not in removed]
+                self._sync_preview_after_batch_check(changed_keys=list(removed), checked=False)
+                for k in removed:
+                    self._pre_load_visible.pop(k, None)
+                for tab in self._view_tabs:
+                    tab.selected_keys = [k for k in tab.selected_keys if k not in removed]
+                    for field in ("visible", "order"):
+                        if isinstance(tab.plot_settings.get(field), list):
+                            tab.plot_settings[field] = [k for k in tab.plot_settings[field] if k not in removed]
+                    tab.xy_y_keys = [k for k in tab.xy_y_keys if k not in removed]
+                    if tab.xy_x_key in removed:
+                        tab.xy_x_key = None
+                        tab.x_mode = "time"
+                    for key in removed:
+                        tab.pre_load_visible.pop(key, None)
+                        tab.y_overrides.pop(key, None)
         self._sync_external_session_signals()
         ws = getattr(self, "preview_workspace", None)
         if ws is not None and hasattr(ws, "refresh_session_range"):
@@ -11657,8 +11769,8 @@ class MainWindow(QMainWindow):
                             f"加载外部数据 {Path(rec.path).name} 失败：{res.get('error')}",
                             level="error", toast=True,
                         )
-        self._refresh_external_view()
         if imported_ids:
+            self._refresh_external_view()
             if self._workspace_mode == "preview" and self._sidebar_collapsed.get("other"):
                 self.set_sidebar_section_collapsed("other", False)
             self._notify(f"已导入 {len(imported_ids)} 份其他数据", level="success", toast=True)
@@ -11722,6 +11834,35 @@ class MainWindow(QMainWindow):
         if dlg.exec() != QDialog.DialogCode.Accepted:
             return False
         self.external_sources.set_offset(source_id, dlg.offset_seconds(), session=sess)
+        self._refresh_external_view()
+        return True
+
+    def _remove_library_external(self, source_id: str, key: str = "") -> bool:
+        rec = self.external_sources.get(source_id)
+        if rec is None or self._is_export_or_preview_busy():
+            return False
+        en = i18n.current_language() == "en"
+        title = ("Remove signal" if en else "移除信号") if key else ("Remove data source" if en else "移除数据源")
+        name = rec.title()
+        if rec.sheet_name:
+            name += f" [{rec.sheet_name}]"
+        if key:
+            name += " / " + next((s["name"] for s in rec.signals if s["key"] == key), key)
+        msg = (f"Remove {name} from all views? The original file is unchanged." if en else
+               f"从工程的所有视图移除「{name}」？原始文件不会被修改。")
+        parent = self.signal_view.window()
+        if not self.quiet_dialogs and QMessageBox.question(
+                parent, title, msg, QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
+            return False
+        if not key:
+            return self.remove_external_source(source_id)
+        try:
+            if not self.external_sources.remove_column(source_id, key, self._active_plot_session()):
+                return False
+        except Exception as exc:
+            self._notify(str(exc), level="error", toast=True)
+            return False
         self._refresh_external_view()
         return True
 

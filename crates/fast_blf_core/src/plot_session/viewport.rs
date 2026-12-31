@@ -39,13 +39,14 @@ impl PlotSession {
         width_px: usize,
         keys: Option<BTreeSet<String>>,
         packed: bool,
+        intervals: Option<Vec<(f64, f64)>>,
     ) -> PyResult<Bound<'py, PyDict>> {
         let measure = perf_timing::enabled();
         let mut timing = measure.then(|| PerfTiming::new(true));
         let inner = Arc::clone(&self.inner);
         let (view, timing) = py.detach(move || {
             let view = catch_session_panic("view", || {
-                inner.compute_view_measured(t0, t1, width_px, keys.as_ref(), timing.as_mut())
+                inner.compute_view_measured(t0, t1, width_px, keys.as_ref(), timing.as_mut(), intervals.as_deref())
             })?;
             Ok::<_, PyErr>((view, timing))
         })?;

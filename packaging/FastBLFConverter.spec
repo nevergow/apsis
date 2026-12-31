@@ -88,6 +88,8 @@ a = Analysis(
         "main_worker",
         "main_dialogs",
         "event_annotations",
+        "state_annotations",
+        "advanced_filter",
         "event_search_logic",
         "event_search_model",
         "event_search_strings",

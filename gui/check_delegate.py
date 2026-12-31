@@ -239,6 +239,10 @@ class CheckStateDelegate(QStyledItemDelegate):
             palette = QPalette(opt.palette)
             palette.setColor(QPalette.ColorRole.Text, muted)
             palette.setColor(QPalette.ColorRole.HighlightedText, muted)
+        elif selected and opt.widget is not None and opt.widget.objectName() == "sharedSignalTree":
+            # The library paints a subtle selection background in both themes.
+            palette = QPalette(opt.palette)
+            palette.setColor(QPalette.ColorRole.HighlightedText, QColor(theme_tokens.current().text_primary))
         role = (palette.ColorRole.HighlightedText if selected
                 else palette.ColorRole.Text)
         style.drawItemText(painter, text_rect, align, palette, enabled, elided, role)

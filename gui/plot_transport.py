@@ -55,8 +55,10 @@ def unpack_view(result: dict) -> dict:
     return result
 
 
-def query_view(session, t0, t1, width, keys=None):
+def query_view(session, t0, t1, width, keys=None, intervals=None):
     """Use the packed query when supported, preserving the requested key scope."""
+    if intervals is not None:
+        return session.view_filtered(t0, t1, width, intervals, keys)
     if keys is not None:
         if hasattr(session, "view_keys_packed"):
             return unpack_view(session.view_keys_packed(t0, t1, width, list(keys)))

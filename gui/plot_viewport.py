@@ -49,7 +49,7 @@ def _point_value(item, time, style, sample_at_time):
     return sample_at_time(anchors, time, line_style=style)
 
 
-def point_sampler(session, line_styles, sample_at_time):
+def point_sampler(session, line_styles, sample_at_time, intervals=None):
     """Read all requested numeric lanes together, independent of display pixels.
 
     Native view_keys includes both endpoints and returns the actual neighbouring
@@ -59,7 +59,7 @@ def point_sampler(session, line_styles, sample_at_time):
     def sample(keys, times):
         rows = {key: [] for key in keys}
         for time in times:
-            result = query_view(session, time, nextafter(time, inf), 1, keys)
+            result = query_view(session, time, nextafter(time, inf), 1, keys, intervals)
             series = {item["key"]: item for item in result.get("series", [])}
             for key in keys:
                 rows[key].append(_point_value(series.get(key), time, line_styles.get(key, "line"),

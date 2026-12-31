@@ -29,6 +29,7 @@ pub mod external_preview;
 mod external_standalone;
 pub mod external_table;
 mod external_xls;
+mod input_format;
 mod fast_blf;
 pub mod frame_cache;
 pub mod mdf3;
@@ -2083,6 +2084,16 @@ pub fn regex_match_indices(pattern: &str, candidates: Vec<String>) -> PyResult<V
     Ok(matched)
 }
 
+/// Classify a local input from at most 8 KiB. No full decode or archive expansion.
+#[pyfunction]
+fn probe_input_format(py: Python<'_>, path: &str) -> &'static str {
+    use input_format::Format::*;
+    match py.detach(|| input_format::probe(std::path::Path::new(path))) {
+        Blf => "blf", Mdf => "mdf", Ooxml => "xlsx", Xls => "xls", Xlsb => "xlsb",
+        Text => "csv", Unknown => "unknown",
+    }
+}
+
 /// Stage C (C1/C2): Inspect an external Excel (.xlsx) or CSV file in Rust (preview capped <= 50 rows).
 #[pyfunction]
 #[pyo3(signature = (path, sheet_name=None, max_preview_rows=50, *, encoding="auto", delimiter="auto"))]
@@ -2155,6 +2166,7 @@ fn fast_blf_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(series_for_plot, m)?)?;
     m.add_function(wrap_pyfunction!(open_plot_session, m)?)?;
     m.add_function(wrap_pyfunction!(open_empty_plot_session, m)?)?;
+    m.add_function(wrap_pyfunction!(probe_input_format, m)?)?;
     m.add_function(wrap_pyfunction!(inspect_external_table, m)?)?;
     m.add_function(wrap_pyfunction!(evaluate_external_preview, m)?)?;
     m.add_function(wrap_pyfunction!(load_external_table_standalone, m)?)?;
