@@ -267,7 +267,7 @@ def write_banners(bundle: ZipFile | None, fonts_dir: Path | None = None) -> None
                 center = QFontMetricsF(f_sub).tightBoundingRect(slogan).center().x()
                 p.drawText(QPointF(BANNER_W / 2 - center, 334), slogan)
 
-            name = f"banner-apsis-{theme}{suffix}"
+            name = f"banner-apsis-centered-{theme}{suffix}"
             dest = ASSETS / f"{name}.png"
             out = img.scaled(BANNER_W, BANNER_H, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
             if not out.save(str(dest), "PNG"):

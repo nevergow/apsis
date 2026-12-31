@@ -8,8 +8,8 @@
 | --- | --- | --- |
 | 应用主稿 | [SVG](app-light.svg) · [PNG](../../../gui/assets/icon_light.png) | [SVG](app-dark.svg) · [PNG](../../../gui/assets/icon.png) |
 | 工程文件 | [SVG](project-light.svg) · [PNG](project-light.png) · [ICO](project-light.ico) · [ICNS](project-light.icns) | [SVG](project-dark.svg) · [PNG](project-dark.png) · [ICO](project-dark.ico) · [ICNS](project-dark.icns) |
-| 中文横幅（`1600×420`） | [PNG](../banner-apsis-light.png) | [PNG](../banner-apsis-dark.png) |
-| 英文横幅（`1600×420`） | [PNG](../banner-apsis-light-en.png) | [PNG](../banner-apsis-dark-en.png) |
+| 中文横幅（`1600×420`） | [PNG](../banner-apsis-centered-light.png) | [PNG](../banner-apsis-centered-dark.png) |
+| 英文横幅（`1600×420`） | [PNG](../banner-apsis-centered-light-en.png) | [PNG](../banner-apsis-centered-dark-en.png) |
 
 ## Apsis 横幅规范
 
@@ -37,6 +37,6 @@ python scripts/make_icons.py --banners-only --fonts-dir /path/to/ofl-fonts
 python scripts/make_icons.py --fonts-dir /path/to/ofl-fonts --bundle dist/Apsis-brand.zip
 ```
 
-脚本根据 SVG 主稿更新运行时图标、打包图标与四张 1600 × 420 的 `banner-apsis-*.png` README 横幅。压缩包另含横幅背景 SVG、两套主题的 ICO、ICNS 与 16 至 1024 像素 PNG。
+脚本根据 SVG 主稿更新运行时图标、打包图标与四张 1600 × 420 的 `banner-apsis-centered-*.png` README 横幅。压缩包另含横幅背景 SVG、两套主题的 ICO、ICNS 与 16 至 1024 像素 PNG。
 
 应用内图标随主题切换。Windows 和 macOS 打包图标沿用深色版。工程文件图标供 `.fbc` 文件关联使用。
