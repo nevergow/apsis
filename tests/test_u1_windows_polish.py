@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QColor, QFont, QPalette
 from PySide6.QtWidgets import QApplication, QWidget
 
@@ -79,10 +79,25 @@ def test_hex_to_colorref_bgr_order():
     assert platform_polish.hex_to_colorref("invalid") == 0
 
 
+def test_titlebar_filter_does_not_recreate_destroyed_window(monkeypatch):
+    _app()
+    w = QWidget()
+    w.show()
+    assert w.internalWinId()
+    w.destroy()
+    assert not w.internalWinId()
+    monkeypatch.setattr(platform_polish, "is_windows", lambda platform=None: True)
+    monkeypatch.setattr(platform_polish, "_windows_dwmapi", lambda: object())
+    polish = platform_polish._WindowsTitlebarFilter()
+    polish.eventFilter(w, QEvent(QEvent.Type.WinIdChange))
+    assert not w.internalWinId()
+
+
 def test_windows_titlebar_theme_dwm_calls_and_fallback():
     _app()
     w = QWidget()
     w.setWindowFlag(Qt.WindowType.Window, True)
+    w.create()
 
     calls: list[tuple[int, int]] = []
 

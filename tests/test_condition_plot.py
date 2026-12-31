@@ -98,22 +98,27 @@ def test_condition_editor_filter_and_restore(app, tmp_path):
         dlg.plot.click()
         assert dlg.filter_spec == _query() and store.count() == 0
         mask = tuple((e["start"], e["end"]) for e in dlg.matches)
+        canvas = ws.canvas
+        canvas.set_view_window(1, 2, coarse=False)
         ws.set_condition_filter(mask, dlg.filter_spec)
         app.processEvents()
-        canvas = ws.canvas
-        canvas.fit_x()
+        assert ws.current_view_window() == (1., 6.)
         assert ws.condition_bar.isVisible()
         assert list(canvas.cache_for(keys[0]).means) == [-1., -2., -3.]
         assert canvas._reading(keys[0], 3.).value is None
         assert len(canvas._ensure_geometry(keys[0])["isolated"]) == 1
         canvas.set_view_window(3, 4, coarse=False)
         assert not canvas.cache_for(keys[0]).times
+        ws.set_condition_filter(mask, dlg.filter_spec)
+        assert ws.current_view_window() == (1., 6.)
+        assert list(canvas.cache_for(keys[0]).means) == [-1., -2., -3.]
         canvas.set_view_window(0, 7, coarse=False)
         canvas._refine_now()
         _wait(app, lambda: not canvas.refinement_pending(), 5, "refinement")
         assert list(canvas.cache_for(keys[0]).means) == [-1., -2., -3.]
         ws.btn_condition_clear.click()
         assert not ws.condition_bar.isVisible() and canvas.condition_intervals is None
+        assert ws.current_view_window() == (0., 7.)
         assert max(v for v in canvas.cache_for(keys[0]).means if math.isfinite(v)) == 999
     finally:
         _close_ws(ws)

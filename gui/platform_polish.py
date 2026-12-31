@@ -235,7 +235,9 @@ def apply_windows_titlebar_theme(
     if dll is None:
         return False
     try:
-        hwnd = int(widget.winId())
+        # WinIdChange 也会在销毁窗口时触发。winId() 会重新创建句柄，
+        # 从而在销毁过程中再次触发 WinIdChange，导致 Windows 栈溢出。
+        hwnd = int(widget.internalWinId())
     except Exception:  # noqa: BLE001
         return False
     if hwnd == 0:

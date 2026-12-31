@@ -1179,17 +1179,20 @@ class PlotCanvas(QWidget):
     def display_time_offset(self) -> float:
         return self._raw_min if self._time_format == "unix_s" else 0.0
 
-    def set_condition_intervals(self, intervals) -> None:
-        """Install an immutable mask in relative seconds for all subsequent viewport queries."""
-        if self.condition_intervals == intervals:
-            return
-        self._cancel_refinement()
-        self.condition_intervals = intervals
-        self._tab_cache_store.clear()
-        self._viewport_requested.clear()
-        self._reset_point_readouts()
-        self._enum_query.invalidate()
-        self.request_view()
+    def set_condition_intervals(self, intervals, *, view=None) -> None:
+        """Install the mask before fetching the target window, both in relative seconds."""
+        changed = self.condition_intervals != intervals
+        if changed:
+            self._cancel_refinement()
+            self.condition_intervals = intervals
+            self._tab_cache_store.clear()
+            self._viewport_requested.clear()
+            self._reset_point_readouts()
+            self._enum_query.invalidate()
+        if view is not None and view != tuple(self._view):
+            self.set_view_window(*view, coarse=False, push_undo=True)
+        elif changed:
+            self.request_view()
 
     def _condition_index(self, t: float) -> int:
         if self.condition_intervals is None:
@@ -7248,6 +7251,7 @@ class PreviewWorkspace(QWidget):
         outer.addWidget(self.banner, 0)
 
         self.condition_spec = None
+        self._filter_zoom = None
         self.condition_bar = QFrame(self)
         condition_layout = QHBoxLayout(self.condition_bar)
         condition_layout.setContentsMargins(12, 3, 12, 3)
@@ -10205,21 +10209,29 @@ class PreviewWorkspace(QWidget):
         self.condition_bar.setVisible(bool(intervals))
         self.condition_summary.setText(summary)
         self.condition_summary.setVisible(bool(summary))
+        current = self.current_view_window()
+        original, fitted = self._filter_zoom or (current, None)
+        view = None
         if intervals:
             intervals = tuple(intervals)
+            # The initial viewport can sit entirely inside the first match.
+            # Show every matching interval, keeping gaps on the original time axis.
+            view = (intervals[0][0], intervals[-1][1])
             total = sum(b - a for a, b in intervals)
             self.condition_label.setText(
                 f"{len(intervals)} intervals  ·  {total:.4g} s"
                 if i18n.is_english() else f"{len(intervals)} 个区间  ·  共 {total:.4g} s")
-        self.minimap.clear_overview()
-        self._overview_populated = False
-        self.canvas.set_condition_intervals(intervals)
+        elif current == fitted:
+            # Restore the previous zoom unless the user has since navigated away.
+            view = original
+        if intervals != self.canvas.condition_intervals:
+            self.minimap.clear_overview()
+            self._overview_populated = False
+        self.canvas.set_condition_intervals(intervals, view=view)
+        # The canvas may clamp very short intervals to its minimum display span.
+        self._filter_zoom = (original, self.current_view_window()) if intervals else None
         for popup in self._lane_popups:
             popup.canvas.set_condition_intervals(intervals)
-        if intervals:
-            t0, t1 = self.canvas._view
-            if not any(b > t0 and a <= t1 for a, b in intervals):
-                self.canvas.set_view_window(intervals[0][0], intervals[-1][1], coarse=False, push_undo=True)
         if self._x_mode == "xy":
             self._refresh_xy_view(reset_view=True)
         else:
@@ -10227,6 +10239,7 @@ class PreviewWorkspace(QWidget):
 
     def _release_previous_session(self) -> None:
         self.condition_spec = None
+        self._filter_zoom = None
         self.condition_bar.hide()
         self._session_gen += 1
         self._prefetch_timer.stop()

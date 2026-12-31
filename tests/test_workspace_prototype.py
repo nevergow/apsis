@@ -454,6 +454,30 @@ def plotted(review):
     return w, ws, keys
 
 
+def test_apply_filter_shows_entire_match_from_partial_view(plotted):
+    from PySide6.QtCore import QTimer
+
+    w, ws, keys = plotted
+    canvas = ws.canvas
+    canvas.set_view_window(0, 0.1, coarse=False)
+
+    def apply_speed_filter():
+        dlg = QApplication.activeModalWidget()
+        QTimer.singleShot(5000, dlg, dlg.reject)
+        dlg.rows[0].restore(dict(key=keys[0], op="lt", value=1.0))
+        QTest.mouseClick(dlg.plot, Qt.MouseButton.LeftButton)
+
+    QTimer.singleShot(20, apply_speed_filter)
+    w._menu_plot_conditions.trigger()
+    _wait(lambda: not canvas.refinement_pending())
+    assert ws.condition_bar.isVisible()
+    assert canvas._view == pytest.approx([0, 1])
+    assert list(canvas.cache_for(keys[0]).means) == pytest.approx([i / 100 for i in range(100)])
+    ws.btn_condition_clear.click()
+    assert canvas.condition_intervals is None
+    assert canvas._view == pytest.approx([0, 0.1])
+
+
 def test_filtered_group_and_sorted_property_edits_use_signal_keys(plotted):
     w, ws, keys = plotted
     panel = w.selected_panel
