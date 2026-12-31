@@ -163,6 +163,7 @@ pub(super) fn align_and_decimate_xy(
     max_points: usize,
     grid_w: usize,
     grid_h: usize,
+    intervals: Option<&[(f64, f64)]>,
 ) -> (XySeriesItem, f64, f64) {
     let mut pairs: Vec<(f64, f64, f64)> = Vec::with_capacity(y_samples.len());
     let mut xi: usize = 0;
@@ -178,6 +179,14 @@ pub(super) fn align_and_decimate_xy(
         }
         while xi + 1 < xn && x_samples[xi + 1].0 <= ty {
             xi += 1;
+        }
+        if let Some(ranges) = intervals {
+            let Some(i) = super::condition_view::interval_at(ranges, ty - raw_min) else { continue; };
+            let (a,b) = ranges[i];
+            if x_samples[xi].0 - raw_min < a { continue; }
+            if linear && x_samples[xi].0 < ty && xi + 1 < xn && x_samples[xi+1].0 - raw_min >= b {
+                continue;
+            }
         }
         let xv = if linear && xi + 1 < xn {
             let (tx0, x0) = x_samples[xi];

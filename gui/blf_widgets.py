@@ -142,7 +142,7 @@ def _read_log_time_bounds(path: str) -> tuple[float | None, float | None]:
             if t0 is not None and t1 is not None and t1 >= t0:
                 return t0, t1
             return t0, None
-        elif len(head) >= 104 and head[0:3] == b"MDF" and head[64:68] == b"##HD":
+        elif len(head) >= 104 and head[:8] in (b"MDF     ", b"UnFinMF ") and head[64:68] == b"##HD":
             # MDF 4.x：IDBLOCK(64) + ##HD 块头(24) + links_nr*8 才到 HD 数据区。
             version = int.from_bytes(head[28:30], "little")
             if 400 <= version < 500:
@@ -197,6 +197,7 @@ class BlfFileEntry:
     error: str | None = None
     start_ts: float | None = None
     item: QTreeWidgetItem | None = field(default=None, repr=False)
+    input_format: str = ""
 
     @property
     def name(self) -> str:

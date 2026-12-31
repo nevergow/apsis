@@ -138,6 +138,7 @@ class AnnotationDockHost:
     export_range_batch: Callable[[float, float], None] | None = None
     quiet_dialogs: Callable[[], bool] = lambda: False
     time_canvas: Callable[[], Any] = lambda: None
+    by_condition: Callable[[], None] | None = None
 
 
 class AnnotationDockWindow(ViewRefFloatingWindow):
@@ -524,6 +525,9 @@ class AnnotationDockPanel(QFrame):
         act_add = menu.addAction(ui_icons.icon("plus", size=14), _tr("添加事件标注…", "Add annotation…"))
         act_add.setProperty("i18nSkip", True)
         dispatch[act_add] = self.add_annotation
+        if self._host.by_condition:
+            action = menu.addAction(_tr("按信号条件标注…", "Annotate by signal conditions…"))
+            dispatch[action] = self._host.by_condition
         if self._rows:
             act_clear = menu.addAction(ui_icons.icon("trash", size=14), _tr("清空全部标注", "Clear all annotations"))
             act_clear.setProperty("i18nSkip", True)

@@ -26,8 +26,9 @@ _SAFE_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 _HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
 
 _VALID_FILE_KINDS = ("xlsx", "csv")
-_VALID_ENCODINGS = ("auto", "utf-8", "utf-8-sig", "gb18030")
-_VALID_DELIMITERS = ("auto", ",", "\t", ";")
+_VALID_ENCODINGS = ("auto", "utf-8", "utf-8-sig", "gb18030", "utf-16le", "utf-16be",
+                    "windows-1252", "big5", "shift_jis", "euc-kr")
+_VALID_DELIMITERS = ("auto", ",", "\t", ";", "|")
 _VALID_TIME_FORMATS = (
     "auto",
     "iso",
@@ -40,6 +41,7 @@ _VALID_TIME_FORMATS = (
     "unix_us",
     "relative_s",
     "relative_ms",
+    "relative_hms",
 )
 _VALID_OFFSET_STRATEGIES = ("manual", "absolute_origin", "edge_suggest")
 _ALLOWED_RECIPE_KEYS = {
@@ -66,6 +68,7 @@ _ALLOWED_CLEANING_KEYS = {
     "skip_empty_rows",
     "comment_prefixes",
     "strip_time_suffix",
+    "decimal_comma",
 }
 _ALLOWED_TIME_KEYS = {
     "col_index",
@@ -154,6 +157,7 @@ def validate_recipe(recipe: Any) -> dict[str, Any]:
         "skip_empty_rows": bool(raw_clean.get("skip_empty_rows", True)),
         "strip_time_suffix": bool(raw_clean.get("strip_time_suffix", True)),
         "comment_prefixes": list(prefixes),
+        "decimal_comma": bool(raw_clean.get("decimal_comma", False)),
     }
 
     # Time config
@@ -164,11 +168,11 @@ def validate_recipe(recipe: Any) -> dict[str, Any]:
     if tc_extra:
         raise CliError(ERR_BAD_ARGS, f"配方 time_config 包含未允许字段：{sorted(tc_extra)}")
     tcol = raw_tc.get("col_index")
-    if isinstance(tcol, bool) or not isinstance(tcol, int) or not (0 <= tcol <= 512):
-        raise CliError(ERR_BAD_ARGS, "time_config.col_index 必须为 0..512 整数")
+    if isinstance(tcol, bool) or not isinstance(tcol, int) or not (0 <= tcol < 16384):
+        raise CliError(ERR_BAD_ARGS, "time_config.col_index 必须为 0..16383 整数")
     dcol = raw_tc.get("date_col_index")
-    if dcol is not None and (isinstance(dcol, bool) or not isinstance(dcol, int) or not (0 <= dcol <= 512)):
-        raise CliError(ERR_BAD_ARGS, "time_config.date_col_index 必须为 null 或 0..512 整数")
+    if dcol is not None and (isinstance(dcol, bool) or not isinstance(dcol, int) or not (0 <= dcol < 16384)):
+        raise CliError(ERR_BAD_ARGS, "time_config.date_col_index 必须为 null 或 0..16383 整数")
     tfmt = raw_tc.get("format")
     if not isinstance(tfmt, str):
         raise CliError(ERR_BAD_ARGS, f"不支持的时间格式：{tfmt!r}")
@@ -193,8 +197,8 @@ def validate_recipe(recipe: Any) -> dict[str, Any]:
 
     # Selected columns
     raw_cols = recipe.get("columns")
-    if not isinstance(raw_cols, list) or not (1 <= len(raw_cols) <= 256):
-        raise CliError(ERR_BAD_ARGS, "配方 columns 必须包含 1..256 个待导入列")
+    if not isinstance(raw_cols, list) or not (1 <= len(raw_cols) <= 16384):
+        raise CliError(ERR_BAD_ARGS, "配方 columns 必须包含 1..16384 个待导入列")
     cols: list[dict[str, Any]] = []
     seen_idx: set[int] = set()
     for i, c in enumerate(raw_cols):
@@ -204,7 +208,7 @@ def validate_recipe(recipe: Any) -> dict[str, Any]:
         if ce:
             raise CliError(ERR_BAD_ARGS, f"columns[{i}] 包含未允许字段：{sorted(ce)}")
         cidx = c.get("index")
-        if isinstance(cidx, bool) or not isinstance(cidx, int) or not (0 <= cidx <= 512):
+        if isinstance(cidx, bool) or not isinstance(cidx, int) or not (0 <= cidx < 16384):
             raise CliError(ERR_BAD_ARGS, f"columns[{i}].index 无效")
         if cidx in seen_idx:
             raise CliError(ERR_BAD_ARGS, f"columns 包含重复列索引：{cidx}")
@@ -240,7 +244,7 @@ def validate_recipe(recipe: Any) -> dict[str, Any]:
         out["sheet_name"] = sn
     if "header_columns" in recipe:
         hc = recipe["header_columns"]
-        if not isinstance(hc, list) or len(hc) > 512 or not all(isinstance(x, str) for x in hc):
+        if not isinstance(hc, list) or len(hc) > 16384 or not all(isinstance(x, str) for x in hc):
             raise CliError(ERR_BAD_ARGS, "配方 header_columns 无效")
         out["header_columns"] = [x[:256] for x in hc]
     return out
@@ -266,7 +270,7 @@ def load_all_recipes() -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for p in sorted(root.glob("*.json")):
         try:
-            obj = loads_bounded(p.read_text(encoding="utf-8"), max_bytes=MAX_REQUEST_BYTES)
+            obj = loads_bounded(p.read_text(encoding="utf-8"), max_bytes=32 * 1024 * 1024)
             out.append(validate_recipe(obj))
         except Exception:
             continue
@@ -374,6 +378,8 @@ def make_default_recipe_from_inspect(inspect_res: dict[str, Any], *, name: str |
     cols: list[dict[str, Any]] = []
     for idx, hname in enumerate(headers):
         if idx in exclude:
+            continue
+        if not hname and not any(idx < len(row) and row[idx] for row in inspect_res.get("preview_rows", [])[hrow+1:]):
             continue
         clean = str(hname or "").strip() or f"Col{idx + 1}"
         # Extract trailing unit in parentheses e.g. "Voltage (V)" or "Temp[°C]"

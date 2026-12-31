@@ -387,7 +387,18 @@ fn ignored_statements_note(counts: &BTreeMap<&'static str, usize>, total: usize)
 pub fn normalize_dbc_bytes(raw: &[u8], file_label: &str) -> Result<NormOutcome, String> {
     let mut notes: Vec<String> = Vec::new();
 
-    // 1) 去 UTF-8 BOM（只认标准三字节 BOM）。
+    // Decode wide strings before byte-oriented tokenization.
+    let wide;
+    let raw = if let Some(enc) = crate::input_format::utf16(raw) {
+        let (text, errors) = enc.decode_with_bom_removal(raw);
+        if errors || text.contains('\0') {
+            return Err(format!("DBC「{file_label}」无法按 {} 解码", enc.name()));
+        }
+        notes.push(format!("已按 {} 解码", enc.name()));
+        wide = text;
+        wide.as_bytes()
+    } else { raw };
+
     let bytes = if raw.starts_with(&[0xEF, 0xBB, 0xBF]) {
         notes.push("已去除 UTF-8 BOM".to_string());
         &raw[3..]

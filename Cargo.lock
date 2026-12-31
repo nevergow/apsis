@@ -718,8 +718,10 @@ dependencies = [
  "chrono",
  "encoding_rs",
  "flate2",
+ "percent-encoding",
  "polars",
  "pyo3",
+ "quick-xml 0.42.0",
  "rayon",
  "regex",
  "rust_xlsxwriter",
@@ -727,6 +729,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror",
+ "zip 9.10.1",
  "zstd 0.14.2",
 ]
 

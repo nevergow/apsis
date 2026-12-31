@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -34,14 +34,14 @@ try:
     from gui import icons as ui_icons
     from gui import external_signal_tree
     from gui import external_merge
+    from gui.external_drop_routing import EXTERNAL_EXTENSIONS
 except ImportError:
     import i18n
     import theme_tokens
     import icons as ui_icons
     import external_signal_tree
     import external_merge
-
-EXTERNAL_EXTENSIONS = {".xlsx", ".xls", ".csv", ".tsv"}
+    from external_drop_routing import EXTERNAL_EXTENSIONS
 
 
 def is_external_data_path(path: str | Path) -> bool:
@@ -284,6 +284,25 @@ class ExternalSourceManager:
             res = session.set_external_offset(source_id, float(new_offset_s))
             return {"previous_offset_s": prev, **dict(res)}
         return {"source_id": source_id, "previous_offset_s": prev, "time_offset_s": float(new_offset_s), "updated_keys": []}
+
+    def remove_column(self, source_id: str, key: str, session: Any | None = None) -> bool:
+        rec = self.get(source_id)
+        if rec is None or rec.is_merged:
+            return False
+        cols = rec.build_load_spec()["columns"]
+        keep = [c for c in cols if c["key"] != key]
+        if not keep or len(keep) == len(cols):
+            return False
+        indices = {c["index"] for c in keep}
+        recipe = dict(rec.recipe, columns=[c for c in rec.recipe["columns"] if c["index"] in indices])
+        # Removing the first of two identical slugs can silently rebind a saved key.
+        if replace(rec, recipe=recipe).build_load_spec()["columns"] != keep:
+            raise ValueError("列名重复，请先通过「修改导入列」为同名信号改名。")
+        if session is not None and not session.remove_external_column(source_id, key):
+            raise ValueError("会话中的数据源已变化，请刷新预览后重试。")
+        rec.recipe = recipe
+        rec.signals = [s for s in rec.signals if s["key"] != key]
+        return True
 
     def remove(self, source_id: str, session: Any | None = None) -> bool:
         if source_id not in self._sources:
@@ -794,7 +813,7 @@ class ExternalDataPanel(QFrame):
         pal = theme_tokens.current()
         if not sources:
             empty = QLabel(
-                "Drop .xlsx / .xls / .csv data files here" if en else "可拖入 .xlsx / .xls / .csv 数据文件",
+                "Drop Excel / CSV / TSV / TXT data files here" if en else "可拖入 Excel / CSV / TSV / TXT 数据文件",
                 self._body,
             )
             empty.setWordWrap(True)

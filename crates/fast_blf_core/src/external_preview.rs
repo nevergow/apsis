@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::external_table::{
-    clean_cell, is_comment_or_empty_row, parse_timestamp_cell, CleaningConfig, ParsedTimeKind,
+    clean_cell, is_comment_or_empty_row, TimeColumn, CleaningConfig, ParsedTimeKind,
 };
 
 fn default_auto() -> String {
@@ -92,6 +92,10 @@ pub fn evaluate_preview_rows(rows: &[Vec<String>], spec: &PreviewSpec) -> Previe
     let mut fail_time = 0usize;
     let mut fail_values = 0usize;
     let mut data_rows = 0usize;
+    let mut time_column = TimeColumn::default();
+    if let Some(name) = rows.get(spec.header_row).and_then(|r| r.get(spec.time_col_index)) {
+        time_column.header(name);
+    }
     for (r_idx, row) in rows.iter().enumerate() {
         let kind = if r_idx == spec.header_row {
             "header"
@@ -111,7 +115,7 @@ pub fn evaluate_preview_rows(rows: &[Vec<String>], spec: &PreviewSpec) -> Previe
             .and_then(|di| row.get(di).map(|s| s.as_str()));
         let parsed = if kind == "data" {
             data_rows += 1;
-            let p = parse_timestamp_cell(
+            let p = time_column.parse(
                 t_raw,
                 d_raw,
                 &spec.time_format,

@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import bisect
 import math
 
 from html import escape
@@ -223,6 +224,8 @@ class MinimapScrubber(QWidget):
             painter.setPen(pen)
             path = QPainterPath()
             started = False
+            previous = None
+            intervals = item.get("intervals")
             n = len(times)
             step = max(1, n // max(60, int(track.width())))
             for idx in range(0, n, step):
@@ -241,6 +244,11 @@ class MinimapScrubber(QWidget):
                 px = track.left() + (float(times[idx]) - full_t0) / full_span * track.width()
                 py = track.bottom() - (float(val) - lo) / span_y * track.height()
                 py = max(track.top() + 1.0, min(track.bottom() - 1.0, py))
+                if intervals:
+                    segment = bisect.bisect_right(intervals, (float(times[idx]), float("inf")))
+                    if previous != segment:
+                        started = False
+                        previous = segment
                 if not started:
                     path.moveTo(px, py)
                     started = True

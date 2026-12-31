@@ -413,10 +413,10 @@ fn open_blf_header(path: &Path) -> Result<(BufReader<File>, f64, u64), String> {
 
     if header_size > FILE_HEADER_STRUCT_SIZE {
         let skip_len = header_size - FILE_HEADER_STRUCT_SIZE;
-        let mut skip = vec![0u8; skip_len];
-        reader
-            .read_exact(&mut skip)
-            .map_err(|e| format!("io error: {e}"))?;
+        if header_size as u64 > reader.get_ref().metadata().map_err(|e| e.to_string())?.len() {
+            return Err("BLF 文件头声明长度超过文件大小，文件可能已截断".into());
+        }
+        std::io::Seek::seek_relative(&mut reader, skip_len as i64).map_err(|e| e.to_string())?;
     }
     Ok((reader, start_timestamp, header_size as u64))
 }
@@ -431,12 +431,22 @@ fn read_next_batch(
     let mut disk_bytes = 0u64;
     let mut read_err: Option<String> = None;
     let mut base = [0u8; OBJ_HEADER_BASE_SIZE];
-    let mut pad_buf = [0u8; 4];
+
 
     while !*eof
         && containers.len() < BATCH_MAX_CONTAINERS
         && batch_compressed_bytes < batch_byte_limit
     {
+        // Writers disagree on object padding (size % 4, 4-byte alignment, or none).
+        // Consume only actual padding, never bytes from the next LOBJ signature.
+        for _ in 0..3 {
+            use std::io::BufRead;
+            if !matches!(reader.fill_buf(), Ok([0, ..])) {
+                break;
+            }
+            reader.consume(1);
+            disk_bytes += 1;
+        }
         match read_exact_or_eof(reader, &mut base) {
             Ok(true) => {}
             Ok(false) => {
@@ -476,11 +486,29 @@ fn read_next_batch(
             break;
         }
         let data_len = obj_size - OBJ_HEADER_BASE_SIZE;
-        let padding = obj_size % 4;
-        disk_bytes = disk_bytes.saturating_add((obj_size + padding) as u64);
+        disk_bytes = disk_bytes.saturating_add(obj_size as u64);
 
+        // Unwrapped CAN objects also occur in flat BLF streams. Feed the exact
+        // same frame decoder so headers, timestamps and CAN FD rules stay aligned.
+        if matches!(obj_type, CAN_MESSAGE | CAN_MESSAGE2 | CAN_ERROR_EXT | CAN_FD_MESSAGE | CAN_FD_MESSAGE_64) {
+            if obj_size > 1024 * 1024 {
+                read_err = Some("BLF 单帧对象长度异常".into());
+                *eof = true;
+                break;
+            }
+            let mut payload = vec![0; obj_size];
+            payload[..OBJ_HEADER_BASE_SIZE].copy_from_slice(&base);
+            if let Err(e) = reader.read_exact(&mut payload[OBJ_HEADER_BASE_SIZE..]) {
+                read_err = Some(format!("BLF 帧不完整：{e}"));
+                *eof = true;
+                break;
+            }
+            batch_compressed_bytes += obj_size;
+            containers.push(RawContainer { method: NO_COMPRESSION, uncompressed_hint: obj_size, payload });
+            continue;
+        }
         if obj_type != LOG_CONTAINER {
-            let mut rem = data_len + padding;
+            let mut rem = data_len;
             let mut discard = [0u8; 4096];
             let mut failed = false;
             while rem > 0 {
@@ -520,20 +548,22 @@ fn read_next_batch(
         ]) as usize;
 
         let payload_len = data_len - LOG_CONTAINER_SIZE;
+        if payload_len > MAX_PREALLOC_UNCOMPRESSED {
+            use std::io::Seek;
+            let remaining = reader.stream_position().and_then(|pos|
+                reader.get_ref().metadata().map(|m| m.len().saturating_sub(pos)));
+            if remaining.is_err() || remaining.unwrap_or_default() < payload_len as u64 {
+                read_err = Some("BLF 数据容器长度超过文件剩余大小".into());
+                *eof = true;
+                break;
+            }
+        }
         let mut payload = vec![0u8; payload_len];
         if let Err(e) = reader.read_exact(&mut payload) {
             read_err = Some(format!("io error: {e}"));
             *eof = true;
             break;
         }
-        if padding != 0 {
-            if let Err(e) = reader.read_exact(&mut pad_buf[..padding]) {
-                read_err = Some(format!("io error: {e}"));
-                *eof = true;
-                break;
-            }
-        }
-
         if method == NO_COMPRESSION || method == ZLIB_DEFLATE {
             batch_compressed_bytes = batch_compressed_bytes.saturating_add(payload_len);
             containers.push(RawContainer {
@@ -1158,7 +1188,11 @@ pub fn parse_buffer_frames<E>(
             }
         };
 
-        let factor = if flags == TIME_TEN_MICS { 1e-5 } else { 1e-9 };
+        if header_size as usize > obj_size {
+            return Ok(Some("BLF 帧头长度超过对象大小".into()));
+        }
+        cursor = cursor.max(obj_start + header_size as usize);
+        let factor = if flags & TIME_TEN_MICS != 0 { 1e-5 } else { 1e-9 };
         let timestamp = start_timestamp + (rel_timestamp as f64) * factor;
         let obj_end = obj_start + obj_size;
 
@@ -1281,13 +1315,13 @@ pub fn parse_buffer_frames<E>(
                     data_field_length = valid_bytes;
                 }
                 let msg_data_offset = cursor + CAN_FD_MSG_64_SIZE;
-                let data_slice: &[u8] = if msg_data_offset + data_field_length <= buffer.len()
+                let data_slice: &[u8] = if msg_data_offset + data_field_length <= obj_end
                     && data_field_length == valid_bytes
                 {
                     &buffer[msg_data_offset..msg_data_offset + valid_bytes]
                 } else {
                     fd64_pad[..valid_bytes].fill(0);
-                    if msg_data_offset + data_field_length <= buffer.len() {
+                    if msg_data_offset + data_field_length <= obj_end {
                         fd64_pad[..data_field_length].copy_from_slice(
                             &buffer[msg_data_offset..msg_data_offset + data_field_length],
                         );

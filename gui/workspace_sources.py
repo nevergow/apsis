@@ -123,7 +123,10 @@ def diagnose_sources(window) -> SourceDiagnostics:
         diag.issues.append(
             _text(f"{len(failed_logs)} 份日志解析失败", f"{len(failed_logs)} log parse error(s)")
         )
-    has_blf = any(str(getattr(e, "path", "")).lower().endswith(".blf") for e in entries)
+    has_blf = any(
+        getattr(e, "input_format", "") == "blf" if getattr(e, "input_format", "")
+        else str(getattr(e, "path", "")).lower().endswith(".blf") for e in entries
+    )
     pending_logs = [e for e in entries if getattr(e, "status", "") == STATUS_PENDING]
 
     # 2) Multi-channel unbound / missing / failed DBC detection

@@ -301,8 +301,13 @@ class XyPlotCanvas(QWidget):
                 painter.setBrush(Qt.BrushStyle.NoBrush)
                 path = QPainterPath()
                 path.moveTo(_px(xs[0]), _py(ys[0]))
+                segments = s.get("segments")
                 for i in range(1, n):
-                    path.lineTo(_px(xs[i]), _py(ys[i]))
+                    if segments and segments[i] != segments[i - 1]:
+                        path.moveTo(_px(xs[i]), _py(ys[i]))
+                        painter.drawPoint(QPointF(_px(xs[i]), _py(ys[i])))
+                    else:
+                        path.lineTo(_px(xs[i]), _py(ys[i]))
                 painter.drawPath(path)
                 # 起止点标记：绿点起点、红点终点
                 painter.setPen(Qt.PenStyle.NoPen)

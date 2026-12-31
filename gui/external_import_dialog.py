@@ -168,10 +168,13 @@ class ExternalImportDialog(QDialog):
         self.csv_encoding = QComboBox(self)
         self.csv_delimiter = QComboBox(self)
         for label, value in ((_text("自动", "Auto"), "auto"), ("UTF-8", "utf-8"),
-                             ("UTF-8 BOM", "utf-8-sig"), ("GB18030", "gb18030")):
+                             ("UTF-8 BOM", "utf-8-sig"), ("GB18030 / GBK", "gb18030"),
+                             ("UTF-16 LE", "utf-16le"), ("UTF-16 BE", "utf-16be"),
+                             ("Windows-1252", "windows-1252"), ("Big5", "big5"),
+                             ("Shift JIS", "shift_jis"), ("EUC-KR", "euc-kr")):
             self.csv_encoding.addItem(label, value)
         for label, value in ((_text("自动", "Auto"), "auto"), (_text("逗号", "Comma"), ","),
-                             ("Tab", "\t"), (_text("分号", "Semicolon"), ";")):
+                             ("Tab", "\t"), (_text("分号", "Semicolon"), ";"), ("|", "|")):
             self.csv_delimiter.addItem(label, value)
         if self._inspect.get("file_kind") == "csv":
             recipes.addWidget(QLabel(_text("编码", "Encoding"), self))
@@ -216,7 +219,12 @@ class ExternalImportDialog(QDialog):
         self.chk_time_suffix = QCheckBox(_text("剥离时间末尾单位 (s / sec)", "Strip s / sec suffix"), self)
         self.chk_time_suffix.setChecked(bool(cleaning.get("strip_time_suffix", True)))
         self.chk_time_suffix.setToolTip("如 2026/11/24 18:52:33.0s → 2026/11/24 18:52:33.0（仅当前一字符为数字时剥离）")
-        for cb in (self.chk_backticks, self.chk_quotes, self.chk_ws, self.chk_skip_empty, self.chk_time_suffix):
+        self.chk_decimal = QCheckBox(_text("逗号作小数点", "Decimal comma"), self)
+        self.chk_decimal.setToolTip(_text("将 1,23 读作 1.23。使用千位分隔符的文件请勿勾选。",
+                                          "Read 1,23 as 1.23. Leave off for thousands separators."))
+        self.chk_decimal.setChecked(bool(cleaning.get("decimal_comma", False)))
+        for cb in (self.chk_backticks, self.chk_quotes, self.chk_ws, self.chk_skip_empty, self.chk_time_suffix,
+                   self.chk_decimal):
             cb.toggled.connect(self._refresh_preview_table)
             opt_row.addWidget(cb)
         opt_row.addStretch(1)
@@ -246,6 +254,7 @@ class ExternalImportDialog(QDialog):
             ("unix_us", _text("Unix 微秒", "Unix μs")),
             ("relative_s", _text("相对秒 (s)", "Relative seconds")),
             ("relative_ms", _text("相对毫秒 (ms)", "Relative ms")),
+            ("relative_hms", _text("累计时长 [时]:分:秒.毫秒", "Elapsed [h]:mm:ss.sss")),
         ):
             self.combo_time_fmt.addItem(fmt_lbl, fmt_id)
         self.combo_time_fmt.addItem(
@@ -347,6 +356,10 @@ class ExternalImportDialog(QDialog):
         self.table.setShowGrid(False)
         self.table.setAlternatingRowColors(True)
         box.addWidget(self.col_table)
+        hint = QLabel(_text("文本状态列可取消勾选，导入后仍可在「事件标注」中按条件使用。",
+                            "Text columns can be left unchecked and used later in annotation conditions."))
+        hint.setWordWrap(True)
+        box.addWidget(hint)
         splitter.addWidget(mapping)
         splitter.setSizes([735, 385])
 
@@ -541,6 +554,7 @@ class ExternalImportDialog(QDialog):
             "strip_whitespace": self.chk_ws.isChecked(),
             "skip_empty_rows": self.chk_skip_empty.isChecked(),
             "strip_time_suffix": self.chk_time_suffix.isChecked(),
+            "decimal_comma": self.chk_decimal.isChecked(),
             "comment_prefixes": ["#", "//"],
         }
 
@@ -990,9 +1004,10 @@ class ExternalImportDialog(QDialog):
             (self.chk_ws, "strip_whitespace"),
             (self.chk_skip_empty, "skip_empty_rows"),
             (self.chk_time_suffix, "strip_time_suffix"),
+            (self.chk_decimal, "decimal_comma"),
         ):
             cb.blockSignals(True)
-            cb.setChecked(bool(cleaning.get(key, True)))
+            cb.setChecked(bool(cleaning.get(key, key != "decimal_comma")))
             cb.blockSignals(False)
         combo_id, custom_text = external_preview.split_time_format(
             str((self._recipe.get("time_config") or {}).get("format") or "auto")

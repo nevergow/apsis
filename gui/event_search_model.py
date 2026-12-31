@@ -28,16 +28,20 @@ except ImportError:
 
 # ---------------------------------------------------------------- 后台执行 --
 class _DetectJob(QRunnable):
-    def __init__(self, token: int, session: Any, spec_json: str, reply: Signal) -> None:
+    def __init__(self, token: int, session: Any, spec_json: str, reply: Signal, state_ranges: bool) -> None:
         super().__init__()
+        self.state_ranges = state_ranges
         self.token, self.session, self.spec_json, self.reply = token, session, spec_json, reply
 
     def run(self) -> None:
         events: list[dict[str, Any]] | None = None
         error: str | None = None
         try:
-            raw = self.session.v2_detect(self.spec_json)
-            events = [logic.flatten_event(item) for item in (raw or []) if isinstance(item, dict)]
+            if self.state_ranges:
+                events = [dict(start=a, end=b) for a, b in self.session.state_ranges(self.spec_json)]
+            else:
+                raw = self.session.v2_detect(self.spec_json)
+                events = [logic.flatten_event(item) for item in (raw or []) if isinstance(item, dict)]
         except Exception as exc:  # noqa: BLE001 - 核心/JSON 错误统一回到界面提示
             error = str(exc)
         try:
@@ -68,11 +72,11 @@ class EventSearchRunner(QObject):
     def token(self) -> int:
         return self._token
 
-    def start(self, session: Any, spec: dict[str, Any]) -> int:
+    def start(self, session: Any, spec: dict[str, Any], *, state_ranges: bool = False) -> int:
         self._token += 1
         self._active = self._token
         spec_json = json.dumps(spec, ensure_ascii=False)
-        QThreadPool.globalInstance().start(_DetectJob(self._token, session, spec_json, self._reply))
+        QThreadPool.globalInstance().start(_DetectJob(self._token, session, spec_json, self._reply, state_ranges))
         return self._token
 
     def cancel(self) -> None:

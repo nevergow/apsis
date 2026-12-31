@@ -1,6 +1,7 @@
 """Pixel-bounded waveform envelopes for native and cached preview data."""
 from __future__ import annotations
 
+import bisect
 import math
 
 try:
@@ -16,7 +17,7 @@ def pixel_budget(width: float, device_pixel_ratio: float = 1.0) -> int:
     return max(1, min(MAX_FETCH_WIDTH, math.floor(width * device_pixel_ratio)))
 
 
-def envelope_points(times, mins, maxs, means, t0: float, t1: float, pixels: int):
+def envelope_points(times, mins, maxs, means, t0: float, t1: float, pixels: int, *, intervals=None):
     """Merge cached samples sharing a pixel while retaining both extrema.
 
     Native views already have a pixel-aligned grid. Static previews and cached
@@ -50,17 +51,20 @@ def envelope_points(times, mins, maxs, means, t0: float, t1: float, pixels: int)
             points.append(point)
             break
         index = min(pixels - 1, int((t - t0) / span * pixels))
-        if index != bucket:
+        segment = bisect.bisect_right(intervals, (t, math.inf)) - 1 if intervals else 0
+        if (index, segment) != bucket:
             if current is not None:
                 points.append(current)
-            bucket = index
+            bucket = (index, segment)
             current = point
             count = 1
             total = mean
         else:
             count += 1
             total += mean
-            center = t0 + (bucket + 0.5) * span / pixels
+            center = t0 + (index + 0.5) * span / pixels
+            if intervals:
+                center = min(t, max(current[0], center))
             current = (center, min(current[1], low), max(current[2], high), total / count)
     if current is not None:
         points.append(current)
