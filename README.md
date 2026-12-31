@@ -2,7 +2,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-apsis-dark-en.png">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-apsis-light-en.png">
-    <img alt="Apsis — Every signal tells a story. Rust-powered offline time-series and waveform workbench" src="docs/assets/banner-apsis-light-en.png">
+    <img alt="Apsis — Every signal tells a story. Rust-powered offline time-series and waveform workbench" src="docs/assets/banner-apsis-light-en.png" width="100%">
   </picture>
 </p>
 

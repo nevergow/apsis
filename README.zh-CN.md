@@ -2,7 +2,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-apsis-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-apsis-light.png">
-    <img alt="Apsis — 每道波形，皆有来处。高速离线多源时序与波形分析工作台" src="docs/assets/banner-apsis-light.png">
+    <img alt="Apsis — 每道波形，皆有来处。高速离线多源时序与波形分析工作台" src="docs/assets/banner-apsis-light.png" width="100%">
   </picture>
 </p>
 

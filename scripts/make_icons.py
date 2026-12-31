@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """从 docs/assets/brand 的定稿 SVG 生成日夜图标及 Apsis 中英文 README 横幅。
 
-运行 python scripts/make_icons.py [--fonts-dir DIR] [--preview [PATH]] [--bundle PATH]。
+运行 python scripts/make_icons.py [--fonts-dir DIR] [--banners-only] [--preview [PATH]] [--bundle PATH]。
 依赖 PySide6 和 Pillow。横幅采用纯 SIL OFL 1.1 开源字体，详情见 docs/assets/brand/README.md。
 """
 
@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import re
 import struct
 from contextlib import nullcontext
 from io import BytesIO
@@ -19,7 +18,6 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from PIL import Image
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import (
-    QBrush,
     QColor,
     QFont,
     QFontDatabase,
@@ -42,22 +40,11 @@ ICNS_SIZES = {
 }
 
 BANNER_W, BANNER_H, BANNER_SCALE = 1600, 420, 3
-BLUE_D = (
-    "M1050 301 C1100 301 1120 273 1160 273 S1226 302 1268 284 "
-    "S1312 258 1344 239 S1424 161 1484 161 S1560 187 1612 187"
-)
-INK_D = (
-    "M1050 221 C1096 221 1110 184 1150 184 S1194 210 1220 210 "
-    "C1270 210 1286 119 1344 119 C1421 119 1446 281 1515 281 S1580 234 1614 234"
-)
-PEAK_X, PEAK_Y, LOW_Y = 1344, 119, 239
-BANNER_FORMATS = "CSV  ·  EXCEL  ·  MDF4  ·  DAT  ·  BLF  ·  DBC"
 BANNER_PALETTES = {
     "light": dict(
         bg="#FAF9F6",
         ink="#1C1B19",
         sub="#565550",
-        muted="#8C8981",
         red="#D04D24",
         blue="#215F83",
         grid="#E7E5DF",
@@ -67,7 +54,6 @@ BANNER_PALETTES = {
         bg="#181817",
         ink="#F2EFE8",
         sub="#BDBAB3",
-        muted="#7A7871",
         red="#F47B4E",
         blue="#7BB3D1",
         grid="#2C2B29",
@@ -76,81 +62,64 @@ BANNER_PALETTES = {
 }
 
 
-def _remap_path(d: str, x0: float, k: float) -> str:
-    out, idx = [], 0
-    for tok in re.findall(r"[MCS]|-?\d+(?:\.\d+)?", d):
-        if tok in "MCS":
-            out.append(tok)
-            idx = 0
-            continue
-        v = float(tok)
-        out.append(f"{x0 + (v - 1050) * k:.1f}" if idx % 2 == 0 else tok)
-        idx += 1
-    return " ".join(out).replace("M ", "M").replace("C ", "C").replace("S ", "S")
+def _signal_traces() -> str:
+    """蓝色主曲线和十二条细线在游标采样点交汇，交点两侧切线连续。"""
+    paths = []
+    for i in range(13):
+        t = i / 12
+        start, crest, tail = 291 - 218 * t, 120 + 130 * t, 272 - 81 * t
+        trough, end = 320 - 124 * t, 144 + 189 * t
+        slope = 27 - 54 * t
+        d = (
+            f"M-10 {start:.2f} C86 {start:.2f} 99 {crest:.2f} 211 {crest:.2f} "
+            f"S342 {tail:.2f} 463 {tail:.2f} H560 "
+            f"M1040 217 C1140 217 1150 {trough:.2f} 1250 {trough:.2f} "
+            f"C1302 {trough:.2f} 1340 {247 + slope:.2f} 1376 247 "
+            f"C1436 {247 - slope * 5 / 3:.2f} 1518 {end:.2f} 1612 {end:.2f}"
+        )
+        width, opacity = (7.5, 1.0) if i == 0 else (1.8, 0.49 - 0.31 * t)
+        paths.append(f'<path stroke-width="{width}" stroke-opacity="{opacity:.3f}" d="{d}"/>')
+    return "\n".join(paths)
 
 
-def _naked_logo_svg(c: dict[str, str]) -> str:
-    return f"""
-    <path fill="{c['red']}" d="M53 20H75Q80 20 77 24L66.5 35Q64 37.5 61.5 35L51 24Q48 20 53 20Z"/>
-    <path d="M23 99C56 99 71 60 105 60" stroke="{c['blue']}" stroke-linecap="round" stroke-linejoin="round" stroke-width="7.8" fill="none"/>
-    <path d="M23 80C37 72 46 53 64 53C82 53 91 72 105 80" stroke="{c['ink']}" stroke-linecap="round" stroke-linejoin="round" stroke-width="10.2" fill="none"/>
-    <circle cx="64" cy="53" r="11.2" fill="{c['bg']}"/>
-    <circle cx="64" cy="53" r="7.8" fill="{c['red']}"/>
-    <circle cx="64" cy="79.2" r="11.2" fill="{c['bg']}"/>
-    <circle cx="64" cy="79.2" r="7.8" fill="{c['blue']}"/>
-    """
-
-
-def banner_base_svg(
-    c: dict[str, str],
-    logo_x: float,
-    logo_y: float,
-    logo_s: float,
-    x0: float = 630.0,
-    k: float = 1.72,
-) -> str:
-    px = x0 + (PEAK_X - 1050) * k
-    step = 56 * k
-    xs = [x0 + 14 * k + i * step for i in range(int((BANNER_W - x0) / step) + 2)]
+def banner_base_svg(c: dict[str, str]) -> str:
+    """两侧保留波形和刻度，中央渐隐为字标留白。"""
     grid = " ".join(
-        [f"M{x:.1f} 68V352" for x in xs]
-        + [f"M{x0:.1f} {y}H{BANNER_W}" for y in range(68, 353, 56)]
+        [f"M{x} 50V370" for x in range(32, BANNER_W, 64)]
+        + [f"M0 {y}H{BANNER_W}" for y in range(50, 371, 64)]
     )
-    tick_xs = [x0 + 14 * k + i * 14 * k for i in range(int((BANNER_W - x0) / (14 * k)) + 2)]
-    ticks = " ".join(f"M{x:.1f} 352v{-14 if i % 4 == 0 else -6}" for i, x in enumerate(tick_xs))
-    tri = (
-        f'<path fill="{c["red"]}" d="M{px-13:.1f} 63 H{px+13:.1f} Q{px+18:.1f} 63 {px+15:.1f} 67 '
-        f'L{px+3:.1f} 80 Q{px:.1f} 83 {px-3:.1f} 80 L{px-15:.1f} 67 Q{px-18:.1f} 63 {px-13:.1f} 63Z"/>'
+    ticks = " ".join(
+        f"M{x} 370v{-12 if x % 64 == 32 else -5}" for x in range(0, BANNER_W + 1, 16)
     )
-    cursor = (
-        f'<path stroke="{c["red"]}" stroke-opacity="0.18" stroke-width="1.2" '
-        f'stroke-dasharray="4 4" d="M{px:.1f} 90V352"/>'
-    )
-    logo_g = f'<g transform="translate({logo_x:.2f} {logo_y:.2f}) scale({logo_s:.4f})">{_naked_logo_svg(c)}</g>'
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{BANNER_W}" height="{BANNER_H}" viewBox="0 0 {BANNER_W} {BANNER_H}">
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{BANNER_W}" height="{BANNER_H}"
+                 viewBox="0 0 {BANNER_W} {BANNER_H}">
   <defs>
-    <linearGradient id="fade" x1="0" x2="1" y1="0" y2="0">
-      <stop offset="0.16" stop-color="{c['bg']}"/>
-      <stop offset="1" stop-color="{c['bg']}" stop-opacity="0"/>
+    <linearGradient id="veil" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0.16" stop-color="{c['bg']}" stop-opacity="0"/>
+      <stop offset="0.318" stop-color="{c['bg']}"/>
+      <stop offset="0.682" stop-color="{c['bg']}"/>
+      <stop offset="0.84" stop-color="{c['bg']}" stop-opacity="0"/>
     </linearGradient>
   </defs>
   <rect width="{BANNER_W}" height="{BANNER_H}" fill="{c['bg']}"/>
-  <g fill="none" stroke="{c['grid']}">
-    <path stroke-width="1.3" d="{grid}"/>
+  <g fill="none">
+    <path stroke="{c['grid']}" stroke-width="1.3" d="{grid}"/>
     <path stroke="{c['tick']}" stroke-width="1.4" d="{ticks}"/>
+    <g stroke="{c['blue']}">{_signal_traces()}</g>
+    <path stroke="{c['ink']}" stroke-width="9.5"
+          d="M-12 117 C80 117 84 306 207 306 S334 170 438 170 C494 170 508 199 560 199
+             M1040 186 C1110 186 1148 256 1212 256 C1297 256 1292 114 1376 114
+             C1465 114 1469 305 1587 305 H1620"/>
   </g>
-  {cursor}
-  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <path stroke="{c['blue']}" stroke-width="5.6" d="{_remap_path(BLUE_D, x0, k)}"/>
-    <path stroke="{c['ink']}" stroke-width="7.6" d="{_remap_path(INK_D, x0, k)}"/>
+  <rect width="{BANNER_W}" height="{BANNER_H}" fill="url(#veil)"/>
+  <g transform="translate(1376 0)">
+    <path d="M0 75V370" stroke="{c['red']}" stroke-opacity=".55" stroke-width="1.8" stroke-dasharray="5 6"/>
+    <path fill="{c['red']}" d="M-14 42H14Q19 42 16 46L3 60Q0 63 -3 60L-16 46Q-19 42 -14 42Z"/>
+    <g stroke="{c['bg']}" stroke-width="5">
+      <circle cx="0" cy="114" r="16" fill="{c['red']}"/>
+      <circle cx="0" cy="247" r="16" fill="{c['blue']}"/>
+    </g>
   </g>
-  <rect x="{x0-16:.1f}" y="0" width="190" height="{BANNER_H}" fill="url(#fade)"/>
-  {tri}
-  <g stroke="{c['bg']}" stroke-width="5">
-    <circle cx="{px:.1f}" cy="{PEAK_Y}" r="13.5" fill="{c['red']}"/>
-    <circle cx="{px:.1f}" cy="{LOW_Y}" r="13.5" fill="{c['blue']}"/>
-  </g>
-  {logo_g}
 </svg>"""
 
 
@@ -166,34 +135,25 @@ def _make_banner_font(
     return f
 
 
-def _draw_apsis_wordmark(
-    p: QPainter, x: float, baseline_y: float, font: QFont, ink: str, red: str
-) -> None:
-    p.setFont(font)
+def _draw_apsis_wordmark(p: QPainter, font: QFont, ink: str, red: str) -> None:
+    # 用无点的 ı 排整行，再在字干正上方加朱红采样点。
+    word = "Apsıs"
     fm = QFontMetricsF(font)
+    x = BANNER_W / 2 - fm.tightBoundingRect(word).center().x()
+    baseline = 222
+    p.setFont(font)
     p.setPen(QColor(ink))
+    p.drawText(QPointF(x, baseline), word)
 
-    p.drawText(QPointF(x, baseline_y), "Aps")
-    cur_x = x + fm.horizontalAdvance("Aps")
-
-    dotless = "ı"
-    p.drawText(QPointF(cur_x, baseline_y), dotless)
-    br_dotless = fm.tightBoundingRect(dotless)
-    br_real_i = fm.tightBoundingRect("i")
-
-    dot_cx = cur_x + br_dotless.center().x()
-    dot_r = br_dotless.width() * 0.60
-    dot_cy = baseline_y + br_real_i.top() + dot_r
-
+    stem = fm.tightBoundingRect("ı")
+    radius = stem.width() * 0.56
+    dot_x = x + fm.horizontalAdvance("Aps") + stem.center().x()
+    dot_y = baseline + fm.tightBoundingRect("A").top() + radius
     p.save()
     p.setPen(Qt.NoPen)
-    p.setBrush(QBrush(QColor(red)))
-    p.drawEllipse(QPointF(dot_cx, dot_cy), dot_r, dot_r)
+    p.setBrush(QColor(red))
+    p.drawEllipse(QPointF(dot_x, dot_y), radius, radius)
     p.restore()
-
-    cur_x += fm.horizontalAdvance(dotless)
-    p.setPen(QColor(ink))
-    p.drawText(QPointF(cur_x, baseline_y), "s")
 
 
 def raster(svg: str, width: int, height: int, scale: int) -> Image.Image:
@@ -276,27 +236,22 @@ def write_icons(bundle: ZipFile | None) -> None:
 def write_banners(bundle: ZipFile | None, fonts_dir: Path | None = None) -> None:
     if fonts_dir and fonts_dir.is_dir():
         for ext in ("*.ttf", "*.otf"):
-            for font_file in sorted(fonts_dir.glob(ext)):
+            for font_file in sorted(fonts_dir.resolve().glob(ext)):
                 QFontDatabase.addApplicationFont(str(font_file))
 
-    f_title = _make_banner_font("Plus Jakarta Sans", 120, QFont.DemiBold)
-    cap_h = QFontMetricsF(f_title).tightBoundingRect("A").height()
-
-    left_edge = 112.0
-    baseline_y = 208.0
-    logo_s = (cap_h * 1.04) / 82.9
-    logo_y = (baseline_y + 1.5) - 102.9 * logo_s
-    logo_x = left_edge - 18.1 * logo_s
-    logo_right = logo_x + 109.9 * logo_s
-    word_x = logo_right + 28.0
+    f_title = _make_banner_font("Plus Jakarta Sans", 192, QFont.Bold, spacing=-4.4)
+    slogans = (
+        ("", "每道波形，皆有来处。", _make_banner_font("Noto Serif CJK SC", 41, spacing=5.6)),
+        ("-en", "Every signal tells a story.", _make_banner_font("Marcellus", 41, spacing=1.2)),
+    )
 
     for theme in ("light", "dark"):
         c = BANNER_PALETTES[theme]
-        svg = banner_base_svg(c, logo_x, logo_y, logo_s)
+        svg = banner_base_svg(c)
         renderer = QSvgRenderer(svg.encode("utf-8"))
         if not renderer.isValid():
             raise ValueError(f"横幅 SVG 解析失败: theme={theme}")
-        for lang in ("zh", "en"):
+        for suffix, slogan, f_sub in slogans:
             img = QImage(BANNER_W * BANNER_SCALE, BANNER_H * BANNER_SCALE, QImage.Format_RGBA8888)
             img.fill(Qt.transparent)
             with QPainter(img) as p:
@@ -306,24 +261,12 @@ def write_banners(bundle: ZipFile | None, fonts_dir: Path | None = None) -> None
                 renderer.render(p)
                 p.scale(BANNER_SCALE, BANNER_SCALE)
 
-                _draw_apsis_wordmark(p, word_x, baseline_y, f_title, c["ink"], c["red"])
-
-                if lang == "zh":
-                    slogan = "每道波形，皆有来处。"
-                    f_sub = _make_banner_font("Noto Serif CJK SC", 28, QFont.Light, spacing=2.8)
-                else:
-                    slogan = "Every signal tells a story."
-                    f_sub = _make_banner_font("Marcellus", 28, QFont.Normal, spacing=0.8)
+                _draw_apsis_wordmark(p, f_title, c["ink"], c["red"])
                 p.setFont(f_sub)
                 p.setPen(QColor(c["sub"]))
-                p.drawText(QPointF(left_edge, 282), slogan)
+                center = QFontMetricsF(f_sub).tightBoundingRect(slogan).center().x()
+                p.drawText(QPointF(BANNER_W / 2 - center, 334), slogan)
 
-                f_bot = _make_banner_font("IBM Plex Mono", 14, QFont.Normal, spacing=1.5)
-                p.setFont(f_bot)
-                p.setPen(QColor(c["muted"]))
-                p.drawText(QPointF(left_edge, 332), BANNER_FORMATS)
-
-            suffix = "" if lang == "zh" else "-en"
             name = f"banner-apsis-{theme}{suffix}"
             dest = ASSETS / f"{name}.png"
             out = img.scaled(BANNER_W, BANNER_H, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
@@ -356,6 +299,7 @@ def write_preview(dest: Path) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fonts-dir", type=Path, default=None, help="包含 SIL OFL 字体文件（.ttf/.otf）的目录")
+    parser.add_argument("--banners-only", action="store_true", help="仅更新四张 README 横幅")
     parser.add_argument("--preview", type=Path, nargs="?", const=ROOT / "build/icon_preview_option_a.png")
     parser.add_argument("--bundle", type=Path, help="额外打包图标、横幅背景 SVG 及 PNG")
     args = parser.parse_args(argv)
@@ -365,8 +309,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.bundle:
         args.bundle.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(args.bundle, "w", ZIP_DEFLATED) if args.bundle else nullcontext() as bundle:
-        write_icons(bundle)
+        if not args.banners_only:
+            write_icons(bundle)
         write_banners(bundle, fonts_dir=args.fonts_dir)
+        if args.banners_only:
+            return 0
         write_preview(BRAND / "preview.png")
         if bundle:
             bundle.write(BRAND / "preview.png", "preview.png")

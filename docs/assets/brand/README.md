@@ -11,22 +11,29 @@
 | 中文横幅（`1600×420`） | [PNG](../banner-apsis-light.png) | [PNG](../banner-apsis-dark.png) |
 | 英文横幅（`1600×420`） | [PNG](../banner-apsis-light-en.png) | [PNG](../banner-apsis-dark-en.png) |
 
-## Apsis 横幅规范（SIL OFL 1.1 开源字体）
+## Apsis 横幅规范
 
-4 张 1600 × 420 定稿横幅（含独立复现脚本 [render_apsis_banner.py](apsis-preview/render_apsis_banner.py)）全部采用 **SIL OFL 1.1** 免费商用开源字体：
+字标与标语按字形轮廓居中。两侧波形向中央渐隐，右侧的倒三角、朱红极值点与蓝色采样点沿用应用图标的游标设计。中英文与日夜主题共用同一套构图，旧版左对齐方案保留在 [apsis-preview](apsis-preview/) 中供对照。
 
-- **主字标 `Apsis`**：`Plus Jakarta Sans` SemiBold 120px（字母 `i` 顶圆点为朱红色，左侧搭配去框裸标按大写字母 `A` 实际高度等高锁排）
-- **中文 Slogan**：思源宋体 `Noto Serif CJK SC` Light 28px（字距 `+2.8px`）——「每道波形，皆有来处。」
-- **英文 Slogan**：`Marcellus` Regular 28px（字距 `+0.8px`）—— “Every signal tells a story.”
-- **格式铭刻**：`IBM Plex Mono` Regular 14px（字距 `+1.5px`）—— `CSV  ·  EXCEL  ·  MDF4  ·  DAT  ·  BLF  ·  DBC`
+横幅使用三款 SIL OFL 1.1 字体。
+
+| 文字 | 字体 | 字号 | 字距 |
+| --- | --- | --- | --- |
+| Apsis（朱红色 i 点） | [Plus Jakarta Sans](https://github.com/google/fonts/tree/main/ofl/plusjakartasans) Bold | 192 px | −4.4 px |
+| 每道波形，皆有来处。 | [Noto Serif CJK SC](https://github.com/notofonts/noto-cjk/tree/main/Serif) Regular | 41 px | +5.6 px |
+| Every signal tells a story. | [Marcellus](https://github.com/google/fonts/tree/main/ofl/marcellus) Regular | 41 px | +1.2 px |
 
 ## 维护与导出
 
 主稿以 128 × 128 为坐标系，两个采样点半径均为 7.5。[小尺寸稿](optical/) 分别针对 16、24、32、48 像素绘制。48 和 64 像素共用半径为 8 的双点稿，32 和 40 像素只保留主交点，更小尺寸只保留三角与曲线。
 
-从仓库根目录运行以下命令，需要 PySide6 和 Pillow；重新渲染横幅时，可通过 `--fonts-dir` 指向包含上述 4 款 SIL OFL 字体文件（`.ttf`/`.otf`）的目录（或先安装到系统字体目录）：
+从仓库根目录运行以下命令，需要 PySide6 和 Pillow；重新渲染横幅时，可通过 `--fonts-dir` 指向包含上述 3 款 SIL OFL 字体文件（`.ttf`/`.otf`）的目录（或先安装到系统字体目录）：
 
 ```sh
+# 仅更新中英文 README 的四张横幅
+python scripts/make_icons.py --banners-only --fonts-dir /path/to/ofl-fonts
+
+# 重新生成全部品牌资产并打包
 python scripts/make_icons.py --fonts-dir /path/to/ofl-fonts --bundle dist/Apsis-brand.zip
 ```
 
