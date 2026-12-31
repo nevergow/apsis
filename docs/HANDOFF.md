@@ -1,6 +1,6 @@
 # Apsis · 版本交接
 
-[3.0.1 发布说明](releases/v3.0.1.md) · [品牌资产](assets/brand/README.md) · [仓库](https://github.com/nevergow/apsis)
+[3.0.2 发布说明](releases/v3.0.2.md) · [品牌资产](assets/brand/README.md) · [仓库](https://github.com/nevergow/apsis)
 
 三平台构建入口为 `packaging/Apsis.spec`。旧工程扩展名、Rust 模块名和已有用户配置路径沿用。以下按原版本保留历史记录。
 

@@ -61,7 +61,7 @@
 
 ## 下载与安装
 
-前往 [GitHub Releases](https://github.com/nevergow/apsis/releases/latest) 下载对应平台桌面包（完整更新记录见 [Releases](https://github.com/nevergow/apsis/releases) 与 [`docs/releases/`](docs/releases/)，当前已发布版本说明见 [v3.0.1](docs/releases/v3.0.1.md)）。
+前往 [GitHub Releases](https://github.com/nevergow/apsis/releases/latest) 下载对应平台桌面包（完整更新记录见 [Releases](https://github.com/nevergow/apsis/releases) 与 [`docs/releases/`](docs/releases/)，当前已发布版本说明见 [v3.0.2](docs/releases/v3.0.2.md)）。
 
 | 平台 | 当前 Release 产物 | 启动方式 | 说明 |
 | --- | --- | --- | --- |

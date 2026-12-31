@@ -61,7 +61,7 @@
 
 ## Download and Install
 
-Download the desktop bundle for your platform from [GitHub Releases](https://github.com/nevergow/apsis/releases/latest) (see [Releases](https://github.com/nevergow/apsis/releases) and [`docs/releases/`](docs/releases/) for full history; latest published notes: [v3.0.1](docs/releases/v3.0.1.md)).
+Download the desktop bundle for your platform from [GitHub Releases](https://github.com/nevergow/apsis/releases/latest) (see [Releases](https://github.com/nevergow/apsis/releases) and [`docs/releases/`](docs/releases/) for full history; latest published notes: [v3.0.2](docs/releases/v3.0.2.md)).
 
 | Platform | Current Release Asset | How to Launch | Notes |
 | --- | --- | --- | --- |
