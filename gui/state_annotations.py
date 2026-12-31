@@ -81,6 +81,7 @@ class StateAnnotationDialog(QDialog):
         title = _text("高级筛选", "Advanced filter") if filter_mode else _text("按条件标注", "Label by condition")
         self.setWindowTitle(title)
         self.resize(1000, 670)
+        self._screen_handle = None
         self.session, self.choices, self.store = session, choices, store
         counts = Counter(item[0].split("  ·  ")[0] for item in choices)
         self.ambiguous = {item[0] for item in choices if counts[item[0].split("  ·  ")[0]] > 1}
@@ -185,6 +186,27 @@ class StateAnnotationDialog(QDialog):
         layout.addLayout(footer)
         self.duration.valueChanged.connect(self.invalidate)
         self._populate(initial, selected_key)
+
+    def showEvent(self, event) -> None:  # noqa: N802
+        super().showEvent(event)
+        # Only a native window knows its title bar height at the current DPI.
+        handle = self.windowHandle()
+        if handle is not None and handle is not self._screen_handle:
+            handle.screenChanged.connect(self._fit_to_screen, Qt.ConnectionType.QueuedConnection)
+            self._screen_handle = handle
+        self._fit_to_screen()
+
+    def _fit_to_screen(self) -> None:
+        screen = self.screen()
+        if screen is None or self.isMaximized() or self.isFullScreen():
+            return
+        available = screen.availableGeometry()
+        frame = self.frameGeometry().size() - self.size()
+        size = self.size().boundedTo(available.size() - frame)
+        if size != self.size():
+            self.resize(size)
+            if not available.contains(self.frameGeometry()):
+                self.move(self.pos() + available.center() - self.frameGeometry().center())
 
     def _toggle_json(self, visible):
         self.json_view.setVisible(visible)

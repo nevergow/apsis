@@ -551,6 +551,10 @@ class WorkspaceLayoutController(QObject):
         for win, min_w, min_h, screen_name in candidates:
             if win is None or not win.isVisible():
                 continue
+            # Qt and the window manager relocate these windows on screen removal.
+            # Even a one-pixel DPI rounding correction via setGeometry unmaximizes them.
+            if win.isMaximized() or win.isFullScreen() or win.isMinimized():
+                continue
             cur = win.geometry()
             clamped = clamp_rect_to_screens(
                 cur, screens, min_w=min_w, min_h=min_h, screen_name=screen_name

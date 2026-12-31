@@ -15,7 +15,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import pytest
 from PySide6.QtCore import QEvent, QPoint, QRect, Qt, QTimer
 from PySide6.QtGui import QKeyEvent
-from PySide6.QtTest import QTest
+from PySide6.QtTest import QSignalSpy, QTest
 from PySide6.QtWidgets import QApplication, QLabel, QMenu
 
 from gui import (
@@ -579,6 +579,75 @@ def test_keyboard_focus_protects_inputs_and_x_shortcut_fits_time_axis(loaded_wor
 # ---------------------------------------------------------------------------
 # 6. Multi-screen unplug live clamping & Reset Default Layout preserves project
 # ---------------------------------------------------------------------------
+def test_screen_change_preserves_maximized_window(workbench) -> None:
+    w, _ = workbench
+    w.showMaximized()
+    _wait(w.isMaximized)
+    # Windows at 200% can round the client bottom one pixel past the work area.
+    area = w.geometry().adjusted(0, 0, 0, -1)
+    normal = w.normalGeometry()
+    w.workspace_prototype.layout.ensure_all_windows_on_screen([("PRIMARY", area)])
+    QApplication.processEvents()
+    assert w.isMaximized()
+    assert w.normalGeometry() == normal
+
+
+@pytest.mark.skipif(os.getenv("FBLF_DUAL_SCREEN") not in ("simulate", "live"),
+                    reason="requires an extended desktop with two screens")
+def test_extended_desktop_recovery(loaded_workbench) -> None:
+    """Move real windows across screens. Only live mode waits for actual display events."""
+    w, ws, keys, _ = loaded_workbench
+    app = QApplication.instance()
+    assert len(app.screens()) == 2
+    primary = app.primaryScreen()
+    secondary = next(s for s in app.screens() if s != primary)
+    session = ws.canvas.session
+    w.showMaximized()
+    _wait(lambda: w.isMaximized() and w.screen() == primary)
+    ws.popout_legend_panel()
+    ws.popout_live_readouts()
+    ws.popout_axis_panel()
+    w.event_search.show_panel(esd.MODE_FLOAT)
+    w.annotations_dock.show_panel(workspace_aux_dock.MODE_FLOAT)
+    ui = w.workspace_prototype
+    ui.open_manager()
+    windows = (ws.legend_popover, ws.readout_popover, ws.view_popover,
+               w.event_search.window(), w.annotations_dock.window(), ui.manager)
+
+    def on_screen(win, screen):
+        area = screen.availableGeometry()
+        return (win.isVisible() and win.screen() == screen
+                and win.devicePixelRatioF() == screen.devicePixelRatio()
+                and area.contains(win.geometry().topLeft())
+                and area.contains(win.geometry().topRight()))
+
+    for win in windows:
+        win.move(secondary.availableGeometry().topLeft() + QPoint(60, 60))
+    _wait(lambda: all(on_screen(win, secondary) for win in windows))
+    live = os.environ["FBLF_DUAL_SCREEN"] == "live"
+    if live:
+        removed = QSignalSpy(app.screenRemoved)
+        added = QSignalSpy(app.screenAdded)
+        print("Disconnect the secondary display now.", flush=True)
+        _wait(lambda: removed.count() > 0 and len(app.screens()) == 1, 120)
+    else:
+        ui.layout.ensure_all_windows_on_screen([(primary.name(), primary.availableGeometry())])
+    _wait(lambda: all(on_screen(win, primary) for win in windows))
+    assert w.isMaximized()
+    if live:
+        print("Reconnect the secondary display now.", flush=True)
+        _wait(lambda: added.count() > 0 and len(app.screens()) == 2, 120)
+        _wait(lambda: all(any(on_screen(win, s) for s in app.screens()) for win in windows))
+    for pop in windows[:3]:
+        QTest.mouseClick(pop.btn_close, Qt.MouseButton.LeftButton)
+        assert not pop.isVisible()
+    for dock in (w.event_search, w.annotations_dock):
+        dock.toggle_dock_float()
+        assert dock.mode() == "dock"
+    assert w.isMaximized() and ws.canvas.session is session
+    assert set(ws.canvas.keys()) == set(keys)
+
+
 def test_live_unplug_clamping_and_reset_layout_preserves_project(loaded_workbench) -> None:
     w, ws, keys, _tmp = loaded_workbench
     ui = w.workspace_prototype

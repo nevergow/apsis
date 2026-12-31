@@ -1,6 +1,7 @@
 """Desktop regression paths for device workbooks, state intervals and missed mouse releases."""
 import json
 import zipfile
+from pathlib import Path
 from xml.sax.saxutils import escape
 
 import pytest
@@ -290,5 +291,6 @@ def test_manager_child_drop_and_leave(app, tmp_path, monkeypatch):
             app.sendEvent(target, drop)
             assert drop.isAccepted()
             app.processEvents()
-            assert routed == [[str(p)]]
+            # QUrl.toLocalFile() uses forward slashes even on Windows.
+            assert [[Path(path) for path in batch] for batch in routed] == [[p]]
             routed.clear()

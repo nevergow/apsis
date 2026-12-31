@@ -290,6 +290,22 @@ def test_sibling_groups_and_removal_invalidate_preview(app, tmp_path):
         session.close()
 
 
+@pytest.mark.parametrize("filter_mode", [True, False])
+def test_condition_dialog_fits_available_screen(app, filter_mode):
+    choices = [("Mode", dict(source_id="bench", index=1), None, "text")]
+    dlg = state_annotations.StateAnnotationDialog(None, choices, AnnotationStore(), filter_mode=filter_mode)
+    try:
+        area = dlg.screen().availableGeometry()
+        dlg.resize(min(1000, area.width()), area.height() + 80)
+        dlg.show()
+        app.processEvents()
+        action = dlg.plot if filter_mode else dlg.apply
+        assert dlg.frameGeometry().height() <= area.height()
+        assert area.contains(action.mapToGlobal(action.rect().bottomRight()))
+    finally:
+        dlg.close()
+
+
 def test_nested_editor_limits_and_scroll(app):
     choices = [("Mode", dict(source_id="bench", index=1), None, "text")]
     dlg = state_annotations.StateAnnotationDialog(None, choices, AnnotationStore())
