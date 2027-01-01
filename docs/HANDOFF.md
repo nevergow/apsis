@@ -1,5 +1,7 @@
 # Apsis · 版本交接
 
+> **跨平台同步**　开发与发布按[执行协议](EXECUTION_PROTOCOL.md)第 5、11 节执行。Windows、macOS、Linux 在独立本地克隆中按同一完整 SHA 验证。候选包和正式发布分开手动触发。历史分支与授权记录仅供追溯。
+
 [3.0.2 发布说明](releases/v3.0.2.md) · [品牌资产](assets/brand/README.md) · [仓库](https://github.com/nevergow/apsis)
 
 三平台构建入口为 `packaging/Apsis.spec`。旧工程扩展名、Rust 模块名和已有用户配置路径沿用。以下按原版本保留历史记录。

@@ -1,0 +1,58 @@
+name: Publish verified packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "通过验收的 Windows + macOS + Linux 构建 Run ID"
+        required: true
+        type: string
+      tag:
+        description: "已创建且指向本次 main 提交的正式 Tag（v开头）"
+        required: true
+        type: string
+      windows_sha256:
+        description: "实测 Windows ZIP 的 SHA-256"
+        required: true
+        type: string
+      macos_sha256:
+        description: "实测 macOS DMG 的 SHA-256"
+        required: true
+        type: string
+      linux_sha256:
+        description: "实测 Linux tar.gz 的 SHA-256"
+        required: true
+        type: string
+      accepted:
+        description: "我已核对三平台实包、必要实机交互和测试报告，授权正式发布"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-verified-packages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && inputs.accepted
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: 核对候选构建、正式标签、CI 与实测包，发布原件
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+          TAG: ${{ inputs.tag }}
+          WINDOWS_SHA256: ${{ inputs.windows_sha256 }}
+          LINUX_SHA256: ${{ inputs.linux_sha256 }}
+          MACOS_SHA256: ${{ inputs.macos_sha256 }}
+        run: bash scripts/publish_verified.sh

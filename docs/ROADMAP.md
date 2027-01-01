@@ -4,6 +4,7 @@
 > 当前执行顺序见「下一版本规划」与文末「当前执行入口」。
 >
 > 相关文件：
+> - [执行协议](EXECUTION_PROTOCOL.md)（第 5 节测试、第 10 节失败回滚、第 11 节分支、提交与发布）
 > - 编码规范：`docs/CODING_AGENT.md`（模块拆分、双模式导入、spec 登记、测试/构建纪律）
 > - 下一版本规范：[AI 对外接口](AI_INTERFACE_SPEC.md)、[Toolbox 二开](TOOLBOX_DEV.md)、[公式编辑器改版（含计算变量）](tasks/formula_editor_redesign.md)
 > - 详细技术交接：`docs/HANDOFF.md`（当前 worktree、未提交文件、备份、验证命令、已知坑）
@@ -344,17 +345,12 @@ Rust 196/196 + ignored 4/4；pytest 98/98；acceptance 56/56；9 项离屏 selft
 
 ## 原需求中的执行与验证铁律（必须继续遵守）
 
-1. 严格遵守 `docs/CODING_AGENT.md`：新逻辑放独立子模块（禁止继续往 `plot_view.py` / `main.py` / `plot_session/mod.rs` 堆大段代码）；新增 Python 模块同步更新 `packaging/FastBLFConverter.spec`。
+1. 严格遵守 `docs/CODING_AGENT.md`：新逻辑放独立子模块（禁止继续往 `plot_view.py` / `main.py` / `plot_session/mod.rs` 堆大段代码）；新增 Python 模块同步更新 `packaging/Apsis.spec`。
 2. 不破坏现有功能，不丢失电压/电流尖峰毛刺（保留 min/max 极值包络）。
-3. 动手前跑通完整基线测试（Rust + Pytest 回归 + 离屏 GUI 自检 `QT_QPA_PLATFORM=offscreen`）。
-4. 每修完 1 个 Bug、完成 1 个优化项或 1 项功能，立刻补对应自动化测试/离屏自检，跑通全套测试后单独做 1 次 `git commit`。
-   - 2026-12-21 用户新增明确授权：验收通过并更新 Roadmap/HANDOFF 后，同步推送当前分支至 GitHub，保留独立本地提交；禁止 force push。
-5. 任一步连续 2 次修复仍测试失败或性能退化，立刻回滚该步并停下说明原因（当前口径：首次失败仅在有新证据时允许一次针对性重试，第二次失败停、留证据报告，不自动第三轮/不自动切付费 worker）。
-6. 全部完成后用简短通俗中文回答：
-   - 4 个 Bug 各自根因与修复结果；
-   - 性能最慢瓶颈与优化前后耗时（ms）/内存峰值对比；
-   - 新/重设计 UI 功能分别怎么操作；
-   - AI 接口（CLI/SKILL/MCP）新增文件、如何调用、全部测试是否通过。
+3. 按[执行协议](EXECUTION_PROTOCOL.md)第 5 节跑完整代码基线、针对性回归和全套验收。跨平台测试记录同一完整提交 SHA 及各平台实测证据。
+4. 每项修复、优化或功能独立提交，按阶段验收并更新 Roadmap 和 HANDOFF。同步、合入及发布按协议第 11 节执行。
+5. 同一步连续两次失败或性能退化时，按协议第 10 节安全回滚该步、停止并说明原因。
+6. 按协议第 16 节报告本轮交付，涉及性能时附优化前后耗时、内存和尖峰保留证据。
 
 ## 当前执行入口（给接手的 Agent）
 

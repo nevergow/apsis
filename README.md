@@ -231,7 +231,7 @@ python gui/main.py --selftest-plot
 
 - **CI workflow:** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs `cargo deny check licenses`, Rust tests, `tests/acceptance.py`, per-file `pytest`, and all 5 offscreen selftests (`--selftest`, `--selftest-deep`, `--selftest-config`, `--selftest-fill`, `--selftest-plot`).
 - **Windows portable ZIP:** Run [`build_windows_portable.bat`](build_windows_portable.bat) from the repo root (uses [`packaging/Apsis.spec`](packaging/Apsis.spec) to build `dist\Apsis-portable.zip`).
-- **macOS `.app` / `.dmg` & releases:** Configured in [`.github/workflows/build-windows.yml`](.github/workflows/build-windows.yml).
+- **Windows, macOS and Linux releases** · [Build candidates](.github/workflows/build-windows.yml) and [publish verified packages](.github/workflows/release.yml).
 
 </details>
 

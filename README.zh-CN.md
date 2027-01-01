@@ -231,7 +231,7 @@ python gui/main.py --selftest-plot
 
 - **CI 流水线**：[`.github/workflows/ci.yml`](.github/workflows/ci.yml) 执行 `cargo deny check licenses`、Rust 测试、`tests/acceptance.py`、逐文件 `pytest` 与全部 5 项离屏自检（`--selftest` / `--selftest-deep` / `--selftest-config` / `--selftest-fill` / `--selftest-plot`）。
 - **Windows 便携包**：在仓库根目录运行 [`build_windows_portable.bat`](build_windows_portable.bat)（调用 [`packaging/Apsis.spec`](packaging/Apsis.spec) 生成 `dist\Apsis-portable.zip`）。
-- **macOS `.app` / `.dmg` 与双平台发布**：见 [`.github/workflows/build-windows.yml`](.github/workflows/build-windows.yml)。
+- **三平台打包与发布** · [候选构建](.github/workflows/build-windows.yml)与[验收后发布](.github/workflows/release.yml)。
 
 </details>
 
